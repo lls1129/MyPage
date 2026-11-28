@@ -3,6 +3,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import { slugify } from "@/lib/supabase/albums";
 
 // Create a new pet row. Returns the new id so the client can
 // optimistically focus the just-created card / open it for editing.
@@ -114,4 +115,55 @@ export async function deletePet(id: string) {
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/pets");
   return { ok: true as const };
+}
+
+// Give a pet its own photo gallery: creates a regular photo album
+// named after the pet and links it via pets.album_id (migration 0030).
+// Idempotent — returns the existing album if one is already linked.
+export async function createPetGallery(petId: string) {
+  await requireAdmin();
+  if (!petId) return { ok: false as const, error: "missing pet id" };
+  const admin = createAdminClient();
+  const { data: pet, error: petErr } = await admin
+    .from("pets")
+    .select("*")
+    .eq("id", petId)
+    .maybeSingle();
+  if (petErr) return { ok: false as const, error: petErr.message };
+  if (!pet) return { ok: false as const, error: "pet not found" };
+  if (!("album_id" in pet))
+    return {
+      ok: false as const,
+      error: "run migration 0030_pet_album.sql in supabase first",
+    };
+  if (pet.album_id) return { ok: true as const, albumId: pet.album_id as string };
+
+  const base = slugify(`pet ${pet.name}`) || "pet";
+  let albumId: string | null = null;
+  let lastError = "couldn't create album";
+  for (let i = 0; i < 5 && !albumId; i++) {
+    const slug = i === 0 ? base : `${base}-${i + 1}`;
+    const { data, error } = await admin
+      .from("albums")
+      .insert({ name: `${pet.name} ♡`, slug, kind: "photos" })
+      .select("id")
+      .single();
+    if (data) albumId = data.id as string;
+    else if (error) {
+      lastError = error.message;
+      // 23505 = unique violation on (kind, slug) → try next suffix.
+      if (error.code !== "23505") break;
+    }
+  }
+  if (!albumId) return { ok: false as const, error: lastError };
+
+  const { error: linkErr } = await admin
+    .from("pets")
+    .update({ album_id: albumId })
+    .eq("id", petId);
+  if (linkErr) return { ok: false as const, error: linkErr.message };
+  revalidatePath("/pets");
+  revalidatePath(`/pets/${petId}`);
+  revalidatePath("/photos");
+  return { ok: true as const, albumId };
 }

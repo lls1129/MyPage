@@ -332,3 +332,26 @@ export async function getAlbumBySlug(
     return null;
   }
 }
+
+export async function getAlbumById(
+  id: string,
+  includeHidden = false
+): Promise<Album | null> {
+  const { configured } = readSupabaseEnv();
+  if (!configured) return null;
+  try {
+    const client =
+      includeHidden && isAdminConfigured()
+        ? createAdminClient()
+        : await createClient();
+    const { data, error } = await client
+      .from("albums")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) return null;
+    return normalizeAlbum(data as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}

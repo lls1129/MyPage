@@ -8,6 +8,8 @@ export type Pet = {
   breed: string | null;
   notes: string | null;
   image_url: string | null;
+  /** Photo album backing this pet's gallery (migration 0030). */
+  album_id?: string | null;
   hidden: boolean;
   sort_order: number;
   created_at: string;
@@ -72,5 +74,29 @@ export async function listAllPetsAsAdmin(): Promise<PetsResult> {
       kind: "error",
       message: e instanceof Error ? e.message : String(e),
     };
+  }
+}
+
+// Single pet for /pets/[id]. Visitors go through RLS (hidden/removed
+// rows come back null); admin sees hidden pets too.
+export async function getPet(
+  id: string,
+  asAdmin: boolean
+): Promise<Pet | null> {
+  const { configured } = readSupabaseEnv();
+  if (!configured) return null;
+  try {
+    const client =
+      asAdmin && isAdminConfigured() ? createAdminClient() : await createClient();
+    const { data, error } = await client
+      .from("pets")
+      .select("*")
+      .eq("id", id)
+      .is("removed_at", null)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as Pet;
+  } catch {
+    return null;
   }
 }

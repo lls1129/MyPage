@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
@@ -12,11 +13,13 @@ import {
   deletePet,
   setPetHidden,
   setPetImage,
+  createPetGallery,
 } from "./actions";
 
 // Grid of pet cards — admin gets add / edit / hide / delete chips
 // per card, visitors get a read-only view. Single photo per pet for
-// the MVP; a per-pet photo gallery is a future extension.
+// the card; each pet can also have a gallery (a linked photo album)
+// shown on /pets/[id].
 export function PetsGrid({
   pets,
   isAdmin,
@@ -98,6 +101,13 @@ export function PetsGrid({
             onUpdate={(patch) => runAction(() => updatePet({ id: pet.id, ...patch }))}
             onImage={(url) =>
               runAction(() => setPetImage({ id: pet.id, imageUrl: url }))
+            }
+            onCreateGallery={() =>
+              runAction(async () => {
+                const r = await createPetGallery(pet.id);
+                if (r.ok) router.push(`/pets/${pet.id}`);
+                return r;
+              })
             }
           />
         ))}
@@ -204,6 +214,7 @@ function PetCard({
   onDelete,
   onUpdate,
   onImage,
+  onCreateGallery,
 }: {
   pet: Pet;
   isAdmin: boolean;
@@ -216,6 +227,7 @@ function PetCard({
     notes?: string | null;
   }) => void;
   onImage: (url: string | null) => void;
+  onCreateGallery: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(pet.name);
@@ -318,7 +330,13 @@ function PetCard({
         ) : (
           <>
             <p className="font-script text-pink-800 text-2xl leading-tight">
-              {pet.name}
+              {pet.album_id ? (
+                <Link href={`/pets/${pet.id}`} className="hover:text-pink-600">
+                  {pet.name}
+                </Link>
+              ) : (
+                pet.name
+              )}
             </p>
             {pet.breed ? (
               <p className="text-[12px] text-lavender-600 font-semibold">
@@ -329,6 +347,14 @@ function PetCard({
               <p className="text-sm text-ink/80 whitespace-pre-wrap leading-snug">
                 {pet.notes}
               </p>
+            ) : null}
+            {pet.album_id ? (
+              <Link
+                href={`/pets/${pet.id}`}
+                className="self-start text-[12px] font-semibold text-pink-600 hover:text-pink-800 mt-auto pt-1"
+              >
+                see all photos →
+              </Link>
             ) : null}
           </>
         )}
@@ -343,6 +369,17 @@ function PetCard({
             >
               ✎ edit
             </button>
+            {pet.album_id ? null : (
+              <button
+                type="button"
+                onClick={onCreateGallery}
+                disabled={busy}
+                title="create a photo album for this pet"
+                className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-2.5 py-0.5 text-[11px] font-semibold disabled:opacity-60"
+              >
+                + gallery
+              </button>
+            )}
             <button
               type="button"
               onClick={onHideToggle}
