@@ -29,6 +29,7 @@ import { getPinFeed, type PinFeed } from "./feed-actions";
 import { FeedCard } from "./FeedCard";
 import { PhotoPicker } from "./PhotoPicker";
 import { Lightbox } from "../photos/Lightbox";
+import { useWikiThumbs, wikiThumbKey } from "./useWikiThumbs";
 
 const TYPE_COLORS: Record<PinType, string> = {
   travel: "#D4537E",
@@ -289,6 +290,23 @@ export function Explorer({
   }, [pins, draft, body]);
 
   const selected = allForBody.find((p) => p.id === selectedId) ?? null;
+
+  // Always-photo mode: Earth pins with no linked photo fall back to the
+  // nearest Wikipedia article image (fetched lazily, cached per device).
+  // Moon pins keep their type glyph — Wikipedia has no lunar geodata.
+  const wikiThumbPoints = useMemo(
+    () =>
+      allForBody
+        .filter((p) => p.body === "earth" && p.photo_ids.length === 0 && !isDraftId(p.id))
+        .map((p) =>
+          pointToLatLon([p.position_x, p.position_y, p.position_z])
+        ),
+    [allForBody]
+  );
+  const wikiThumbs = useWikiThumbs(
+    wikiThumbPoints,
+    pinDisplay === "card" && cardPhoto === "always" && body === "earth"
+  );
   const selectedIsDraft = Boolean(selected && isDraftId(selected.id));
 
   const counts = {
@@ -711,6 +729,18 @@ export function Explorer({
               } else if (pin.id === selected?.id) {
                 photoThumbUrl = linkedPhotos[0]?.image_url ?? null;
               }
+            } else if (
+              pinDisplay === "card" &&
+              showAlways &&
+              pin.body === "earth" &&
+              !isDraftId(pin.id)
+            ) {
+              const { lat, lon } = pointToLatLon([
+                pin.position_x,
+                pin.position_y,
+                pin.position_z,
+              ]);
+              photoThumbUrl = wikiThumbs[wikiThumbKey(lat, lon)] || null;
             }
             return pinDisplay === "card" ? (
               <PinCard
