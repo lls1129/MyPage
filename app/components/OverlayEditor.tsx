@@ -1221,11 +1221,17 @@ function EditableOverlay({
               ? "outline outline-2 outline-pink-400 outline-offset-2 rounded-sm"
               : "")
           }
+          // Hit area + selection ring follow the glyph: StrokeGlyph
+          // scales + rotates the doodle around the bbox center, so
+          // the grab box does the same (previously it stayed at the
+          // unscaled, unrotated size — a resized doodle's outer parts
+          // couldn't be grabbed and the outline didn't match).
           style={{
-            left: `${bbox.x * 100}%`,
-            top: `${bbox.y * 100}%`,
+            left: `${bbox.cx * 100}%`,
+            top: `${bbox.cy * 100}%`,
             width: `${bbox.w * 100}%`,
             height: `${bbox.h * 100}%`,
+            transform: `translate(-50%, -50%) rotate(${o.rotation}deg) scale(${o.scale})`,
             pointerEvents: interactive ? "auto" : "none",
           }}
         />
