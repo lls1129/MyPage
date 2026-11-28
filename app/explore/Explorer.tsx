@@ -824,7 +824,10 @@ export function Explorer({
         </p>
       ) : null}
 
-      {pinMode === "inline" && selected && !selectedIsDraft ? (
+      {/* Feed card (Wikipedia / Wikivoyage / lunar features / sky) sits
+          below the globe in BOTH modes. Popup mode used to skip it, and
+          since popup is the live setting, visitors never saw feeds. */}
+      {selected && !selectedIsDraft ? (
         feedLoading ? (
           <div className="rounded-md px-4 py-3 bg-pink-50/60 border border-pink-100 text-xs text-lavender-600 font-semibold text-center">
             ✦ loading feed…
