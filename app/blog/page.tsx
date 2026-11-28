@@ -8,8 +8,32 @@ export const metadata: Metadata = {
   description: "soft notes, kept here",
 };
 
-export default function BlogIndex() {
-  const sorted = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1));
+const PAGE_SIZE = 8;
+
+function pageHref(page: number, tag: string | null): string {
+  const q = new URLSearchParams();
+  if (tag) q.set("tag", tag);
+  if (page > 1) q.set("page", String(page));
+  const s = q.toString();
+  return s ? `/blog?${s}` : "/blog";
+}
+
+export default async function BlogIndex({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; tag?: string }>;
+}) {
+  const sp = await searchParams;
+  const allTags = Array.from(new Set(posts.flatMap((p) => p.tags))).sort();
+  const tag = sp.tag && allTags.includes(sp.tag) ? sp.tag : null;
+  const sortedAll = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const matching = tag ? sortedAll.filter((p) => p.tags.includes(tag)) : sortedAll;
+  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const requested = Number.parseInt(sp.page ?? "1", 10);
+  const page = Number.isFinite(requested)
+    ? Math.min(Math.max(requested, 1), pageCount)
+    : 1;
+  const sorted = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <PageShell>
@@ -23,6 +47,29 @@ export default function BlogIndex() {
           well-fed days.
         </p>
       </header>
+
+      {allTags.length > 1 ? (
+        <nav aria-label="filter by tag" className="flex flex-wrap gap-2 mt-4">
+          {[null, ...allTags].map((t) => {
+            const active = t === tag;
+            return (
+              <Link
+                key={t ?? "all"}
+                href={pageHref(1, t)}
+                aria-current={active ? "page" : undefined}
+                className={
+                  "rounded-pill px-3 py-1 text-xs font-semibold border " +
+                  (active
+                    ? "bg-pink-200 text-white border-pink-200"
+                    : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
+                }
+              >
+                {t ?? "all"}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
 
       <ul className="flex flex-col gap-4 mt-4">
         {sorted.map((post) => (
@@ -56,6 +103,37 @@ export default function BlogIndex() {
           </li>
         ))}
       </ul>
+
+      {pageCount > 1 ? (
+        <nav
+          aria-label="pagination"
+          className="flex items-center justify-between gap-3 mt-6 text-sm font-semibold"
+        >
+          {page > 1 ? (
+            <Link
+              href={pageHref(page - 1, tag)}
+              className="lift rounded-pill px-4 py-1.5 bg-white border border-pink-100 text-pink-800 hover:border-pink-200"
+            >
+              ← newer
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-xs text-lavender-600">
+            page {page} of {pageCount}
+          </span>
+          {page < pageCount ? (
+            <Link
+              href={pageHref(page + 1, tag)}
+              className="lift rounded-pill px-4 py-1.5 bg-white border border-pink-100 text-pink-800 hover:border-pink-200"
+            >
+              older →
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      ) : null}
     </PageShell>
   );
 }
