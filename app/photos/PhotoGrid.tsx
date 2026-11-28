@@ -207,6 +207,29 @@ export function PhotoGrid({
     return list;
   }, [tagFiltered, sortMode]);
 
+  // Deep link: /photos?photo=<id> (and album pages) opens the lightbox
+  // on that photo — used by the lightbox "share" button. Read once on
+  // mount, then mirror the open photo back into the URL with
+  // replaceState so a copied address bar link works too.
+  const deepLinkRead = useRef(false);
+  useEffect(() => {
+    if (deepLinkRead.current || filtered.length === 0) return;
+    deepLinkRead.current = true;
+    const id = new URLSearchParams(window.location.search).get("photo");
+    if (!id) return;
+    const i = filtered.findIndex((p) => p.id === id);
+    if (i >= 0) setOpenIdx(i);
+  }, [filtered]);
+  useEffect(() => {
+    if (!deepLinkRead.current) return;
+    const url = new URL(window.location.href);
+    const id = openIdx !== null ? filtered[openIdx]?.id : undefined;
+    if (id) url.searchParams.set("photo", id);
+    else url.searchParams.delete("photo");
+    if (url.href !== window.location.href)
+      window.history.replaceState(window.history.state, "", url.href);
+  }, [openIdx, filtered]);
+
   // Lookup map for resolving per-photo decoration fallback to the
   // photo's album. Computed once per `albums` change.
   const albumMap = useMemo(

@@ -373,6 +373,8 @@ export function Lightbox({
             </div>
           ) : null}
 
+          <ShareSaveRow photo={photo} />
+
           {isAdmin && (onEdit || onToggleHidden || onRotateLeft || onRotateRight || onConvertToAstro || onDelete) ? (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-cream/10">
               {onRotateLeft ? (
@@ -604,6 +606,80 @@ function ChipBtn({
     >
       {children}
     </button>
+  );
+}
+
+// Visitor-facing save + share. Save goes through Supabase Storage's
+// `?download=<name>` param, which serves the object with
+// Content-Disposition: attachment — the HTML `download` attribute alone
+// is ignored for cross-origin URLs. Share uses the Web Share sheet when
+// the browser has one (phones), else copies a deep link that reopens
+// this exact photo in the lightbox (`/photos?photo=<id>`).
+function photoFileName(photo: Photo): string {
+  const base =
+    (photo.caption || "photo")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "photo";
+  const ext =
+    photo.image_url.split("?")[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "jpg";
+  return `${base}.${ext.toLowerCase()}`;
+}
+
+function downloadUrlFor(photo: Photo): string {
+  const sep = photo.image_url.includes("?") ? "&" : "?";
+  return `${photo.image_url}${sep}download=${encodeURIComponent(
+    photoFileName(photo)
+  )}`;
+}
+
+function ShareSaveRow({ photo }: { photo: Photo }) {
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 2200);
+    return () => clearTimeout(t);
+  }, [note]);
+  // Reset any lingering note when browsing to another photo.
+  useEffect(() => setNote(null), [photo.id]);
+
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}?photo=${encodeURIComponent(photo.id)}`;
+    const title = photo.caption || "a photo from my world";
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (e) {
+        // AbortError = user dismissed the sheet; nothing to report.
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("link copied ✦");
+    } catch {
+      setNote("couldn’t copy — " + url);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-4">
+      <a
+        href={downloadUrlFor(photo)}
+        download={photoFileName(photo)}
+        className="rounded-pill px-3 py-1.5 text-xs font-semibold border transition-colors bg-cream/10 text-cream border-cream/20 hover:bg-cream/20"
+      >
+        ↓ save
+      </a>
+      <ActionBtn onClick={share}>❤ share</ActionBtn>
+      {note ? (
+        <span className="text-[11px] text-cream/70 font-semibold" role="status">
+          {note}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
