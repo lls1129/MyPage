@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Photo } from "@/lib/supabase/photos";
@@ -71,27 +71,44 @@ export function PhotoEditModal({
   // server actions persist and router.refresh() reconciles.
   const [rotation, setRotation] = useState(photo.rotation ?? 0);
   const [flipped, setFlipped] = useState(!!photo.flipped);
-  const [orientPending, startOrient] = useTransition();
+  // Orientation saves are queued, not blocking: every click updates
+  // the preview instantly and its server call runs after the previous
+  // one finishes (rotatePhoto is relative to the stored value, so the
+  // calls must not overlap). Previously the buttons were disabled for
+  // the whole save + router.refresh, so a quick second click (e.g.
+  // rotate twice for 180°) was silently dropped.
+  const orientQueue = useRef<Promise<void>>(Promise.resolve());
+  const orientCount = useRef(0);
+  const [orientInFlight, setOrientInFlight] = useState(0);
+  function queueOrient(call: () => Promise<{ ok: boolean; error?: string }>, failMsg: string) {
+    orientCount.current += 1;
+    setOrientInFlight(orientCount.current);
+    orientQueue.current = orientQueue.current.then(async () => {
+      try {
+        const res = await call();
+        if (!res.ok) setError(res.error ?? failMsg);
+      } catch {
+        setError(failMsg);
+      } finally {
+        orientCount.current -= 1;
+        setOrientInFlight(orientCount.current);
+        // One refresh once the queue drains, not one per click.
+        if (orientCount.current === 0) router.refresh();
+      }
+    });
+  }
   const album = albums.find((a) => a.id === photo.album_id) ?? null;
 
   function doRotate(direction: "left" | "right") {
     setRotation((r) =>
       ((direction === "right" ? r + 90 : r + 270) + 360) % 360
     );
-    startOrient(async () => {
-      const res = await rotatePhoto(photo.id, direction);
-      if (!res.ok) setError(res.error ?? "couldn’t rotate.");
-      else router.refresh();
-    });
+    queueOrient(() => rotatePhoto(photo.id, direction), "couldn’t rotate.");
   }
 
   function doFlip() {
     setFlipped((f) => !f);
-    startOrient(async () => {
-      const res = await flipPhoto(photo.id);
-      if (!res.ok) setError(res.error ?? "couldn’t flip.");
-      else router.refresh();
-    });
+    queueOrient(() => flipPhoto(photo.id), "couldn’t flip.");
   }
   // Width picker only makes sense when there's actually a frame on
   // this photo (either explicit or inherited from the album).
@@ -271,11 +288,15 @@ export function PhotoEditModal({
                 {flipped ? "flipped" : ""}
               </span>
             ) : null}
+            {orientInFlight > 0 ? (
+              <span className="text-[10px] text-ink/50" role="status">
+                saving…
+              </span>
+            ) : null}
             <span className="flex-1" />
             <button
               type="button"
               onClick={() => doRotate("left")}
-              disabled={orientPending}
               title="rotate left"
               className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
             >
@@ -284,7 +305,6 @@ export function PhotoEditModal({
             <button
               type="button"
               onClick={() => doRotate("right")}
-              disabled={orientPending}
               title="rotate right"
               className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
             >
@@ -293,7 +313,6 @@ export function PhotoEditModal({
             <button
               type="button"
               onClick={doFlip}
-              disabled={orientPending}
               title="flip horizontally"
               className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
             >
