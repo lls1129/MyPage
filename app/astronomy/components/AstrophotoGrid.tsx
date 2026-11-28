@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
@@ -12,7 +12,11 @@ import {
   toggleAstrophotoHidden,
   rotateAstrophoto,
   deleteAstrophoto,
+  deleteAstrophotos,
+  setAstrophotosHidden,
+  setAstrophotosAlbum,
 } from "../admin-actions";
+import { SelectionBar } from "../../components/SelectionBar";
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -61,6 +65,32 @@ export function AstrophotoGrid({
   const [editing, setEditing] = useState<Astrophoto | null>(null);
   const [pending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Multi-select / mass-action state — mirrors the /photos grid.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }
+  useEffect(() => {
+    if (!selectMode) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") exitSelectMode();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectMode]);
 
   const visible = useMemo(
     () => (isAdmin && showHidden ? astrophotos : astrophotos.filter((p) => !p.hidden)),
@@ -136,6 +166,27 @@ export function AstrophotoGrid({
           >
             + upload astrophoto{albumId ? " here" : ""}
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              if (selectMode) exitSelectMode();
+              else setSelectMode(true);
+            }}
+            aria-pressed={selectMode}
+            className={
+              "lift inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-sm font-semibold border " +
+              (selectMode
+                ? "bg-pink-300 text-white border-pink-300"
+                : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
+            }
+          >
+            {selectMode ? "✓ selecting" : "☐ select"}
+            {selectedIds.size > 0 ? (
+              <span className="text-[11px] bg-pink-100/80 text-pink-700 rounded-full px-1.5">
+                {selectedIds.size}
+              </span>
+            ) : null}
+          </button>
           {hiddenCount > 0 ? (
             <button
               type="button"
@@ -164,6 +215,7 @@ export function AstrophotoGrid({
         {visible.map((p) => {
           const date = formatDate(p.taken_at) ?? formatDate(p.created_at);
           const detail = quickDetail(p);
+          const selected = selectedIds.has(p.id);
           return (
             <li key={p.id}>
               <div
@@ -171,13 +223,25 @@ export function AstrophotoGrid({
                   "group relative rounded-lg overflow-hidden border shadow-soft lift bg-white " +
                   (p.hidden
                     ? "border-lavender-200 ring-2 ring-lavender-100"
-                    : "border-skynavy-500 hover:border-pink-200")
+                    : "border-skynavy-500 hover:border-pink-200") +
+                  (selected ? " outline outline-2 outline-pink-400 outline-offset-2" : "")
                 }
               >
                 <Link
                   href={`/astronomy/photo/${p.id}`}
                   className="block"
-                  aria-label={`open ${p.object_name || "astrophoto"}`}
+                  aria-label={
+                    selectMode
+                      ? selected
+                        ? "deselect astrophoto"
+                        : "select astrophoto"
+                      : `open ${p.object_name || "astrophoto"}`
+                  }
+                  onClick={(e) => {
+                    if (!selectMode) return;
+                    e.preventDefault();
+                    toggleSelected(p.id);
+                  }}
                 >
                   <div className="aspect-[4/3] bg-skynavy-900 relative overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -217,7 +281,21 @@ export function AstrophotoGrid({
                   </span>
                 ) : null}
 
-                {isAdmin ? (
+                {selectMode ? (
+                  <span
+                    aria-hidden
+                    className={
+                      "pointer-events-none absolute top-2 right-2 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[12px] font-bold shadow-soft " +
+                      (selected
+                        ? "bg-pink-300 text-white border-pink-300"
+                        : "bg-cream/90 text-pink-700 border-pink-300/70")
+                    }
+                  >
+                    {selected ? "✓" : ""}
+                  </span>
+                ) : null}
+
+                {isAdmin && !selectMode ? (
                   <div className="absolute top-2 right-2 flex flex-wrap items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <IconBtn label="rotate left" onClick={() => onRotateLeft(p)} disabled={pending}>
                       ↶
@@ -245,6 +323,66 @@ export function AstrophotoGrid({
           );
         })}
       </ul>
+
+      {selectMode && selectedIds.size > 0 ? (
+        <SelectionBar
+          selectedCount={selectedIds.size}
+          albums={albums}
+          busy={pending}
+          allSelected={
+            visible.length > 0 && visible.every((p) => selectedIds.has(p.id))
+          }
+          onSelectAll={() => {
+            const allOn =
+              visible.length > 0 &&
+              visible.every((p) => selectedIds.has(p.id));
+            if (allOn) {
+              setSelectedIds((prev) => {
+                const next = new Set(prev);
+                for (const p of visible) next.delete(p.id);
+                return next;
+              });
+            } else {
+              setSelectedIds(
+                (prev) => new Set([...prev, ...visible.map((p) => p.id)])
+              );
+            }
+          }}
+          onClear={exitSelectMode}
+          onDelete={() => {
+            if (
+              !window.confirm(
+                `Delete ${selectedIds.size} astrophoto${
+                  selectedIds.size === 1 ? "" : "s"
+                }? This can't be undone.`
+              )
+            )
+              return;
+            const ids = Array.from(selectedIds);
+            runAction(async () => {
+              const r = await deleteAstrophotos(ids);
+              if (r.ok) exitSelectMode();
+              return r;
+            });
+          }}
+          onHide={(hide) => {
+            const ids = Array.from(selectedIds);
+            runAction(async () => {
+              const r = await setAstrophotosHidden(ids, hide);
+              if (r.ok) exitSelectMode();
+              return r;
+            });
+          }}
+          onMove={(targetAlbumId) => {
+            const ids = Array.from(selectedIds);
+            runAction(async () => {
+              const r = await setAstrophotosAlbum(ids, targetAlbumId);
+              if (r.ok) exitSelectMode();
+              return r;
+            });
+          }}
+        />
+      ) : null}
 
       {editing ? (
         <AstrophotoEditModal

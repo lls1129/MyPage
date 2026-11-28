@@ -616,3 +616,63 @@ export async function convertAstrophotoToPhoto(id: string) {
   revalidatePath("/astronomy");
   return { ok: true };
 }
+
+// ---- Bulk actions (multi-select bar on the astrophoto grid) ----
+
+export async function deleteAstrophotos(ids: string[]) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no astrophotos selected" };
+  let failed = 0;
+  let firstError: string | null = null;
+  for (const id of ids) {
+    // Reuse the single-delete path so storage cleanup + cover
+    // handling stay identical.
+    const r = await deleteAstrophoto(id);
+    if (!r.ok) {
+      failed += 1;
+      if (!firstError) firstError = r.error ?? null;
+    }
+  }
+  return failed === 0
+    ? { ok: true as const }
+    : {
+        ok: false as const,
+        error: `${failed} of ${ids.length} couldn't be deleted${
+          firstError ? `: ${firstError}` : ""
+        }`,
+      };
+}
+
+export async function setAstrophotosHidden(ids: string[], hidden: boolean) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no astrophotos selected" };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("astrophotos")
+    .update({ hidden })
+    .in("id", ids);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/astronomy");
+  revalidatePath(`/astronomy/album/[slug]`, "page");
+  return { ok: true as const };
+}
+
+export async function setAstrophotosAlbum(
+  ids: string[],
+  albumId: string | null
+) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no astrophotos selected" };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("astrophotos")
+    .update({ album_id: albumId })
+    .in("id", ids);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/astronomy");
+  revalidatePath(`/astronomy/album/[slug]`, "page");
+  return { ok: true as const };
+}
