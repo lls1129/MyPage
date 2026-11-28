@@ -88,6 +88,7 @@ export function MoonStripClient({
             phaseFraction={snapshot.phaseFraction}
             size={64}
             glow
+            southern={location.lat < 0}
           />
         </a>
         <div className="min-w-0 flex-1">

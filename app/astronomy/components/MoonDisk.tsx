@@ -29,6 +29,9 @@ type Props = {
   darkColor?: string;
   /** Soft rim halo (off by default — turn on for the big version). */
   glow?: boolean;
+  /** Southern-hemisphere view: observers south of the equator see the
+   *  Moon rotated 180° (upside down, lit limb on the opposite side). */
+  southern?: boolean;
 };
 
 export function MoonDisk({
@@ -36,6 +39,7 @@ export function MoonDisk({
   size = 200,
   darkColor = "#060619",
   glow = false,
+  southern = false,
 }: Props) {
   // Halo padding so the glow doesn't get clipped at the viewBox corners.
   const pad = glow ? Math.ceil(size * 0.12) : 0;
@@ -82,8 +86,11 @@ export function MoonDisk({
       height={total}
       viewBox={`0 0 ${total} ${total}`}
       role="img"
-      aria-label="moon phase"
-      style={{ display: "block" }}
+      aria-label={southern ? "moon phase (southern hemisphere view)" : "moon phase"}
+      style={{
+        display: "block",
+        transform: southern ? "rotate(180deg)" : undefined,
+      }}
     >
       <defs>
         <clipPath id={clipId}>

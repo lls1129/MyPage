@@ -169,7 +169,12 @@ export function MoonPanel({
 
       <div className="flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
         <div className="self-center md:self-start shrink-0">
-          <MoonDisk phaseFraction={current.phaseFraction} size={200} glow />
+          <MoonDisk
+            phaseFraction={current.phaseFraction}
+            size={200}
+            glow
+            southern={location.lat < 0}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-3 flex-1 min-w-0">
