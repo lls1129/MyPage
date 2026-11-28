@@ -10,6 +10,10 @@ type Mood = (typeof MOODS)[number];
 // Shared with /meals — same key, so a lookup done on one page benefits
 // the other. Empty strings (failed lookups) are dropped on load.
 const IMAGE_CACHE_KEY = "myworld:meals:image-cache:v2";
+// Also shared with /meals: id → last-shown ms. Meals shown in the last
+// 7 days (on either page) are skipped while fresher ones remain.
+const RECENT_KEY = "myworld:meals:recents:v1";
+const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function tagsFor(meal: Meal): string[] {
   const out: string[] = [];
@@ -19,9 +23,24 @@ function tagsFor(meal: Meal): string[] {
 }
 
 function pickFrom(pool: Meal[], exclude?: string): Meal {
-  const filtered = pool.filter((m) => m.name !== exclude);
-  const list = filtered.length > 0 ? filtered : pool;
+  const notCurrent = pool.filter((m) => m.name !== exclude);
+  const base = notCurrent.length > 0 ? notCurrent : pool;
+  // Read recents at pick time (not on mount) so a shuffle on /meals in
+  // another tab is respected too.
+  const recents = loadJSON<Record<string, number>>(RECENT_KEY, {});
+  const cutoff = Date.now() - RECENT_WINDOW_MS;
+  const fresh = base.filter((m) => !recents[m.id] || recents[m.id] < cutoff);
+  const list = fresh.length > 0 ? fresh : base;
   return list[Math.floor(Math.random() * list.length)];
+}
+
+function recordShow(id: string) {
+  const recents = loadJSON<Record<string, number>>(RECENT_KEY, {});
+  const cutoff = Date.now() - RECENT_WINDOW_MS;
+  const cleaned: Record<string, number> = {};
+  for (const [k, t] of Object.entries(recents)) if (t > cutoff) cleaned[k] = t;
+  cleaned[id] = Date.now();
+  saveJSON(RECENT_KEY, cleaned);
 }
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -84,13 +103,17 @@ export function MealStripClient({ meals }: { meals: Meal[] }) {
     return matches.length > 0 ? matches : meals;
   }, [mood, meals]);
 
+  function show(next: Meal) {
+    setMeal(next);
+    recordShow(next.id);
+  }
   function shuffle() {
-    setMeal(pickFrom(filteredPool, meal.name));
+    show(pickFrom(filteredPool, meal.name));
   }
   function chooseMood(m: Mood) {
     setMood(m);
     const pool = m === "any" ? meals : meals.filter((x) => x.moods.includes(m));
-    setMeal(pickFrom(pool.length > 0 ? pool : meals));
+    show(pickFrom(pool.length > 0 ? pool : meals));
   }
 
   const tags = tagsFor(meal);
