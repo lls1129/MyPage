@@ -26,6 +26,7 @@ import { MoonPanel } from "./components/MoonPanel";
 import { DeepSkyPanel } from "./components/DeepSkyPanel";
 import { AstrophotoGrid } from "./components/AstrophotoGrid";
 import { IssPanel } from "./components/IssPanel";
+import { parseBortle } from "@/lib/astronomy/bortle";
 import { issPassesFor } from "@/lib/astronomy/iss";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AstrophotoAlbumAdmin } from "./components/AstrophotoAlbumAdmin";
@@ -50,6 +51,7 @@ export default async function AstronomyPage(
     name: pickFirst(sp?.name),
   });
 
+  const bortle = parseBortle(pickFirst(sp?.sky));
   const now = new Date();
   const sky = tonightSky(now, location);
 
@@ -128,13 +130,17 @@ export default async function AstronomyPage(
     }
     const ranked = computeTonightDSOs(now, location, dark, {
       minPeakAlt: 25,
-      maxMag: 10,
+      // Sky class (if set) decides how faint a target can be.
+      maxMag: bortle ? bortle.dsoMaxMag : 10,
       moonIllumination: ill,
       moonAboveHorizonFraction: moonAboveFrac,
     });
     topTargets = ranked.slice(0, 8);
     photographicCount = ranked.filter(
-      (r) => r.peakAltDeg >= 35 && r.dso.mag !== null && r.dso.mag < 10
+      (r) =>
+        r.peakAltDeg >= 35 &&
+        r.dso.mag !== null &&
+        r.dso.mag < (bortle ? bortle.dsoMaxMag : 10)
     ).length;
   }
 
@@ -186,7 +192,7 @@ export default async function AstronomyPage(
         </p>
       </header>
 
-      <LocationPicker current={location} />
+      <LocationPicker current={location} bortle={bortle?.bortle ?? null} />
 
       {/* Dark navy panel */}
       <section className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-6 md:p-8 flex flex-col gap-8">
@@ -242,6 +248,12 @@ export default async function AstronomyPage(
         topTargets={topTargets}
         photographicCount={photographicCount}
         moonNote={moonNote}
+        skyNote={
+          bortle
+            ? `bortle ${bortle.bortle} · ${bortle.label} — naked eye to ~mag ${bortle.nelm}, targets brighter than mag ${bortle.dsoMaxMag}`
+            : null
+        }
+        magCutoff={bortle ? bortle.dsoMaxMag : 10}
         location={location}
       />
 

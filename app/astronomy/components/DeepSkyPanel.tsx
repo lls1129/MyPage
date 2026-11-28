@@ -38,6 +38,8 @@ export function DeepSkyPanel({
   topTargets,
   photographicCount,
   moonNote,
+  skyNote = null,
+  magCutoff = 10,
   location,
 }: {
   darkStartISO: string | null;
@@ -47,6 +49,10 @@ export function DeepSkyPanel({
   topTargets: DSOObservability[];
   photographicCount: number;
   moonNote: string | null;
+  /** Sky-darkness note when the visitor has picked a Bortle class. */
+  skyNote?: string | null;
+  /** Faintest magnitude counted as workable (from the sky class). */
+  magCutoff?: number;
   location: Location;
 }) {
   const timezone = location.timezone;
@@ -121,10 +127,15 @@ export function DeepSkyPanel({
             <span className="capitalize">{location.name}</span>
           </p>
         </div>
-        {moonNote ? (
-          <p className="text-xs text-cream/65 font-semibold md:max-w-[260px] md:text-right w-full md:w-auto">
-            🌙 {moonNote}
-          </p>
+        {moonNote || skyNote ? (
+          <div className="flex flex-col gap-1 md:max-w-[280px] md:text-right w-full md:w-auto">
+            {moonNote ? (
+              <p className="text-xs text-cream/65 font-semibold">🌙 {moonNote}</p>
+            ) : null}
+            {skyNote ? (
+              <p className="text-xs text-cream/65 font-semibold">✦ {skyNote}</p>
+            ) : null}
+          </div>
         ) : null}
       </header>
 
@@ -252,7 +263,7 @@ export function DeepSkyPanel({
             </ul>
             <p className="text-[11px] text-cream/55 font-semibold mt-3">
               +{photographicCount} more targets workable for photography
-              (mag &lt; 10, peak &gt; 35°)
+              (mag &lt; {magCutoff}, peak &gt; 35°)
             </p>
           </div>
         </>

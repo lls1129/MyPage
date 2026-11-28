@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Location } from "@/lib/astronomy/location";
+import { BORTLE, SKY_STORAGE_KEY } from "@/lib/astronomy/bortle";
 
 type GeocodeHit = {
   id: number;
@@ -16,13 +17,27 @@ type GeocodeHit = {
 
 const STORAGE_KEY = "myworld:astronomy:location:v1";
 
-function locationToParams(loc: Location): URLSearchParams {
-  return new URLSearchParams({
+function readSavedSky(): string | null {
+  try {
+    const v = window.localStorage.getItem(SKY_STORAGE_KEY);
+    return v && /^[1-9]$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+// Location params + the saved sky class (so picking a new city keeps
+// the visitor's Bortle setting).
+function locationToParams(loc: Location, sky?: string | null): URLSearchParams {
+  const p = new URLSearchParams({
     lat: loc.lat.toFixed(4),
     lon: loc.lon.toFixed(4),
     tz: loc.timezone,
     name: loc.name,
   });
+  const s = sky === undefined ? readSavedSky() : sky;
+  if (s) p.set("sky", s);
+  return p;
 }
 
 function describeHit(hit: GeocodeHit): string {
@@ -30,7 +45,13 @@ function describeHit(hit: GeocodeHit): string {
   return parts.join(", ").toLowerCase();
 }
 
-export function LocationPicker({ current }: { current: Location }) {
+export function LocationPicker({
+  current,
+  bortle,
+}: {
+  current: Location;
+  bortle: number | null;
+}) {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -104,6 +125,17 @@ export function LocationPicker({ current }: { current: Location }) {
     router.refresh();
   }
 
+  function applySky(value: string) {
+    const sky = /^[1-9]$/.test(value) ? value : null;
+    try {
+      if (sky) window.localStorage.setItem(SKY_STORAGE_KEY, sky);
+      else window.localStorage.removeItem(SKY_STORAGE_KEY);
+    } catch {
+      // storage blocked — the URL still carries it
+    }
+    router.push(`/astronomy?${locationToParams(current, sky).toString()}`);
+  }
+
   // Debounced geocoding search.
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
@@ -151,6 +183,23 @@ export function LocationPicker({ current }: { current: Location }) {
           >
             {geoState === "loading" ? "locating…" : "use my location"}
           </button>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-pink-800">
+            <span title="how dark your sky is — sets how faint tonight's deep-sky targets can be">
+              sky
+            </span>
+            <select
+              value={bortle ?? ""}
+              onChange={(e) => applySky(e.target.value)}
+              className="rounded-pill bg-white border border-pink-100 hover:border-pink-200 px-2 py-1.5 text-xs text-pink-800 focus:outline-none"
+            >
+              <option value="">not set</option>
+              {BORTLE.map((b) => (
+                <option key={b.bortle} value={b.bortle}>
+                  bortle {b.bortle} · {b.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={refresh}
