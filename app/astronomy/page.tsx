@@ -25,6 +25,8 @@ import { WeatherGrid } from "./components/WeatherGrid";
 import { MoonPanel } from "./components/MoonPanel";
 import { DeepSkyPanel } from "./components/DeepSkyPanel";
 import { AstrophotoGrid } from "./components/AstrophotoGrid";
+import { IssPanel } from "./components/IssPanel";
+import { issPassesFor } from "@/lib/astronomy/iss";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AstrophotoAlbumAdmin } from "./components/AstrophotoAlbumAdmin";
 
@@ -136,6 +138,9 @@ export default async function AstronomyPage(
     ).length;
   }
 
+  // Kick off the ISS prediction (network + ~13k SGP4 steps) in
+  // parallel with the weather fetches below.
+  const issPromise = issPassesFor(location.lat, location.lon, now);
   const weather = await fetchTonightWeather(location);
   // Forecast spans a fixed 48 hours from "now" at the user's location,
   // regardless of when the page was loaded — so the table looks the
@@ -160,6 +165,7 @@ export default async function AstronomyPage(
     astrophotosResult.kind === "ok" ? astrophotosResult.astrophotos : [];
   const astrophotos = allAstrophotos.filter((a) => !a.album_id);
   const rec = pickRecommendation(sky, weather);
+  const iss = await issPromise;
 
   const cloudLabel =
     weather.cloudCoverPct === null
@@ -238,6 +244,8 @@ export default async function AstronomyPage(
         moonNote={moonNote}
         location={location}
       />
+
+      <IssPanel result={iss} timezone={location.timezone} nowISO={now.toISOString()} />
 
       {/* Recommendation card */}
       <section
