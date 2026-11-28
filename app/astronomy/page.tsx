@@ -77,7 +77,7 @@ export default async function AstronomyPage(
   // spans 3 days back → 3 days past the last phase event, so all 4
   // "next phases" pills land within the slider.
   const phaseEvents = nextPhaseEvents(now, 4);
-  const { lunar, solar } = nextEclipses(now);
+  const { lunar, solar } = nextEclipses(now, location);
   // Pills shown on the moon panel: 4 quarter phases + the next lunar
   // and solar eclipses, sorted by date so they read chronologically.
   const moonEvents = [

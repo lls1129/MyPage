@@ -297,6 +297,19 @@ export function MoonPanel({
                   >
                     {fmtDayTime(ev.iso, timezone)}
                   </span>
+                  {isEclipse && ev.localNote ? (
+                    <span
+                      className={
+                        "text-[10px] rounded-pill px-1.5 py-[1px] border " +
+                        (ev.visibleHere
+                          ? "text-amber-100 border-amber-100/50 bg-amber-100/15"
+                          : "text-cream/45 border-cream/20")
+                      }
+                      title={ev.localNote}
+                    >
+                      {ev.visibleHere ? `✓ ${ev.localNote}` : ev.localNote}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             );
