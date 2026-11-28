@@ -203,6 +203,12 @@ export function OverlayLayer({
         " " +
         (className ?? "")
       }
+      // The layer is its own size container so sticker / caption
+      // `cqw` sizes resolve against THIS box (the photo, or the full
+      // image box inside OverlayLayerCropped) — same as the editor's
+      // stage. Without it, cqw silently fell back to the viewport,
+      // so stickers were 16% of the window, not of the photo.
+      style={{ containerType: "inline-size" }}
       aria-hidden
     >
       {overlays.map((o) => (
@@ -214,10 +220,9 @@ export function OverlayLayer({
 
 function OverlayItem({ overlay: o }: { overlay: CoverOverlay }) {
   // Use cqw (container query units) so overlays scale with the
-  // container's width — fallback to vw-like behavior on older
-  // browsers via the cropper / card both relying on natural
-  // re-render. cqw resolves against the nearest container with
-  // container-type, so we set that on the wrapping div below.
+  // photo's width. cqw resolves against the nearest container with
+  // container-type — OverlayLayer's wrapper sets it, so sizes are a
+  // fraction of the (full) image width in every viewer + the editor.
   const baseStyle: React.CSSProperties = {
     left: `${o.x * 100}%`,
     top: `${o.y * 100}%`,

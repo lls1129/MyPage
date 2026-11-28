@@ -1043,6 +1043,9 @@ export function OverlayEditor({
             " " +
             (drawMode ? "cursor-crosshair touch-none" : "")
           }
+          // Stage = size container for sticker / caption cqw, matching
+          // OverlayLayer in the viewers (both measure the photo box).
+          style={{ containerType: "inline-size" }}
           onPointerDown={(e) => {
             // In draw mode the stage itself captures the pointer to
             // start a stroke. Existing overlays render with
