@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Photo } from "@/lib/supabase/photos";
 import type { PinFeed } from "./feed-actions";
+import type { LunarHit } from "@/lib/astronomy/lunar-features";
 
 export function FeedCard({
   feed,
@@ -176,12 +177,12 @@ export function FeedCard({
     return (
       <CardShell tint="travel">
         <strong className="block text-pink-600 text-[11px] uppercase tracking-wider mb-1">
-          ✈ mission landings
+          ✈ nearest landings
         </strong>
-        <p className="text-sm text-ink/85">
-          Apollo, Luna, and Chang&apos;e missions explored regions like{" "}
-          <em className="text-pink-800">{feed.region.toLowerCase()}</em>. (a
-          real LROC dataset is on the roadmap.)
+        <LunarList hits={feed.landings} accent="pink" />
+        <p className="text-[11px] text-ink/60 mt-2">
+          pin is in the {feed.region.toLowerCase()}
+          {feed.features[0] ? <> · near {feed.features[0].name}</> : null}.
         </p>
       </CardShell>
     );
@@ -194,9 +195,11 @@ export function FeedCard({
           ✿ my moon notes
         </strong>
         <p className="text-sm text-ink/85">
-          your personal observations of the{" "}
-          <em className="text-lavender-800">{feed.region.toLowerCase()}</em>.
-          telescope photos live in{" "}
+          your observations around{" "}
+          <em className="text-lavender-800">
+            {feed.features[0]?.name ?? feed.region.toLowerCase()}
+          </em>
+          . telescope photos live in{" "}
           <Link
             href="/astronomy"
             className="text-lavender-600 underline decoration-lavender-200 underline-offset-2 hover:decoration-lavender-400 font-semibold"
@@ -213,13 +216,15 @@ export function FeedCard({
     return (
       <CardShell tint="astronomy">
         <strong className="block text-amber-600 text-[11px] uppercase tracking-wider mb-1">
-          ✦ lunar feature info
+          ✦ named features nearby
         </strong>
-        <p className="text-sm text-ink/85">
-          named craters, mare, and ridges near the{" "}
-          <em className="text-amber-800">{feed.region.toLowerCase()}</em>. (a
-          NASA LRO database lookup is on the roadmap.)
-        </p>
+        <LunarList hits={feed.features} accent="amber" />
+        {feed.landings[0] ? (
+          <p className="text-[11px] text-ink/60 mt-2">
+            closest landing: {feed.landings[0].name} ·{" "}
+            {formatKm(feed.landings[0].distanceKm)}
+          </p>
+        ) : null}
       </CardShell>
     );
   }
@@ -246,5 +251,45 @@ function CardShell({
     >
       {children}
     </div>
+  );
+}
+
+function formatKm(km: number): string {
+  return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km).toLocaleString()} km`;
+}
+
+// Compact list of lunar features for Moon pin cards: name (links to
+// Wikipedia), type + distance / "you're inside", and a one-line note.
+function LunarList({
+  hits,
+  accent,
+}: {
+  hits: LunarHit[];
+  accent: "pink" | "amber";
+}) {
+  if (hits.length === 0) return null;
+  const nameCls = accent === "pink" ? "text-pink-800" : "text-amber-800";
+  const metaCls = accent === "pink" ? "text-pink-600" : "text-amber-600";
+  return (
+    <ul className="flex flex-col gap-2">
+      {hits.map((h) => (
+        <li key={h.name} className="text-sm leading-snug">
+          <a
+            href={h.wikiUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${nameCls} font-semibold hover:underline`}
+          >
+            {h.name}
+          </a>{" "}
+          <span className={`text-[11px] font-semibold ${metaCls}`}>
+            {h.type}
+            {h.size > 0 ? ` · ${formatKm(h.size)} across` : ""} ·{" "}
+            {h.inside ? "you're inside ✦" : `${formatKm(h.distanceKm)} away`}
+          </span>
+          <span className="block text-[12px] text-ink/75">{h.note}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

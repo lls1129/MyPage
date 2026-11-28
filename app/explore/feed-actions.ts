@@ -5,6 +5,11 @@ import { listPhotos } from "@/lib/supabase/photos";
 import { tonightSky, formatTime } from "@/lib/astronomy/sky";
 import { fetchTonightWeather } from "@/lib/astronomy/weather";
 import type { Pin } from "@/lib/supabase/pins";
+import {
+  nearbyLunarFeatures,
+  nearestLandingSites,
+  type LunarHit,
+} from "@/lib/astronomy/lunar-features";
 
 export type WikiSummary = {
   title: string;
@@ -28,9 +33,9 @@ export type PinFeed =
       lat: number;
       lon: number;
     }
-  | { kind: "moon-travel"; region: string }
-  | { kind: "moon-diary"; region: string }
-  | { kind: "moon-astronomy"; region: string }
+  | { kind: "moon-travel"; region: string; features: LunarHit[]; landings: LunarHit[] }
+  | { kind: "moon-diary"; region: string; features: LunarHit[]; landings: LunarHit[] }
+  | { kind: "moon-astronomy"; region: string; features: LunarHit[]; landings: LunarHit[] }
   | { kind: "empty" }
   | { kind: "error"; message: string };
 
@@ -125,7 +130,12 @@ export async function getPinFeed(pin: Pin): Promise<PinFeed> {
 
     if (pin.body === "moon") {
       const region = moonRegion(lat, lon);
-      return { kind: `moon-${pin.type}`, region } as PinFeed;
+      return {
+        kind: `moon-${pin.type}`,
+        region,
+        features: nearbyLunarFeatures(lat, lon, 3),
+        landings: nearestLandingSites(lat, lon, 2),
+      } as PinFeed;
     }
 
     if (pin.type === "travel") {
