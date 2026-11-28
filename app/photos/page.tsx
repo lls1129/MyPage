@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PageShell } from "../components/PageShell";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { listAlbumsWithCovers, listAlbums } from "@/lib/supabase/albums";
@@ -15,7 +16,9 @@ export const metadata: Metadata = {
 // Don't cache — we want fresh photo lists when admin adds/removes.
 export const dynamic = "force-dynamic";
 
-export default async function PhotosPage() {
+export default async function PhotosPage(props: PageProps<"/photos">) {
+  const sp = await props.searchParams;
+  const deepLinkId = typeof sp.photo === "string" ? sp.photo : null;
   const admin = await getCurrentAdmin();
   const isAdmin = Boolean(admin);
   const [result, albumsWithCovers, allAlbums] = await Promise.all([
@@ -27,6 +30,21 @@ export default async function PhotosPage() {
   // render on their own /photos/album/[slug] pages.
   const uncategorized =
     result.kind === "ok" ? result.photos.filter((p) => !p.album_id) : [];
+
+  // ?photo=<id> deep links (lightbox share, explorer pins) may point at
+  // a photo that lives in an album — forward to that album's page so
+  // its grid can open the lightbox.
+  if (deepLinkId && result.kind === "ok") {
+    const target = result.photos.find((p) => p.id === deepLinkId);
+    const album = target?.album_id
+      ? allAlbums.find((a) => a.id === target.album_id)
+      : null;
+    if (album) {
+      redirect(
+        `/photos/album/${encodeURIComponent(album.slug)}?photo=${encodeURIComponent(deepLinkId)}`
+      );
+    }
+  }
 
   return (
     <PageShell>

@@ -31,6 +31,30 @@ export function FeedCard({
         <strong className="block text-pink-600 text-[11px] uppercase tracking-wider mb-1">
           ✈ travel guide
         </strong>
+        {feed.guides.length > 0 ? (
+          <ul className="flex flex-col gap-2 mt-1 mb-3 pb-3 border-b border-pink-200/60">
+            {feed.guides.map((g) => (
+              <li key={g.url} className="text-sm leading-snug">
+                <a
+                  href={g.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-pink-800 hover:text-pink-600"
+                >
+                  {g.title.replace(/\//g, " · ")}
+                </a>{" "}
+                <span className="text-[11px] text-lavender-600 font-semibold">
+                  wikivoyage guide · {(g.distanceM / 1000).toFixed(1)} km
+                </span>
+                {g.extract ? (
+                  <span className="block font-serif text-ink/85 text-[13px] mt-0.5 line-clamp-2">
+                    {g.extract}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {feed.articles.length === 0 ? (
           <p className="text-sm text-ink/85">
             no nearby Wikipedia articles within 10km. probably remote ocean or
@@ -90,7 +114,7 @@ export function FeedCard({
               {linkedPhotos.slice(0, 8).map((p) => (
                 <li key={p.id}>
                   <Link
-                    href="/photos"
+                    href={`/photos?photo=${encodeURIComponent(p.id)}`}
                     className="block aspect-square rounded-sm overflow-hidden border border-lavender-200 hover:border-lavender-400"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}

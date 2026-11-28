@@ -20,7 +20,7 @@ export type WikiSummary = {
 };
 
 export type PinFeed =
-  | { kind: "earth-travel"; articles: WikiSummary[] }
+  | { kind: "earth-travel"; articles: WikiSummary[]; guides: WikiSummary[] }
   | { kind: "earth-diary"; photoCount: number }
   | {
       kind: "earth-astronomy";
@@ -65,14 +65,17 @@ function approxTimezoneFromLon(lon: number): string {
   return `Etc/GMT${sign === "+" ? "-" : "+"}${parseInt(abs, 10)}`;
 }
 
+// Same geosearch + REST summary flow works on any MediaWiki site with
+// GeoData: Wikipedia for "what's here", Wikivoyage for travel guides.
 async function fetchWikipediaNearby(
   lat: number,
   lon: number,
-  limit = 3
+  limit = 3,
+  host = "en.wikipedia.org"
 ): Promise<WikiSummary[]> {
   try {
     const geo = await fetch(
-      `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=${limit}&format=json&origin=*`,
+      `https://${host}/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=${limit}&format=json&origin=*`,
       { next: { revalidate: 3600 } }
     );
     if (!geo.ok) return [];
@@ -86,7 +89,7 @@ async function fetchWikipediaNearby(
       hits.map(async (hit) => {
         try {
           const res = await fetch(
-            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+            `https://${host}/api/rest_v1/page/summary/${encodeURIComponent(
               hit.title
             )}`,
             { next: { revalidate: 3600 } }
@@ -100,7 +103,7 @@ async function fetchWikipediaNearby(
           };
           const url =
             data.content_urls?.desktop?.page ??
-            `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.title)}`;
+            `https://${host}/wiki/${encodeURIComponent(hit.title)}`;
           return {
             title: data.title ?? hit.title,
             extract: data.extract ?? "",
@@ -139,8 +142,11 @@ export async function getPinFeed(pin: Pin): Promise<PinFeed> {
     }
 
     if (pin.type === "travel") {
-      const articles = await fetchWikipediaNearby(lat, lon);
-      return { kind: "earth-travel", articles };
+      const [articles, guides] = await Promise.all([
+        fetchWikipediaNearby(lat, lon),
+        fetchWikipediaNearby(lat, lon, 2, "en.wikivoyage.org"),
+      ]);
+      return { kind: "earth-travel", articles, guides };
     }
 
     if (pin.type === "diary") {
