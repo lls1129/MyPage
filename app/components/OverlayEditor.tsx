@@ -74,6 +74,11 @@ export function OverlayEditor({
    *  flips the whole composition). Pointer x is inverted on capture
    *  so dragging/drawing still feels natural in the mirrored view. */
   flipped = false,
+  /** Photo rotation (0 / 90 / 180 / 270). The editor shows the whole
+   *  composition (background + overlays) rotated exactly like the
+   *  viewer does, and un-rotates pointer input, so what you edit is
+   *  what visitors see. `stageAspect` is the UNROTATED aspect. */
+  rotation = 0,
 }: {
   overlays: CoverOverlay[];
   /** Local-state update (optimistic). Called for every drag tick. */
@@ -87,7 +92,11 @@ export function OverlayEditor({
   stageAspect?: string;
   defaultOpen?: boolean;
   flipped?: boolean;
+  rotation?: number;
 }) {
+  const rot = (((Math.round(rotation / 90) * 90) % 360) + 360) % 360;
+  const quarterTurn = rot === 90 || rot === 270;
+  const view = viewGeometry(stageAspect, rot, flipped);
   const stageRef = useRef<HTMLDivElement | null>(null);
   // Cached stage rect for the duration of one gesture. Set in
   // startDrag / startDraw / startRotate and cleared on end. Lets us
@@ -372,9 +381,13 @@ export function OverlayEditor({
     // When the stage is mirrored, a rightward screen drag should move
     // the stored x leftward — negate the x delta so the overlay
     // follows the finger in the flipped view.
-    const dx =
-      ((e.clientX - d.startPointerX) / rect.width) * (flipped ? -1 : 1);
-    const dy = (e.clientY - d.startPointerY) / rect.height;
+    const { dx, dy } = screenDeltaToLocal(
+      e.clientX - d.startPointerX,
+      e.clientY - d.startPointerY,
+      rect,
+      rot,
+      flipped
+    );
     let next: CoverOverlay[];
     if (d.startSegments) {
       // Stroke: translate every point by the delta. Clamp the offset
@@ -469,13 +482,12 @@ export function OverlayEditor({
     // the coordinate system under the user's finger.
     const rect = gestureRectRef.current ?? stage.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    const rawX = (e.clientX - rect.left) / rect.width;
-    // Stage is visually mirrored when flipped, so the stored x is the
-    // mirror of where the pointer landed on screen.
-    const fx = flipped ? 1 - rawX : rawX;
+    // Undo the composition's rotate + mirror so the stored point is
+    // in the photo's canonical frame (what the viewer re-rotates).
+    const p = screenToLocal(e.clientX, e.clientY, rect, rot, flipped);
     return {
-      x: Math.max(0, Math.min(1, fx)),
-      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+      x: Math.max(0, Math.min(1, p.x)),
+      y: Math.max(0, Math.min(1, p.y)),
     };
   }
 
@@ -627,13 +639,15 @@ export function OverlayEditor({
             return { x: b.cx, y: b.cy };
           })()
         : { x: overlay.x, y: overlay.y };
-    const cx = rect.left + pivot.x * rect.width;
-    const cy = rect.top + pivot.y * rect.height;
+    const c = localToScreen(pivot.x, pivot.y, rect, rot, flipped);
     // Angle from center to pointer. +90 so that "directly above"
     // maps to 0° (matching how CSS rotates 0° = identity, with
     // the handle painted above the overlay at 0°).
-    const rawDeg =
-      (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
+    const screenDeg =
+      (Math.atan2(e.clientY - c.y, e.clientX - c.x) * 180) / Math.PI + 90;
+    // The composition is rotated by `rot` and (when flipped) mirrored,
+    // which negates on-screen angles: screen = rot ± local.
+    const rawDeg = flipped ? rot - screenDeg : screenDeg - rot;
     // Normalize to (-180, 180].
     let rotation = rawDeg;
     while (rotation > 180) rotation -= 360;
@@ -665,19 +679,16 @@ export function OverlayEditor({
               (stageInsetClass ? "" : "bg-pink-50")
             }
             style={{
-              aspectRatio: stageAspect,
-              maxWidth: 360,
-              containerType: "inline-size",
+              aspectRatio: view.outerAspect,
+              maxWidth: quarterTurn ? 300 : 360,
             }}
           >
-            {background}
-            {/* Mirror the overlays to match a flipped photo, same as
-                the expanded stage does. */}
-            <div
-              className={"absolute " + (stageInsetClass || "inset-0")}
-              style={flipped ? { transform: "scaleX(-1)" } : undefined}
-            >
-              <OverlayLayer overlays={overlays} />
+            {/* Same rotate + mirror composition as the viewer. */}
+            <div style={view.innerStyle}>
+              {background}
+              <div className={"absolute " + (stageInsetClass || "inset-0")}>
+                <OverlayLayer overlays={overlays} />
+              </div>
             </div>
           </div>
         </div>
@@ -1015,11 +1026,14 @@ export function OverlayEditor({
             : "rounded-md border border-pink-100 bg-pink-50")
         }
         style={{
-          aspectRatio: stageAspect,
-          maxWidth: 360,
-          containerType: "inline-size",
+          aspectRatio: view.outerAspect,
+          maxWidth: quarterTurn ? 300 : 360,
         }}
       >
+        {/* Rotating composition: background + overlay stage share one
+            rotate/mirror transform, exactly like the viewer, so the
+            editor is WYSIWYG for rotated + flipped photos. */}
+        <div style={view.innerStyle}>
         {background}
         <div
           ref={stageRef}
@@ -1029,11 +1043,6 @@ export function OverlayEditor({
             " " +
             (drawMode ? "cursor-crosshair touch-none" : "")
           }
-          // Mirror the overlay stage to match a flipped photo. This
-          // doesn't change getBoundingClientRect (scaleX about the
-          // element's own center), so capture rects are unaffected —
-          // only the pointer x-fraction is inverted (see below).
-          style={flipped ? { transform: "scaleX(-1)" } : undefined}
           onPointerDown={(e) => {
             // In draw mode the stage itself captures the pointer to
             // start a stroke. Existing overlays render with
@@ -1095,6 +1104,7 @@ export function OverlayEditor({
               onPointerDown={(e) => startRotate(e, selected)}
             />
           ) : null}
+        </div>
         </div>
       </div>
 
@@ -1608,3 +1618,108 @@ function SliderRow({
 // Re-export so the caller doesn't need a second import for the
 // normalize helper while wiring this up.
 export { normalizeOverlays };
+
+// ---- View geometry (rotation + mirror) -------------------------------
+//
+// The viewer renders photo + frame + overlays in the photo's canonical
+// (unrotated) frame inside a box transformed by `rotate(θ) scaleX(-1)`
+// — CSS applies that right-to-left, so a canonical point p lands on
+// screen at R(θ)·F·p. The editor mirrors that exactly and inverts it
+// for pointer input. All math uses getBoundingClientRect of the rotated
+// stage (axis-aligned bbox; exact for quarter turns), and only ratios /
+// offsets from it, so it is scale-invariant (see the stroke-drift notes:
+// never feed gBCR pixels into render geometry — we don't, only capture).
+
+function parseAspect(a: string): number {
+  const m = a.split("/").map((x) => Number.parseFloat(x));
+  if (m.length === 2 && m[0] > 0 && m[1] > 0) return m[0] / m[1];
+  const v = Number.parseFloat(a);
+  return v > 0 ? v : 1;
+}
+
+function viewGeometry(stageAspect: string, rot: number, flipped: boolean) {
+  const quarter = rot === 90 || rot === 270;
+  const ratio = parseAspect(stageAspect); // canonical w / h
+  const parts: string[] = ["translate(-50%, -50%)"];
+  if (rot) parts.push(`rotate(${rot}deg)`);
+  if (flipped) parts.push("scaleX(-1)");
+  return {
+    outerAspect: quarter ? `${1 / ratio}` : stageAspect,
+    innerStyle: {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      // Same sizing as the PhotoGrid viewer: after a quarter turn the
+      // canonical box must fill the swapped outer box.
+      width: quarter ? `${ratio * 100}%` : "100%",
+      height: quarter ? `${(1 / ratio) * 100}%` : "100%",
+      transform: parts.join(" "),
+      containerType: "inline-size",
+    } as React.CSSProperties,
+  };
+}
+
+function unrotatedSize(rect: DOMRect, rot: number) {
+  const quarter = rot === 90 || rot === 270;
+  return quarter
+    ? { w: rect.height, h: rect.width }
+    : { w: rect.width, h: rect.height };
+}
+
+/** Screen vector → canonical-frame vector (pixels, unrotated). */
+function invRotate(sx: number, sy: number, rot: number, flipped: boolean) {
+  const t = (rot * Math.PI) / 180;
+  const c = Math.round(Math.cos(t));
+  const s = Math.round(Math.sin(t));
+  // inverse of CSS rotate(θ): [cos sin; -sin cos]
+  let lx = sx * c + sy * s;
+  const ly = -sx * s + sy * c;
+  if (flipped) lx = -lx;
+  return { lx, ly };
+}
+
+export function screenToLocal(
+  clientX: number,
+  clientY: number,
+  rect: DOMRect,
+  rot: number,
+  flipped: boolean
+): { x: number; y: number } {
+  const { w, h } = unrotatedSize(rect, rot);
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const { lx, ly } = invRotate(clientX - cx, clientY - cy, rot, flipped);
+  return { x: lx / w + 0.5, y: ly / h + 0.5 };
+}
+
+export function screenDeltaToLocal(
+  dxPx: number,
+  dyPx: number,
+  rect: DOMRect,
+  rot: number,
+  flipped: boolean
+): { dx: number; dy: number } {
+  const { w, h } = unrotatedSize(rect, rot);
+  const { lx, ly } = invRotate(dxPx, dyPx, rot, flipped);
+  return { dx: lx / w, dy: ly / h };
+}
+
+export function localToScreen(
+  x: number,
+  y: number,
+  rect: DOMRect,
+  rot: number,
+  flipped: boolean
+): { x: number; y: number } {
+  const { w, h } = unrotatedSize(rect, rot);
+  let lx = (x - 0.5) * w;
+  const ly = (y - 0.5) * h;
+  if (flipped) lx = -lx;
+  const t = (rot * Math.PI) / 180;
+  const c = Math.round(Math.cos(t));
+  const s = Math.round(Math.sin(t));
+  return {
+    x: rect.left + rect.width / 2 + lx * c - ly * s,
+    y: rect.top + rect.height / 2 + lx * s + ly * c,
+  };
+}

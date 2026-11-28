@@ -259,9 +259,9 @@ export function PhotoEditModal({
           </div>
 
           {/* Orientation — rotate / flip, same actions as the album
-              grid but available without leaving the editor. Flip is
-              mirrored live in the overlay editor; rotation persists +
-              is correct in the viewer. */}
+              grid but available without leaving the editor. Both show
+              live in the overlay editor, which rotates + mirrors the
+              whole composition the same way the viewer does. */}
           <div className="flex items-center gap-2 flex-wrap rounded-md bg-pink-50/60 border border-pink-100 p-2.5">
             <span className="label text-pink-600">orient</span>
             {rotation % 360 !== 0 || flipped ? (
@@ -386,6 +386,7 @@ export function PhotoEditModal({
                 : "1 / 1"
             }
             flipped={flipped}
+            rotation={rotation}
             background={
               <PhotoOverlayBackground
                 photo={photo}
@@ -457,14 +458,12 @@ function PhotoOverlayBackground({
   crop: { x: number; y: number; w: number; h: number };
 }) {
   const filterCss = filterCssFor(filter);
-  // Flip is mirrored live (the OverlayEditor mirrors overlays to
-  // match). Rotation is intentionally NOT applied to the editor
-  // preview: overlays are authored in the photo's canonical
-  // orientation and the viewer rotates the whole composition
-  // (photo + overlays) together, so editing stays in one stable
-  // coordinate space. `rotation` is accepted for API symmetry.
+  // Rendered in the photo's canonical orientation: OverlayEditor
+  // rotates + mirrors the whole composition (this background and the
+  // overlay stage together), exactly like the viewer. `rotation` /
+  // `flipped` are accepted for API symmetry.
   void rotation;
-  const transform = flipped ? "scaleX(-1)" : undefined;
+  void flipped;
   return (
     <>
       <div
@@ -478,7 +477,6 @@ function PhotoOverlayBackground({
           src={photo.image_url}
           alt={photo.caption || ""}
           style={{
-            transform,
             filter: filterCss || undefined,
             width: "100%",
             height: "100%",

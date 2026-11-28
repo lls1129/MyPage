@@ -1198,11 +1198,12 @@ function UploadSuccessCard({
             // photo with a crop-window indicator, so overlays (stored
             // in full-image coords) sit at their true spots instead of
             // being squeezed onto the crop box.
+            // Canonical (unrotated) aspect — the editor rotates the whole
+            // composition itself, exactly like the viewer.
+            rotation={item.rotation ?? 0}
             stageAspect={
               item.width && item.height && item.width > 0 && item.height > 0
-                ? item.rotation === 90 || item.rotation === 270
-                  ? `${item.height} / ${item.width}`
-                  : `${item.width} / ${item.height}`
+                ? `${item.width} / ${item.height}`
                 : "1 / 1"
             }
             background={
@@ -1603,8 +1604,8 @@ function DeleteNoticeBanner({
 }
 
 // Background for the per-photo OverlayEditor inside the upload
-// flow. Shows the FULL image (rotation / flip / filter / frame
-// applied) plus a dashed crop-window indicator — same model as
+// flow. Shows the FULL image (filter / frame applied; the editor
+// applies rotation + flip to the whole composition) plus a dashed crop-window indicator — same model as
 // PhotoEditModal's PhotoOverlayBackground. Overlays are stored in
 // full-image coords, so drawing them over the full image (not the
 // cropped region) keeps them at their true positions; the crop
@@ -1623,8 +1624,8 @@ function SuccessOverlayBackground({
   filter: string | null;
 }) {
   const filterCss = filterCssFor(filter);
-  const transformStr = composeTransform(item.rotation, item.flipped)
-    ?.transform;
+  // No rotate / flip here: OverlayEditor rotates + mirrors the whole
+  // composition (this background + the overlay stage) as one unit.
   const trivialCrop =
     item.crop_x === 0 &&
     item.crop_y === 0 &&
@@ -1642,7 +1643,6 @@ function SuccessOverlayBackground({
           backgroundRepeat: "no-repeat",
           backgroundSize: "cover",
           backgroundPosition: "center",
-          transform: transformStr,
           filter: filterCss || undefined,
         }}
         aria-label={item.caption || "uploaded photo"}
@@ -2643,14 +2643,13 @@ function BatchItemEditor({
               )}
               // Full-image aspect (see single-editor note): full photo
               // + crop indicator, so overlays aren't squeezed.
+              rotation={item.rotation ?? 0}
               stageAspect={
                 item.width &&
                 item.height &&
                 item.width > 0 &&
                 item.height > 0
-                  ? item.rotation === 90 || item.rotation === 270
-                    ? `${item.height} / ${item.width}`
-                    : `${item.width} / ${item.height}`
+                  ? `${item.width} / ${item.height}`
                   : "1 / 1"
               }
               background={
