@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
-import { extension } from "@/lib/upload-utils";
+import {
+  extension,
+  isImageFile,
+  toWebSafeImage,
+} from "@/lib/upload-utils";
 import { signPhotoUpload } from "@/app/admin/photos/upload/actions";
 import type { Pet } from "@/lib/supabase/pets";
 import {
@@ -421,20 +425,21 @@ function PetImageButton({
 
   async function pick(file: File | null) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       setError("file must be an image.");
       return;
     }
     setPending(true);
     setError(null);
     try {
-      const sign = await signPhotoUpload(extension(file.name));
+      const upFile = await toWebSafeImage(file);
+      const sign = await signPhotoUpload(extension(upFile.name));
       if (!sign.ok) throw new Error(sign.error);
       const supabase = createClient();
       const { error: upErr } = await supabase.storage
         .from("photos")
-        .uploadToSignedUrl(sign.path, sign.token, file, {
-          contentType: file.type,
+        .uploadToSignedUrl(sign.path, sign.token, upFile, {
+          contentType: upFile.type,
         });
       if (upErr) throw new Error(upErr.message);
       onUploaded(sign.publicUrl);

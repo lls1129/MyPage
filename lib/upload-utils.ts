@@ -58,3 +58,51 @@ export function extension(name: string, fallback = "jpg"): string {
   const m = /\.([a-z0-9]+)$/i.exec(name);
   return (m?.[1] || fallback).toLowerCase();
 }
+
+// ---- HEIC / HEIF → JPEG ---------------------------------------------
+//
+// iPhones save HEIC by default. Safari can display it but Chrome and
+// Firefox can't, so storing it raw leaves broken images for most
+// visitors. Every upload path converts HEIC to JPEG in the browser
+// before uploading: Safari decodes natively (createImageBitmap); other
+// browsers lazy-load the heic2any decoder (libheif/wasm, ~2.7 MB, only
+// fetched when a HEIC file is actually picked). EXIF should be read
+// from the ORIGINAL file (the canvas/decoder output drops it).
+
+export function isHeicFile(file: File): boolean {
+  return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+}
+
+/** Image check that also accepts HEIC files with an empty MIME type
+ *  (Chrome/Windows often reports "" for .heic). */
+export function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/") || isHeicFile(file);
+}
+
+async function canvasToJpeg(bitmap: ImageBitmap, quality: number): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", quality)
+  );
+}
+
+/** Returns a web-displayable file: HEIC/HEIF → JPEG, anything else as-is. */
+export async function toWebSafeImage(file: File, quality = 0.9): Promise<File> {
+  if (!isHeicFile(file)) return file;
+  let jpeg: Blob | null = null;
+  try {
+    // Safari (and any browser with native HEIF decode).
+    const bmp = await createImageBitmap(file);
+    jpeg = await canvasToJpeg(bmp, quality);
+    bmp.close();
+  } catch {
+    const { default: heic2any } = await import("heic2any");
+    const out = await heic2any({ blob: file, toType: "image/jpeg", quality });
+    jpeg = Array.isArray(out) ? out[0] : out;
+  }
+  const name = file.name.replace(/\.(heic|heif)$/i, "") + ".jpg";
+  return new File([jpeg], name, { type: "image/jpeg", lastModified: file.lastModified });
+}

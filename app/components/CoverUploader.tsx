@@ -3,7 +3,11 @@
 import { useState } from "react";
 import type { Album } from "@/lib/supabase/albums";
 import { createClient } from "@/lib/supabase/browser";
-import { extension } from "@/lib/upload-utils";
+import {
+  extension,
+  isImageFile,
+  toWebSafeImage,
+} from "@/lib/upload-utils";
 import {
   signPhotoUpload,
   insertPhotoRow,
@@ -54,7 +58,7 @@ export function CoverUploader({
       setError("pick a file first.");
       return;
     }
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       setError("file must be an image.");
       return;
     }
@@ -62,15 +66,16 @@ export function CoverUploader({
     setPending(true);
     try {
       setStatus("signing…");
-      const sign = await signPhotoUpload(extension(file.name));
+      const upFile = await toWebSafeImage(file);
+      const sign = await signPhotoUpload(extension(upFile.name));
       if (!sign.ok) throw new Error(sign.error);
 
       setStatus("uploading…");
       const supabase = createClient();
       const { error: upErr } = await supabase.storage
         .from("photos")
-        .uploadToSignedUrl(sign.path, sign.token, file, {
-          contentType: file.type,
+        .uploadToSignedUrl(sign.path, sign.token, upFile, {
+          contentType: upFile.type,
         });
       if (upErr) throw new Error(upErr.message);
 

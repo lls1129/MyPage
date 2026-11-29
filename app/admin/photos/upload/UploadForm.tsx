@@ -9,6 +9,9 @@ import {
   parseExifInBrowser,
   readImageDimensions,
   extension,
+  isHeicFile,
+  isImageFile,
+  toWebSafeImage,
 } from "@/lib/upload-utils";
 import { signPhotoUpload, insertPhotoRow } from "./actions";
 import {
@@ -82,7 +85,7 @@ export function UploadForm({
   // Selected files (one or many). Previews are object URLs we
   // generate per file and revoke when we replace or reset the list.
   const [selectedFiles, setSelectedFiles] = useState<
-    { file: File; previewUrl: string }[]
+    { file: File; previewUrl: string; heic?: boolean }[]
   >([]);
   const [dragActive, setDragActive] = useState(false);
   const [pending, setPending] = useState(false);
@@ -115,7 +118,10 @@ export function UploadForm({
       for (const p of prev) URL.revokeObjectURL(p.previewUrl);
       return files.map((f) => ({
         file: f,
-        previewUrl: URL.createObjectURL(f),
+        // HEIC can't be previewed outside Safari — show a placeholder
+        // until it's converted on upload.
+        previewUrl: isHeicFile(f) ? "" : URL.createObjectURL(f),
+        heic: isHeicFile(f),
       }));
     });
     setError(null);
@@ -124,9 +130,7 @@ export function UploadForm({
   function onDrop(e: React.DragEvent<HTMLLabelElement>) {
     e.preventDefault();
     setDragActive(false);
-    const files = Array.from(e.dataTransfer.files).filter((f) =>
-      f.type.startsWith("image/")
-    );
+    const files = Array.from(e.dataTransfer.files).filter(isImageFile);
     if (files.length === 0) return;
     if (fileInput.current) {
       const dt = new DataTransfer();
@@ -169,19 +173,25 @@ export function UploadForm({
             : ` (${i + 1}/${selectedFiles.length})`;
         try {
           setStageNote(`reading file…${labelN}`);
+          // EXIF (date) from the original; HEIC is converted to JPEG
+          // before upload so every browser can display it.
           const exif = await parseExifInBrowser(file);
+          if (isHeicFile(file)) setStageNote(`converting HEIC → JPEG…${labelN}`);
+          const upFile = await toWebSafeImage(file);
           const dims =
-            exif.width && exif.height ? exif : await readImageDimensions(file);
+            upFile === file && exif.width && exif.height
+              ? exif
+              : await readImageDimensions(upFile);
 
           setStageNote(`signing…${labelN}`);
-          const sign = await signPhotoUpload(extension(file.name));
+          const sign = await signPhotoUpload(extension(upFile.name));
           if (!sign.ok) throw new Error(sign.error);
 
           setStageNote(`uploading…${labelN}`);
           const { error: upErr } = await supabase.storage
             .from(BUCKET)
-            .uploadToSignedUrl(sign.path, sign.token, file, {
-              contentType: file.type,
+            .uploadToSignedUrl(sign.path, sign.token, upFile, {
+              contentType: upFile.type,
             });
           if (upErr) throw new Error(upErr.message);
 
@@ -351,12 +361,16 @@ export function UploadForm({
           // Single selection: show the full preview thumbnail like
           // before.
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={selectedFiles[0].previewUrl}
-              alt="preview"
-              className="mx-auto max-h-64 rounded-sm border border-pink-100"
-            />
+            {selectedFiles[0].heic ? (
+              <HeicPlaceholder className="mx-auto w-40 h-40" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={selectedFiles[0].previewUrl}
+                alt="preview"
+                className="mx-auto max-h-64 rounded-sm border border-pink-100"
+              />
+            )}
             <p className="text-xs text-pink-600 mt-3 font-semibold truncate">
               {selectedFiles[0].file.name}
             </p>
@@ -365,15 +379,19 @@ export function UploadForm({
           // Multiple selection: small thumbnail strip + count.
           <div className="flex flex-col gap-3 items-center">
             <div className="flex flex-wrap items-center justify-center gap-2 max-h-40 overflow-hidden">
-              {selectedFiles.slice(0, 10).map((p, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={i}
-                  src={p.previewUrl}
-                  alt=""
-                  className="w-16 h-16 object-cover rounded-sm border border-pink-100"
-                />
-              ))}
+              {selectedFiles.slice(0, 10).map((p, i) =>
+                p.heic ? (
+                  <HeicPlaceholder key={i} className="w-16 h-16" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={i}
+                    src={p.previewUrl}
+                    alt=""
+                    className="w-16 h-16 object-cover rounded-sm border border-pink-100"
+                  />
+                )
+              )}
               {selectedFiles.length > 10 ? (
                 <span className="text-[11px] text-pink-700 font-semibold px-2">
                   +{selectedFiles.length - 10} more
@@ -2793,5 +2811,21 @@ function BatchItemEditor({
       ) : null}
     </div>,
     document.body
+  );
+}
+
+// HEIC files can't be previewed outside Safari before conversion.
+function HeicPlaceholder({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={
+        "flex flex-col items-center justify-center rounded-sm border border-dashed border-pink-200 bg-pink-50 text-pink-600 text-[10px] font-semibold text-center leading-tight p-1 " +
+        className
+      }
+      title="HEIC photo — converted to JPEG on upload so every browser can show it"
+    >
+      <span className="text-base">✿</span>
+      HEIC → JPEG
+    </div>
   );
 }

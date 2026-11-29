@@ -8,6 +8,9 @@ import {
   parseExifInBrowser,
   readImageDimensions,
   extension,
+  isHeicFile,
+  isImageFile,
+  toWebSafeImage,
 } from "@/lib/upload-utils";
 import { signAstrophotoUpload, insertAstrophotoRow } from "./actions";
 import type { Album } from "@/lib/supabase/albums";
@@ -76,7 +79,7 @@ export function UploadForm({
       setError("Please pick a file.");
       return;
     }
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       setError("File must be an image.");
       return;
     }
@@ -86,7 +89,12 @@ export function UploadForm({
       // 1. Parse EXIF + dimensions in the browser.
       setStageNote("reading file…");
       const exif = await parseExifInBrowser(file);
-      const dims = exif.width && exif.height ? exif : await readImageDimensions(file);
+      if (isHeicFile(file)) setStageNote("converting HEIC → JPEG…");
+      const upFile = await toWebSafeImage(file);
+      const dims =
+        upFile === file && exif.width && exif.height
+          ? exif
+          : await readImageDimensions(upFile);
 
       // Allow caller to override taken_at via form.
       const takenAtOverride = trimOrNull(formData.get("taken_at"));
@@ -98,7 +106,7 @@ export function UploadForm({
 
       // 2. Get signed upload URL.
       setStageNote("getting upload slot…");
-      const sign = await signAstrophotoUpload(extension(file.name));
+      const sign = await signAstrophotoUpload(extension(upFile.name));
       if (!sign.ok) throw new Error(sign.error);
 
       // 3. Upload directly to Supabase Storage.
@@ -106,8 +114,8 @@ export function UploadForm({
       const supabase = createClient();
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .uploadToSignedUrl(sign.path, sign.token, file, {
-          contentType: file.type,
+        .uploadToSignedUrl(sign.path, sign.token, upFile, {
+          contentType: upFile.type,
         });
       if (upErr) throw new Error(upErr.message);
 
