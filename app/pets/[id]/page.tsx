@@ -6,6 +6,7 @@ import { getPet } from "@/lib/supabase/pets";
 import { getAlbumById, listAlbums } from "@/lib/supabase/albums";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getGridSort } from "@/lib/supabase/settings";
 import { PhotoGrid } from "../../photos/PhotoGrid";
 
 export const dynamic = "force-dynamic";
@@ -91,6 +92,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
         </div>
       ) : photos.length > 0 ? (
         <PhotoGrid
+          initialSort={await getGridSort("photos")}
           photos={photos}
           isAdmin={isAdmin}
           albums={allAlbums}

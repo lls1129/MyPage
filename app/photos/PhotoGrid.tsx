@@ -32,6 +32,7 @@ import {
 } from "../components/cover-decorations";
 import { Lightbox } from "./Lightbox";
 import { SelectionBar } from "../components/SelectionBar";
+import { setGridSort } from "../admin/sort-actions";
 import { PhotoEditModal } from "./PhotoEditModal";
 import { OverlayLayerCropped } from "../components/OverlayLayer";
 import { normalizeOverlays } from "../components/cover-overlays";
@@ -63,14 +64,6 @@ const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: "manual", label: "manual" },
 ];
 
-const SORT_STORAGE_KEY = "photo-grid-sort";
-
-function readStoredSort(): SortMode {
-  if (typeof window === "undefined") return "uploaded";
-  const raw = window.localStorage.getItem(SORT_STORAGE_KEY);
-  if (raw === "taken" || raw === "caption" || raw === "manual") return raw;
-  return "uploaded";
-}
 
 function transformStyle(
   rotation: number | null | undefined,
@@ -88,7 +81,10 @@ export function PhotoGrid({
   isAdmin,
   albums = [],
   albumId,
+  initialSort = "uploaded",
 }: {
+  /** Site-wide order (app_settings photos_sort) — visitors see it too. */
+  initialSort?: SortMode;
   photos: Photo[];
   isAdmin: boolean;
   albums?: Album[];
@@ -115,15 +111,13 @@ export function PhotoGrid({
   const dragSrcId = useRef<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [dropAfter, setDropAfter] = useState(false);
-  // Sort mode lives in localStorage so the choice persists across
-  // page loads / tab switches. Default "uploaded" matches the
-  // pre-0027 server-side order.
-  const [sortMode, setSortMode] = useState<SortMode>("uploaded");
-  useEffect(() => setSortMode(readStoredSort()), []);
-  useEffect(() => {
-    if (typeof window !== "undefined")
-      window.localStorage.setItem(SORT_STORAGE_KEY, sortMode);
-  }, [sortMode]);
+  // Sort is a site-wide setting: the server passes the saved order,
+  // visitors see it, and admin's menu changes save it for everyone.
+  const [sortMode, setSortModeLocal] = useState<SortMode>(initialSort);
+  function setSortMode(mode: SortMode) {
+    setSortModeLocal(mode);
+    if (isAdmin) runAction(() => setGridSort("photos", mode));
+  }
   // Multi-select / mass-action state. When selectMode is on, photo
   // tiles render with a check overlay and clicking toggles selection
   // instead of opening the lightbox. The action bar at the bottom of

@@ -8,6 +8,7 @@ import {
 } from "@/lib/supabase/photos";
 import { getAlbumBySlug, listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getGridSort } from "@/lib/supabase/settings";
 import { PhotoGrid } from "../../PhotoGrid";
 import { PhotoAlbumPageAdminWrapper } from "./PhotoAlbumPageAdminWrapper";
 
@@ -67,6 +68,7 @@ export default async function PhotoAlbumPage(
 
       {photos.length > 0 ? (
         <PhotoGrid
+          initialSort={await getGridSort("photos")}
           photos={photos}
           isAdmin={isAdmin}
           albums={allAlbums}

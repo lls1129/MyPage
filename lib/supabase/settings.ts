@@ -52,3 +52,19 @@ export async function getMealsFavoritesPublic(): Promise<boolean> {
   const value = await getSetting<boolean>("meals_favorites_public");
   return value !== false;
 }
+
+// Site-wide grid order for each image library. Admin picks it from the
+// grid's sort menu and visitors see the same order (previously the
+// choice lived in the admin's localStorage, so a hand-arranged
+// "manual" order was never shown to visitors).
+export type GridSortMode = "uploaded" | "taken" | "caption" | "manual";
+export type SortableLibrary = "photos" | "astrophotos";
+
+export function isGridSortMode(v: unknown): v is GridSortMode {
+  return v === "uploaded" || v === "taken" || v === "caption" || v === "manual";
+}
+
+export async function getGridSort(library: SortableLibrary): Promise<GridSortMode> {
+  const value = await getSetting<string>(`${library}_sort`);
+  return isGridSortMode(value) ? value : "uploaded";
+}

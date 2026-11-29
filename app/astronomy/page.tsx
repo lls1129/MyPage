@@ -19,6 +19,7 @@ import { pickRecommendation } from "@/lib/astronomy/recommendation";
 import { listAstrophotos, listAllAstrophotosAsAdmin } from "@/lib/supabase/astrophotos";
 import { listAlbumsWithCovers, listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getGridSort } from "@/lib/supabase/settings";
 import { LocationPicker } from "./LocationPicker";
 import { TimeSlider } from "./components/TimeSlider";
 import { WeatherGrid } from "./components/WeatherGrid";
@@ -307,6 +308,7 @@ export default async function AstronomyPage(
               <p className="label text-lavender-600">uncategorized</p>
             ) : null}
             <AstrophotoGrid
+          initialSort={await getGridSort("astrophotos")}
               astrophotos={astrophotos}
               isAdmin={isAdmin}
               albums={astrophotoAlbums}

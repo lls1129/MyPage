@@ -4,6 +4,7 @@ import { PageShell } from "../components/PageShell";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { listAlbumsWithCovers, listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getGridSort } from "@/lib/supabase/settings";
 import { PhotoGrid } from "./PhotoGrid";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AlbumAdmin } from "./AlbumAdmin";
@@ -73,6 +74,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
             <p className="label text-lavender-600">uncategorized</p>
           ) : null}
           <PhotoGrid
+          initialSort={await getGridSort("photos")}
             photos={uncategorized}
             isAdmin={isAdmin}
             albums={allAlbums}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
@@ -14,7 +14,32 @@ import {
   deleteAstrophotos,
   setAstrophotosHidden,
   setAstrophotosAlbum,
+  reorderAstrophotos,
 } from "../admin-actions";
+import { setGridSort } from "../../admin/sort-actions";
+import type { GridSortMode } from "@/lib/supabase/settings";
+
+const SORT_OPTIONS: { id: GridSortMode; label: string }[] = [
+  { id: "uploaded", label: "uploaded" },
+  { id: "taken", label: "taken" },
+  { id: "caption", label: "name" },
+  { id: "manual", label: "manual" },
+];
+
+function sortAstrophotos(list: Astrophoto[], mode: GridSortMode): Astrophoto[] {
+  const out = [...list];
+  const created = (p: Astrophoto) => (p.created_at ? Date.parse(p.created_at) : 0);
+  if (mode === "taken") {
+    out.sort((a, b) => (b.taken_at ? Date.parse(b.taken_at) : 0) - (a.taken_at ? Date.parse(a.taken_at) : 0));
+  } else if (mode === "caption") {
+    out.sort((a, b) => (a.object_name || "").localeCompare(b.object_name || ""));
+  } else if (mode === "manual") {
+    out.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || created(b) - created(a));
+  } else {
+    out.sort((a, b) => created(b) - created(a));
+  }
+  return out;
+}
 import { SelectionBar } from "../../components/SelectionBar";
 
 function formatDate(iso: string | null): string | null {
@@ -52,7 +77,10 @@ export function AstrophotoGrid({
   isAdmin,
   albums = [],
   albumId,
+  initialSort = "uploaded",
 }: {
+  /** Site-wide order (app_settings astrophotos_sort). */
+  initialSort?: GridSortMode;
   astrophotos: Astrophoto[];
   isAdmin: boolean;
   albums?: Album[];
@@ -95,6 +123,50 @@ export function AstrophotoGrid({
     () => (isAdmin && showHidden ? astrophotos : astrophotos.filter((p) => !p.hidden)),
     [astrophotos, isAdmin, showHidden]
   );
+
+  // Site-wide sort (visitors see admin's choice). In manual mode an
+  // optimistic id order applies immediately while the save runs.
+  const [sortMode, setSortModeLocal] = useState<GridSortMode>(initialSort);
+  const [manualIds, setManualIds] = useState<string[] | null>(null);
+  useEffect(() => setManualIds(null), [astrophotos]);
+  function setSortMode(mode: GridSortMode) {
+    setSortModeLocal(mode);
+    if (isAdmin) runAction(() => setGridSort("astrophotos", mode));
+  }
+  const sorted = useMemo(() => {
+    const base = sortAstrophotos(visible, sortMode);
+    if (sortMode !== "manual" || !manualIds) return base;
+    const pos = new Map(manualIds.map((id, i) => [id, i]));
+    return [...base].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+  }, [visible, sortMode, manualIds]);
+  const manual = isAdmin && sortMode === "manual" && !selectMode;
+  const dragSrc = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  function commitOrder(ids: string[]) {
+    setManualIds(ids);
+    runAction(() => reorderAstrophotos(ids));
+  }
+  function moveBy(id: string, delta: number) {
+    const ids = sorted.map((p) => p.id);
+    const i = ids.indexOf(id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    commitOrder(ids);
+  }
+  function dropOn(targetId: string) {
+    const src = dragSrc.current;
+    dragSrc.current = null;
+    setDropTarget(null);
+    if (!src || src === targetId) return;
+    const ids = sorted.map((p) => p.id).filter((id) => id !== src);
+    const at = ids.indexOf(targetId);
+    // Dropping on a later tile places after it, earlier → before it.
+    const srcIdx = sorted.findIndex((p) => p.id === src);
+    const tgtIdx = sorted.findIndex((p) => p.id === targetId);
+    ids.splice(srcIdx < tgtIdx ? at + 1 : at, 0, src);
+    commitOrder(ids);
+  }
 
   const hiddenCount = useMemo(
     () => astrophotos.filter((p) => p.hidden).length,
@@ -204,6 +276,24 @@ export function AstrophotoGrid({
               </span>
             </button>
           ) : null}
+          <label className="inline-flex items-center gap-1.5 text-[12px] text-pink-700 font-semibold">
+            <span className="text-pink-600">sort</span>
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as GridSortMode)}
+              aria-label="sort astrophotos"
+              className="bg-white border border-pink-200 rounded-pill px-2.5 py-1 text-[12px] font-semibold focus:outline-none focus:border-pink-400"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {manual ? (
+            <span className="text-[11px] text-lavender-600">drag cards (or use ← →) to arrange</span>
+          ) : null}
           {actionError ? (
             <span className="text-xs text-pink-600 font-semibold">{actionError}</span>
           ) : null}
@@ -211,12 +301,24 @@ export function AstrophotoGrid({
       ) : null}
 
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {visible.map((p) => {
+        {sorted.map((p, idx) => {
           const date = formatDate(p.taken_at) ?? formatDate(p.created_at);
           const detail = quickDetail(p);
           const selected = selectedIds.has(p.id);
           return (
-            <li key={p.id}>
+            <li
+              key={p.id}
+              draggable={manual}
+              onDragStart={manual ? (e) => { dragSrc.current = p.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); } : undefined}
+              onDragOver={manual ? (e) => { e.preventDefault(); if (dragSrc.current && dragSrc.current !== p.id) setDropTarget(p.id); } : undefined}
+              onDragEnd={manual ? () => { dragSrc.current = null; setDropTarget(null); } : undefined}
+              onDrop={manual ? (e) => { e.preventDefault(); dropOn(p.id); } : undefined}
+              data-astro-id={p.id}
+              className={
+                (manual ? "cursor-grab active:cursor-grabbing " : "") +
+                (dropTarget === p.id ? "outline outline-2 outline-dashed outline-pink-400 outline-offset-4 rounded-lg" : "")
+              }
+            >
               <div
                 className={
                   "group relative rounded-lg overflow-hidden border shadow-soft lift bg-white " +
@@ -290,6 +392,16 @@ export function AstrophotoGrid({
 
                 {isAdmin && !selectMode ? (
                   <div className="absolute top-2 right-2 flex flex-wrap items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    {manual ? (
+                      <>
+                        <IconBtn label="move earlier" onClick={() => moveBy(p.id, -1)} disabled={pending || idx === 0}>
+                          ←
+                        </IconBtn>
+                        <IconBtn label="move later" onClick={() => moveBy(p.id, 1)} disabled={pending || idx === sorted.length - 1}>
+                          →
+                        </IconBtn>
+                      </>
+                    ) : null}
                     <IconBtn label="rotate left" onClick={() => onRotateLeft(p)} disabled={pending}>
                       ↶
                     </IconBtn>

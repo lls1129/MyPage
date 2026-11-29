@@ -676,3 +676,32 @@ export async function setAstrophotosAlbum(
   revalidatePath(`/astronomy/album/[slug]`, "page");
   return { ok: true as const };
 }
+
+// Manual order: write sort_order = 10, 20, 30… in the given order
+// (spacing leaves room for future single moves). Mirrors reorderPhotos.
+export async function reorderAstrophotos(orderedIds: string[]) {
+  await requireAdmin();
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0)
+    return { ok: false as const, error: "no astrophotos to reorder" };
+  const admin = createAdminClient();
+  let failed = 0;
+  let firstError: string | null = null;
+  for (let i = 0; i < orderedIds.length; i++) {
+    const { error } = await admin
+      .from("astrophotos")
+      .update({ sort_order: (i + 1) * 10 })
+      .eq("id", orderedIds[i]);
+    if (error) {
+      failed += 1;
+      if (!firstError) firstError = error.message;
+    }
+  }
+  if (failed > 0)
+    return {
+      ok: false as const,
+      error: `${failed} of ${orderedIds.length} updates failed${firstError ? `: ${firstError}` : ""}`,
+    };
+  revalidatePath("/astronomy");
+  revalidatePath(`/astronomy/album/[slug]`, "page");
+  return { ok: true as const };
+}

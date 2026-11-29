@@ -8,6 +8,7 @@ import {
 } from "@/lib/supabase/astrophotos";
 import { getAlbumBySlug, listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getGridSort } from "@/lib/supabase/settings";
 import { AstrophotoGrid } from "../../components/AstrophotoGrid";
 import { AstrophotoAlbumPageAdminWrapper } from "./AstrophotoAlbumPageAdminWrapper";
 
@@ -68,6 +69,7 @@ export default async function AstrophotoAlbumPage(
 
       {astrophotos.length > 0 ? (
         <AstrophotoGrid
+          initialSort={await getGridSort("astrophotos")}
           astrophotos={astrophotos}
           isAdmin={isAdmin}
           albums={allAlbums}
