@@ -5,8 +5,8 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
-  useTransition,
 } from "react";
 import { createPortal } from "react-dom";
 import type { Photo } from "@/lib/supabase/photos";
@@ -76,7 +76,9 @@ export function Lightbox({
     () => new Map(albums.map((a) => [a.id, a])),
     [albums]
   );
-  const [decorPending, startDecor] = useTransition();
+  const [decorPending, setDecorPending] = useState(false);
+  const decorQueue = useRef<Promise<void>>(Promise.resolve());
+  const decorCount = useRef(0);
   const [decorError, setDecorError] = useState<string | null>(null);
 
   function applyPhotoDecoration(
@@ -88,15 +90,25 @@ export function Lightbox({
     }
   ) {
     setDecorError(null);
-    startDecor(async () => {
+    // Queued, not blocking: chips stay clickable (a quick frame-then-
+    // filter used to drop the second click while the first save +
+    // refresh ran). Saves run in click order; one refresh at the end.
+    decorCount.current += 1;
+    setDecorPending(true);
+    decorQueue.current = decorQueue.current.then(async () => {
       try {
         const res = await setPhotoDecorations(photoId, patch);
         if (!res.ok) setDecorError(res.error ?? "couldn’t save decoration.");
-        else router.refresh();
       } catch (e) {
         setDecorError(
           e instanceof Error ? e.message : "couldn’t reach the server."
         );
+      } finally {
+        decorCount.current -= 1;
+        if (decorCount.current === 0) {
+          setDecorPending(false);
+          router.refresh();
+        }
       }
     });
   }
@@ -427,7 +439,7 @@ export function Lightbox({
                 options={FRAMES}
                 currentId={photo.cover_frame}
                 albumValue={album?.cover_frame ?? null}
-                disabled={decorPending}
+                disabled={false}
                 onPick={(id) =>
                   applyPhotoDecoration(photo.id, { frame: id })
                 }
@@ -437,7 +449,7 @@ export function Lightbox({
                 options={FILTERS}
                 currentId={photo.cover_filter}
                 albumValue={album?.cover_filter ?? null}
-                disabled={decorPending}
+                disabled={false}
                 onPick={(id) =>
                   applyPhotoDecoration(photo.id, { filter: id })
                 }
@@ -450,7 +462,7 @@ export function Lightbox({
                 <WidthChipRow
                   currentId={photo.cover_frame_width}
                   albumValue={album?.cover_frame_width ?? null}
-                  disabled={decorPending}
+                  disabled={false}
                   onPick={(id) =>
                     applyPhotoDecoration(photo.id, { frame_width: id })
                   }
@@ -459,6 +471,11 @@ export function Lightbox({
               {decorError ? (
                 <p className="text-[11px] text-pink-200 font-semibold">
                   {decorError}
+                </p>
+              ) : null}
+              {decorPending ? (
+                <p className="text-[11px] text-cream/50" role="status">
+                  saving…
                 </p>
               ) : null}
             </div>
