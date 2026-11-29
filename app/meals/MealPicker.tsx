@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Meal, MealStatus, TrashedMeal } from "@/lib/supabase/meals";
 import { fetchSurpriseMeal, findMealImage } from "@/lib/meals/themealdb";
+import { MealEditor } from "./MealEditor";
 import {
   removeMeal,
   restoreMeal,
@@ -165,6 +166,8 @@ export function MealPicker({
   // Inline remove confirmation: when set, the picker shows a small
   // "really remove?" prompt instead of immediately deleting.
   const [removeConfirm, setRemoveConfirm] = useState<Meal | null>(null);
+  // Meal library editor: undefined = closed, null = add new, Meal = edit.
+  const [editorMeal, setEditorMeal] = useState<Meal | null | undefined>(undefined);
   const [removeSaving, startRemoveSave] = useTransition();
 
   const showWantToTry = isAdmin || listPublic;
@@ -724,7 +727,16 @@ export function MealPicker({
 
         {isAdmin ? (
           <div className="flex flex-col gap-1.5 text-[11px] font-semibold pt-2 border-t border-pink-50">
-            <span className="label text-pink-600">visibility</span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="label text-pink-600">visibility</span>
+              <button
+                type="button"
+                onClick={() => setEditorMeal(null)}
+                className="lift rounded-pill bg-pink-200 text-white border border-pink-200 hover:border-pink-400 px-3 py-1 text-[12px] font-semibold"
+              >
+                + add a meal
+              </button>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <VisibilityToggle
                 label="✿ on my list"
@@ -763,12 +775,12 @@ export function MealPicker({
                   </div>
                 )}
                 {/* Admin: drop in a custom photo (overrides whatever
-                    the lookup chain pulled in). Library meals only —
-                    external snapshots get their thumbnail from the
-                    source and aren't editable inline. */}
-                {isAdmin && current.source !== "themealdb" ? (
+                    the lookup chain pulled in). Works for library meals
+                    and saved TheMealDB meals (stored on the snapshot). */}
+                {isAdmin ? (
                   <MealUploader
                     mealId={current.id}
+                    isExternal={current.source === "themealdb"}
                     currentImageUrl={current.image_url}
                     onUploaded={(url) => {
                       setCurrent({ ...current, image_url: url });
@@ -897,6 +909,15 @@ export function MealPicker({
               </p>
             ) : null}
 
+            {editorMeal !== undefined ? (
+              <MealEditor
+                meal={editorMeal}
+                onClose={() => setEditorMeal(undefined)}
+                onSaved={(id) => {
+                  window.location.href = `/meals?id=${encodeURIComponent(id)}`;
+                }}
+              />
+            ) : null}
             {removeConfirm ? (
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-pink-50 border border-pink-200 px-3 py-2 text-xs">
                 <span className="text-pink-800 font-semibold">
@@ -957,6 +978,16 @@ export function MealPicker({
                   >
                     {isFavorite ? "♥ saved" : "♡ favorite"}
                   </button>
+                  {current.source !== "themealdb" ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditorMeal(current)}
+                      title="edit this meal's details"
+                      className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-4 py-2 text-sm font-semibold"
+                    >
+                      ✎ edit
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => requestRemove(current)}

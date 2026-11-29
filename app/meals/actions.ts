@@ -204,15 +204,23 @@ export async function setMealRestaurant(opts: {
 export async function setMealImage(opts: {
   mealId: string;
   imageUrl: string | null;
+  /** Saved TheMealDB meal (external_meal_snapshots) instead of a
+   *  library meal — its stored copy gets your photo. */
+  isExternal?: boolean;
 }) {
   await requireAdmin();
   if (!opts.mealId)
     return { ok: false as const, message: "missing meal id" };
   const admin = createAdminClient();
-  const { error } = await admin
-    .from("meals")
-    .update({ image_url: opts.imageUrl })
-    .eq("id", opts.mealId);
+  const { error } = opts.isExternal
+    ? await admin
+        .from("external_meal_snapshots")
+        .update({ image_url: opts.imageUrl })
+        .eq("meal_id", opts.mealId)
+    : await admin
+        .from("meals")
+        .update({ image_url: opts.imageUrl })
+        .eq("id", opts.mealId);
   if (error) return { ok: false as const, message: error.message };
   revalidatePath("/meals");
   return { ok: true as const };
@@ -284,4 +292,72 @@ async function purgeOldestBeyondTrashLimit() {
     await admin.from("external_meal_snapshots").delete().in("meal_id", extIds);
     await admin.from("meal_status").delete().in("meal_id", extIds);
   }
+}
+
+// ---- Meal library editor (add your own meals / edit library meals) ----
+
+export type MealInput = {
+  name: string;
+  tagline?: string;
+  glyph?: string;
+  moods?: string[];
+  cuisine?: string;
+  time_minutes?: number | null;
+  /** Short keywords used by the ingredient filter. */
+  ingredients?: string[];
+  /** Full ingredient lines shown on the card ("200g udon"). */
+  ingredients_detail?: string[];
+  instructions?: string | null;
+};
+
+const MOOD_SET = new Set(["cozy", "light", "fast", "fancy", "spicy", "slow"]);
+
+function cleanMealInput(input: MealInput) {
+  const name = (input.name ?? "").trim();
+  if (!name) return { error: "name is required" } as const;
+  if (name.length > 120) return { error: "name is too long" } as const;
+  const list = (v: string[] | undefined, max: number) =>
+    Array.from(new Set((v ?? []).map((x) => x.trim()).filter(Boolean))).slice(0, max);
+  const minutes =
+    input.time_minutes === null || input.time_minutes === undefined || Number.isNaN(input.time_minutes)
+      ? null
+      : Math.max(0, Math.min(24 * 60, Math.round(input.time_minutes)));
+  return {
+    row: {
+      name,
+      tagline: (input.tagline ?? "").trim().slice(0, 200),
+      glyph: (input.glyph ?? "").trim().slice(0, 8),
+      moods: list(input.moods, 7).map((m) => m.toLowerCase()).filter((m) => MOOD_SET.has(m)),
+      cuisine: (input.cuisine ?? "").trim().toLowerCase().slice(0, 40),
+      time_minutes: minutes,
+      ingredients: list(input.ingredients, 40).map((x) => x.toLowerCase()),
+      ingredients_detail: list(input.ingredients_detail, 60),
+      instructions: (input.instructions ?? "").trim() || null,
+    },
+  } as const;
+}
+
+export async function createMeal(input: MealInput) {
+  await requireAdmin();
+  const c = cleanMealInput(input);
+  if ("error" in c) return { ok: false as const, message: c.error };
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("meals").insert(c.row).select("id").single();
+  if (error) return { ok: false as const, message: error.message };
+  revalidatePath("/meals");
+  revalidatePath("/");
+  return { ok: true as const, id: data.id as string };
+}
+
+export async function updateMeal(id: string, input: MealInput) {
+  await requireAdmin();
+  if (!id) return { ok: false as const, message: "missing meal id" };
+  const c = cleanMealInput(input);
+  if ("error" in c) return { ok: false as const, message: c.error };
+  const admin = createAdminClient();
+  const { error } = await admin.from("meals").update(c.row).eq("id", id);
+  if (error) return { ok: false as const, message: error.message };
+  revalidatePath("/meals");
+  revalidatePath("/");
+  return { ok: true as const, id };
 }

@@ -20,10 +20,13 @@ import { setMealImage } from "./actions";
 // the meal record and don't belong in the public photo library.
 export function MealUploader({
   mealId,
+  isExternal = false,
   currentImageUrl,
   onUploaded,
 }: {
   mealId: string;
+  /** Saved TheMealDB meal — stores the photo on its snapshot row. */
+  isExternal?: boolean;
   currentImageUrl: string | null;
   onUploaded: (url: string | null) => void | Promise<void>;
 }) {
@@ -79,6 +82,7 @@ export function MealUploader({
       setStatus("saving…");
       const res = await setMealImage({
         mealId,
+        isExternal,
         imageUrl: sign.publicUrl,
       });
       if (!res.ok) throw new Error(res.message);
@@ -98,7 +102,7 @@ export function MealUploader({
     setError(null);
     setPending(true);
     try {
-      const res = await setMealImage({ mealId, imageUrl: null });
+      const res = await setMealImage({ mealId, imageUrl: null, isExternal });
       if (!res.ok) throw new Error(res.message);
       await onUploaded(null);
     } catch (err) {
