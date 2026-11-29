@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -554,12 +555,13 @@ export function PhotoGrid({
 // Pick a column count from the current window width. Matches the
 // Tailwind breakpoints we use elsewhere (sm = 640, lg = 1024).
 function useColumnCount(): number {
-  const [cols, setCols] = useState(() => {
-    if (typeof window === "undefined") return 3;
-    const w = window.innerWidth;
-    return w >= 1024 ? 3 : w >= 640 ? 2 : 1;
-  });
-  useEffect(() => {
+  // Start from the server's value (3) so hydration matches — reading
+  // window.innerWidth in the initializer made phones hydrate with 1
+  // column against 3 server-rendered ones (hydration error + the
+  // whole grid re-rendered). useLayoutEffect corrects it before the
+  // first paint, so there's no visible 3-column flash on mobile.
+  const [cols, setCols] = useState(3);
+  useLayoutEffect(() => {
     function update() {
       const w = window.innerWidth;
       const next = w >= 1024 ? 3 : w >= 640 ? 2 : 1;

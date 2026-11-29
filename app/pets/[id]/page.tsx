@@ -42,7 +42,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
   return (
     <PageShell>
       <header className="mt-2">
-        <Link href="/pets" className="label text-lavender-600 hover:underline">
+        <Link href="/pets" className="inline-block py-1.5 label text-lavender-600 hover:underline">
           ← all pets
         </Link>
         <div className="mt-3 flex flex-col sm:flex-row gap-5 items-start">

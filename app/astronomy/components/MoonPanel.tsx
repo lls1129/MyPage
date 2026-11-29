@@ -253,7 +253,11 @@ export function MoonPanel({
                   type="button"
                   onClick={() => snapToEvent(ev.iso)}
                   className={
-                    "lift rounded-pill px-3 py-1.5 text-xs font-semibold flex items-center gap-2 whitespace-nowrap border " +
+                    // Eclipse pills carry a visibility badge and can be
+                    // too wide for a phone in one line — let them wrap
+                    // (max-w-full keeps them inside the panel).
+                    "lift rounded-pill px-3 py-1.5 text-xs font-semibold flex items-center gap-x-2 gap-y-0.5 border max-w-full " +
+                    (isEclipse ? "flex-wrap text-left rounded-2xl " : "whitespace-nowrap ") +
                     (isEclipse
                       ? "bg-amber-100/15 border-amber-100/40 hover:bg-amber-100/25 hover:border-amber-100/60"
                       : "bg-cream/10 border-cream/20 hover:bg-cream/20 hover:border-cream/40")

@@ -84,7 +84,7 @@ export default async function AstrophotoDetailPage(
       <article className="max-w-[960px] mx-auto w-full">
         <Link
           href="/astronomy"
-          className="text-xs font-semibold text-pink-600 hover:text-pink-800"
+          className="inline-block py-1.5 text-xs font-semibold text-pink-600 hover:text-pink-800"
         >
           ← back to astronomy
         </Link>

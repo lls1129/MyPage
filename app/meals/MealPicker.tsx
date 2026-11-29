@@ -1430,7 +1430,8 @@ function Stars({
             disabled={disabled}
             aria-label={`rate ${n} star${n === 1 ? "" : "s"}`}
             className={
-              "text-lg leading-none px-0.5 disabled:opacity-60 " +
+              // ≥24px tap target (was 22×18).
+              "text-lg leading-none min-w-6 min-h-6 inline-flex items-center justify-center disabled:opacity-60 " +
               (filled ? "text-amber-400" : "text-pink-200 hover:text-pink-400")
             }
           >
@@ -1504,7 +1505,7 @@ function NotesSection({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="text-[11px] text-pink-600 font-semibold hover:underline"
+            className="text-[11px] text-pink-600 font-semibold hover:underline px-1 py-1.5"
           >
             {stored ? "edit ✎" : "add a note +"}
           </button>

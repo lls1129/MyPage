@@ -43,7 +43,7 @@ export default async function AstrophotoAlbumPage(
       <header className="mt-2">
         <Link
           href="/astronomy"
-          className="label text-lavender-600 hover:underline"
+          className="inline-block py-1.5 label text-lavender-600 hover:underline"
         >
           ← astronomy
         </Link>

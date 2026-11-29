@@ -40,7 +40,7 @@ export default async function UploadPhotoPage(
       <section className="max-w-[640px] mx-auto w-full">
         <Link
           href="/admin"
-          className="text-xs font-semibold text-pink-600 hover:text-pink-800"
+          className="inline-block py-1.5 text-xs font-semibold text-pink-600 hover:text-pink-800"
         >
           ← admin home
         </Link>

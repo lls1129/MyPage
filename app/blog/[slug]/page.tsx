@@ -34,7 +34,7 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
       <article className="max-w-[680px] mx-auto w-full">
         <Link
           href="/blog"
-          className="text-xs font-semibold text-pink-600 hover:text-pink-800"
+          className="inline-block py-1.5 text-xs font-semibold text-pink-600 hover:text-pink-800"
         >
           ← back to all posts
         </Link>
