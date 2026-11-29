@@ -10,6 +10,7 @@ import {
   readImageDimensions,
   extension,
   isHeicFile,
+  isTiffFile,
   isImageFile,
   toWebSafeImage,
 } from "@/lib/upload-utils";
@@ -120,8 +121,8 @@ export function UploadForm({
         file: f,
         // HEIC can't be previewed outside Safari — show a placeholder
         // until it's converted on upload.
-        previewUrl: isHeicFile(f) ? "" : URL.createObjectURL(f),
-        heic: isHeicFile(f),
+        previewUrl: isHeicFile(f) || isTiffFile(f) ? "" : URL.createObjectURL(f),
+        heic: isHeicFile(f) || isTiffFile(f),
       }));
     });
     setError(null);
@@ -176,7 +177,7 @@ export function UploadForm({
           // EXIF (date) from the original; HEIC is converted to JPEG
           // before upload so every browser can display it.
           const exif = await parseExifInBrowser(file);
-          if (isHeicFile(file)) setStageNote(`converting HEIC → JPEG…${labelN}`);
+          if (isHeicFile(file) || isTiffFile(file)) setStageNote(`converting to JPEG…${labelN}`);
           const upFile = await toWebSafeImage(file);
           const dims =
             upFile === file && exif.width && exif.height
@@ -2822,10 +2823,10 @@ function HeicPlaceholder({ className = "" }: { className?: string }) {
         "flex flex-col items-center justify-center rounded-sm border border-dashed border-pink-200 bg-pink-50 text-pink-600 text-[10px] font-semibold text-center leading-tight p-1 " +
         className
       }
-      title="HEIC photo — converted to JPEG on upload so every browser can show it"
+      title="HEIC / TIFF — converted to JPEG on upload so every browser can show it"
     >
       <span className="text-base">✿</span>
-      HEIC → JPEG
+      → JPEG on upload
     </div>
   );
 }

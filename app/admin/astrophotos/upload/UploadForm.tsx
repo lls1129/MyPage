@@ -9,6 +9,7 @@ import {
   readImageDimensions,
   extension,
   isHeicFile,
+  isTiffFile,
   isImageFile,
   toWebSafeImage,
 } from "@/lib/upload-utils";
@@ -89,7 +90,7 @@ export function UploadForm({
       // 1. Parse EXIF + dimensions in the browser.
       setStageNote("reading file…");
       const exif = await parseExifInBrowser(file);
-      if (isHeicFile(file)) setStageNote("converting HEIC → JPEG…");
+      if (isHeicFile(file) || isTiffFile(file)) setStageNote("converting to JPEG…");
       const upFile = await toWebSafeImage(file);
       const dims =
         upFile === file && exif.width && exif.height
