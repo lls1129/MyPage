@@ -7,7 +7,14 @@ export async function PageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1100px] px-5 sm:px-8 py-6 flex flex-col gap-8">
       <TopNav admin={admin} />
-      {children}
+      {/* Page transition: every navigation mounts a fresh PageShell,
+          so this fade-and-lift plays on each page change (and softly on
+          first load). In-page updates (filters, router.refresh) don't
+          remount, so they don't animate. The nav above stays still.
+          React's <ViewTransition> + experimental.viewTransition was
+          tried first but Next's navigations never started a view
+          transition here (verified in Chrome), so it's plain CSS. */}
+      <div className="page-in flex flex-col gap-8">{children}</div>
       <Footer />
     </div>
   );
