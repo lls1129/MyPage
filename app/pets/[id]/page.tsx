@@ -1,3 +1,4 @@
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -50,7 +51,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
             {pet.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={pet.image_url}
+                src={optimizedSrc(pet.image_url, 640)}
                 alt={pet.name}
                 className="absolute inset-0 w-full h-full object-cover"
               />

@@ -222,7 +222,16 @@ export function tonightSnapshots(
       iso: date.toISOString(),
       label: formatTime(date, location.timezone),
       minutesFromNow: Math.round((t - reference.getTime()) / 60_000),
-      objects: sky.objects,
+      // These ship to the client for every 5-min step (~170 snapshots ×
+      // ~30 objects); full-precision floats made /astronomy's HTML
+      // ~1.2 MB. 0.1° is far below what the sky chart can show.
+      // Only above-horizon objects: SkyChart + TimeSlider filter on
+      // `visible` anyway, so below-horizon rows were dead weight.
+      objects: sky.objects.filter((o) => o.visible).map((o) => ({
+        ...o,
+        altDeg: Math.round(o.altDeg * 10) / 10,
+        azDeg: Math.round(o.azDeg * 10) / 10,
+      })),
     });
   }
   return out;

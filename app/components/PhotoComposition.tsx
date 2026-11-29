@@ -17,6 +17,7 @@ import {
 } from "./cover-decorations";
 import { OverlayLayerCropped } from "./OverlayLayer";
 import { normalizeOverlays } from "./cover-overlays";
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 
 export type CompositionItem = {
   image_url: string;
@@ -47,7 +48,11 @@ export function PhotoComposition({
   alt,
   dimmed = false,
   eager = false,
+  sizes = "100vw",
 }: {
+  /** Rendered width hint (CSS sizes) of the visible box; scaled up by
+   *  the crop automatically. */
+  sizes?: string;
   item: CompositionItem;
   album: AlbumDecor;
   fit: "natural" | "cover";
@@ -92,7 +97,9 @@ export function PhotoComposition({
       <div className={"absolute overflow-hidden " + (inset || "inset-0")}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={item.image_url}
+          src={optimizedSrc(item.image_url, 1200)}
+          srcSet={optimizedSrcSet(item.image_url, [640, 828, 1200, 1920, 2048])}
+          sizes={trivial ? sizes : scaleSizes(sizes, Math.min(crop.w, crop.h))}
           alt={alt}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
@@ -147,4 +154,17 @@ export function PhotoComposition({
       </div>
     </div>
   );
+}
+
+// "(min-width: 1024px) 360px, 100vw" → each width ÷ k, since only the
+// crop window (fraction k of the image) is visible.
+function scaleSizes(sizes: string, k: number): string {
+  return sizes
+    .split(",")
+    .map((part) => {
+      const m = part.trim().match(/^(\([^)]*\)\s+)?(.+)$/);
+      if (!m) return part;
+      return `${m[1] ?? ""}calc(${m[2]} / ${k.toFixed(3)})`;
+    })
+    .join(", ");
 }

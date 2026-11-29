@@ -1,3 +1,4 @@
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import { listPhotos } from "@/lib/supabase/photos";
 
@@ -35,7 +36,7 @@ export async function PhotosTile() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={photo.id}
-                src={photo.image_url}
+                src={optimizedSrc(photo.image_url, 384)}
                 alt={photo.caption || ""}
                 loading="lazy"
                 style={

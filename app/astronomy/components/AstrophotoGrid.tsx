@@ -351,6 +351,7 @@ export function AstrophotoGrid({
                       item={p}
                       album={albums.find((a) => a.id === p.album_id) ?? null}
                       fit="cover"
+                      sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
                       alt={p.object_name || p.caption || "astrophoto"}
                       dimmed={p.hidden}
                     />

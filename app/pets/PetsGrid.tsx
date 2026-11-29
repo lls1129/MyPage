@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -256,7 +257,7 @@ function PetCard({
         {pet.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={pet.image_url}
+            src={optimizedSrc(pet.image_url, 640)}
             alt={pet.name}
             loading="lazy"
             className="absolute inset-0 w-full h-full object-cover"

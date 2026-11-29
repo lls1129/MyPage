@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import {
   useEffect,
@@ -870,7 +871,9 @@ function PhotoTile({
           {isTrivialPhotoCrop(photo) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={photo.image_url}
+              src={optimizedSrc(photo.image_url, 828)}
+              srcSet={optimizedSrcSet(photo.image_url)}
+              sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
               alt={photo.caption || ""}
               loading={eager ? "eager" : "lazy"}
               decoding="async"
@@ -884,7 +887,11 @@ function PhotoTile({
             <div className="relative w-full h-full overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={photo.image_url}
+                src={optimizedSrc(photo.image_url, 1080)}
+                srcSet={optimizedSrcSet(photo.image_url)}
+                // Only the crop window shows, so the full image renders
+                // 1/crop_w wider than the tile.
+                sizes={`(min-width: 1024px) ${Math.round(360 / photo.crop_w)}px, (min-width: 640px) ${Math.round(50 / photo.crop_w)}vw, ${Math.round(100 / photo.crop_w)}vw`}
                 alt={photo.caption || ""}
                 loading={eager ? "eager" : "lazy"}
                 decoding="async"

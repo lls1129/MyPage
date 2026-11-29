@@ -3,6 +3,27 @@ import createMDX from "@next/mdx";
 
 const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "md", "mdx"],
+  // Thumbnails / grid tiles go through the built-in optimizer
+  // (lib/image-url.ts) instead of shipping multi-MB originals to every
+  // visitor. Only public Supabase Storage objects are allowed. Storage
+  // file names are random UUIDs that never change, so a long cache is
+  // safe.
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
+      // Meal + pin thumbnails from Wikipedia / TheMealDB: proxying them
+      // also stops Wikimedia's third-party cookies reaching visitors.
+      { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/**" },
+      { protocol: "https", hostname: "thumb.wikimedia.org", pathname: "/wikipedia/**" },
+      { protocol: "https", hostname: "www.themealdb.com", pathname: "/images/**" },
+    ],
+    qualities: [75],
+    minimumCacheTTL: 2678400, // 31 days
+  },
   experimental: {
     serverActions: {
       // Photo uploads via Server Action need headroom. Default is 1MB which

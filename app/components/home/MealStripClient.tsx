@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { useEffect, useMemo, useState } from "react";
 import type { Meal } from "@/lib/supabase/meals";
 import { findMealImage } from "@/lib/meals/themealdb";
@@ -148,7 +149,7 @@ export function MealStripClient({ meals }: { meals: Meal[] }) {
           {hasImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={displayedImage as string}
+              src={optimizedSrc(displayedImage as string, 256)}
               alt={meal.name}
               loading="lazy"
               className="w-14 h-14 shrink-0 rounded-lg object-cover border border-pink-100"

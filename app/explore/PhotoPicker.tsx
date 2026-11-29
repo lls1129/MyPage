@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Photo } from "@/lib/supabase/photos";
@@ -125,7 +126,7 @@ export function PhotoPicker({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={p.image_url}
+                        src={optimizedSrc(p.image_url, 256)}
                         alt={p.caption || ""}
                         loading="lazy"
                         style={

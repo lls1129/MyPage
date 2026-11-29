@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Meal, MealStatus, TrashedMeal } from "@/lib/supabase/meals";
 import { fetchSurpriseMeal, findMealImage } from "@/lib/meals/themealdb";
@@ -764,7 +765,7 @@ export function MealPicker({
                 {hasDisplayImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={displayedImage as string}
+                    src={optimizedSrc(displayedImage as string, 640)}
                     alt={current.name}
                     loading="lazy"
                     className="w-full aspect-square object-cover rounded-lg border border-pink-100"

@@ -1,3 +1,4 @@
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import type { AlbumWithCover } from "@/lib/supabase/albums";
 import { isTrivialCrop } from "@/lib/supabase/albums";
@@ -99,14 +100,14 @@ export function AlbumCardGrid({
                     style={
                       isTrivialCrop(a)
                         ? {
-                            backgroundImage: `url("${a.cover_image_url}")`,
+                            backgroundImage: `url("${optimizedSrc(a.cover_image_url, 828)}")`,
                             backgroundRepeat: "no-repeat",
                             backgroundSize: "cover",
                             backgroundPosition: "center",
                             filter: filterCssFor(a.cover_filter) || undefined,
                           }
                         : {
-                            backgroundImage: `url("${a.cover_image_url}")`,
+                            backgroundImage: `url("${optimizedSrc(a.cover_image_url, 828)}")`,
                             backgroundRepeat: "no-repeat",
                             backgroundSize: `${100 / a.cover_crop_w}% ${
                               100 / a.cover_crop_h

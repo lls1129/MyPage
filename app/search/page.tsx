@@ -1,3 +1,4 @@
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "../components/PageShell";
@@ -126,7 +127,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
                   title={p.caption || p.tags.join(", ")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.image_url} alt={p.caption || ""} loading="lazy" className="w-full h-full object-cover" />
+                  <img src={optimizedSrc(p.image_url, 256)} alt={p.caption || ""} loading="lazy" className="w-full h-full object-cover" />
                 </Link>
               </li>
             ))}
@@ -217,7 +218,7 @@ function Row({ href, title, meta, body, thumb }: { href: string; title: string; 
     >
       {thumb ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumb} alt="" loading="lazy" className="w-12 h-12 rounded-sm object-cover shrink-0 border border-pink-100" />
+        <img src={optimizedSrc(thumb, 128)} alt="" loading="lazy" className="w-12 h-12 rounded-sm object-cover shrink-0 border border-pink-100" />
       ) : null}
       <div className="min-w-0">
         <p className="font-semibold text-pink-800 text-sm leading-snug">{title}</p>

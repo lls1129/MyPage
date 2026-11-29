@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import type { Photo } from "@/lib/supabase/photos";
 import type { PinFeed } from "./feed-actions";
@@ -67,7 +68,7 @@ export function FeedCard({
                 {a.thumbnail ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={a.thumbnail}
+                    src={optimizedSrc(a.thumbnail, 128)}
                     alt=""
                     className="w-12 h-12 object-cover rounded-sm border border-pink-100 shrink-0"
                   />
@@ -119,7 +120,7 @@ export function FeedCard({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={p.image_url}
+                      src={optimizedSrc(p.image_url, 384)}
                       alt={p.caption || ""}
                       loading="lazy"
                       style={

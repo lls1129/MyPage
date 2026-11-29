@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1042,7 +1043,7 @@ function PinCard({
         {photoThumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photoThumbUrl}
+            src={optimizedSrc(photoThumbUrl, 128)}
             alt=""
             className="w-full h-full object-cover"
           />
@@ -1319,7 +1320,7 @@ function PinPanel({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={p.image_url}
+                    src={optimizedSrc(p.image_url, 256)}
                     alt={p.caption || ""}
                     loading="lazy"
                     style={

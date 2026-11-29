@@ -1,5 +1,6 @@
 "use client";
 
+import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import {
   useCallback,
@@ -305,7 +306,9 @@ export function Lightbox({
                   {trivialCrop ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={photo.image_url}
+                      src={optimizedSrc(photo.image_url, 1920)}
+                      srcSet={optimizedSrcSet(photo.image_url, [828, 1200, 1920, 2048])}
+                      sizes="(min-width: 1100px) 1100px, 100vw"
                       alt={photo.caption || ""}
                       style={{ filter: filterCss || undefined }}
                       className="block w-full h-full object-contain rounded-md shadow-soft transition-transform"
@@ -314,7 +317,9 @@ export function Lightbox({
                     <div className="absolute inset-0 overflow-hidden rounded-md shadow-soft">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={photo.image_url}
+                        src={optimizedSrc(photo.image_url, 2048)}
+                        srcSet={optimizedSrcSet(photo.image_url, [1200, 1920, 2048, 3840])}
+                        sizes={`${Math.round(100 / photo.crop_w)}vw`}
                         alt={photo.caption || ""}
                         style={{
                           position: "absolute",
