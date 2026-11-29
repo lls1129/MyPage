@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
 import { AstrophotoEditModal } from "./AstrophotoEditModal";
-import { OverlayLayer } from "../../components/OverlayLayer";
-import { normalizeOverlays } from "../../components/cover-overlays";
+import { PhotoComposition } from "../../components/PhotoComposition";
 import {
   toggleAstrophotoHidden,
   rotateAstrophoto,
@@ -244,20 +243,14 @@ export function AstrophotoGrid({
                   }}
                 >
                   <div className="aspect-[4/3] bg-skynavy-900 relative overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.image_url}
+                    {/* Full composition: crop, frame, filter, overlays,
+                        rotation + flip — trimmed to the 4:3 card. */}
+                    <PhotoComposition
+                      item={p}
+                      album={albums.find((a) => a.id === p.album_id) ?? null}
+                      fit="cover"
                       alt={p.object_name || p.caption || "astrophoto"}
-                      loading="lazy"
-                      style={transformStyle(p.rotation, p.flipped)}
-                      className={
-                        "absolute inset-0 w-full h-full object-cover transition-transform " +
-                        (p.hidden ? "opacity-60" : "")
-                      }
-                    />
-                    <OverlayLayer
-                      overlays={normalizeOverlays(p.cover_overlays)}
-                      className={p.hidden ? "opacity-60" : ""}
+                      dimmed={p.hidden}
                     />
                   </div>
                   <div className="p-4">

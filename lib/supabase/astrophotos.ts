@@ -92,11 +92,18 @@ export async function listAllAstrophotosAsAdmin(): Promise<AstrophotosResult> {
   }
 }
 
-export async function getAstrophoto(id: string): Promise<AstrophotoResult> {
+// asAdmin: read through the service-role client so admin can open
+// HIDDEN astrophotos (RLS only lets visitors read non-hidden rows —
+// clicking a hidden card in the admin grid used to 404).
+export async function getAstrophoto(
+  id: string,
+  asAdmin = false
+): Promise<AstrophotoResult> {
   const { configured } = readSupabaseEnv();
   if (!configured) return { kind: "unconfigured" };
   try {
-    const supabase = await createClient();
+    const supabase =
+      asAdmin && isAdminConfigured() ? createAdminClient() : await createClient();
     const { data, error } = await supabase
       .from("astrophotos")
       .select("*")

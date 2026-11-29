@@ -3,11 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../../../components/PageShell";
 import { getAstrophoto, type Astrophoto } from "@/lib/supabase/astrophotos";
-import { listAlbums } from "@/lib/supabase/albums";
+import { listAlbums, getAlbumById } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { AdminBar } from "./AdminBar";
-import { OverlayLayer } from "../../../components/OverlayLayer";
-import { normalizeOverlays } from "../../../components/cover-overlays";
+import { PhotoComposition } from "../../../components/PhotoComposition";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +47,8 @@ export default async function AstrophotoDetailPage(
   props: PageProps<"/astronomy/photo/[id]">
 ) {
   const { id } = await props.params;
-  const result = await getAstrophoto(id);
+  const admin = await getCurrentAdmin();
+  const result = await getAstrophoto(id, Boolean(admin));
 
   if (result.kind === "not-found") notFound();
   if (result.kind === "schema-missing" || result.kind === "unconfigured") {
@@ -73,8 +73,11 @@ export default async function AstrophotoDetailPage(
   const photo = result.astrophoto;
   const date = formatDate(photo.taken_at) ?? formatDate(photo.created_at);
   const techRows = TECH_FIELDS.filter((f) => Boolean(photo[f.key]));
-  const admin = await getCurrentAdmin();
   const albums = admin ? await listAlbums("astrophotos") : [];
+  // The photo's own album supplies inherited frame / filter defaults.
+  const photoAlbum = photo.album_id
+    ? await getAlbumById(photo.album_id, Boolean(admin))
+    : null;
 
   return (
     <PageShell>
@@ -92,64 +95,18 @@ export default async function AstrophotoDetailPage(
           </div>
         ) : null}
 
-        {(() => {
-          const trivial =
-            (photo.crop_x ?? 0) === 0 &&
-            (photo.crop_y ?? 0) === 0 &&
-            (photo.crop_w ?? 1) === 1 &&
-            (photo.crop_h ?? 1) === 1;
-          const transform = (() => {
-            const parts: string[] = [];
-            if (photo.rotation) parts.push(`rotate(${photo.rotation}deg)`);
-            if (photo.flipped) parts.push("scaleX(-1)");
-            return parts.length > 0 ? parts.join(" ") : undefined;
-          })();
-          if (trivial) {
-            return (
-              <div className="rounded-lg overflow-hidden border border-skynavy-500 shadow-soft mt-3 bg-skynavy-900 relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.image_url}
-                  alt={photo.object_name || photo.caption || "astrophoto"}
-                  style={transform ? { transform } : undefined}
-                  className="w-full h-auto block transition-transform"
-                />
-                <OverlayLayer
-                  overlays={normalizeOverlays(photo.cover_overlays)}
-                />
-              </div>
-            );
-          }
-          const aspect =
-            photo.width && photo.height
-              ? `${photo.width * photo.crop_w} / ${
-                  photo.height * photo.crop_h
-                }`
-              : `${photo.crop_w} / ${photo.crop_h}`;
-          return (
-            <div
-              className="rounded-lg overflow-hidden border border-skynavy-500 shadow-soft mt-3 bg-skynavy-900 relative"
-              style={{ aspectRatio: aspect }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photo.image_url}
-                alt={photo.object_name || photo.caption || "astrophoto"}
-                style={{
-                  position: "absolute",
-                  width: `${100 / photo.crop_w}%`,
-                  height: "auto",
-                  left: `${(-photo.crop_x / photo.crop_w) * 100}%`,
-                  top: `${(-photo.crop_y / photo.crop_h) * 100}%`,
-                  maxWidth: "none",
-                  transform,
-                }}
-                className="block transition-transform"
-              />
-              <OverlayLayer overlays={normalizeOverlays(photo.cover_overlays)} />
-            </div>
-          );
-        })()}
+        {/* Same composition model as the photo grid: crop, frame,
+            filter, overlays clipped to the crop, and rotate + flip
+            applied to the whole picture. */}
+        <div className="rounded-lg overflow-hidden border border-skynavy-500 shadow-soft mt-3 bg-skynavy-900">
+          <PhotoComposition
+            item={photo}
+            album={photoAlbum}
+            fit="natural"
+            alt={photo.object_name || photo.caption || "astrophoto"}
+            eager
+          />
+        </div>
 
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8">
           <header>

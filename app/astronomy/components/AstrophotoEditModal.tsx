@@ -5,7 +5,16 @@ import { createPortal, useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
-import { updateAstrophotoMeta } from "../admin-actions";
+import {
+  updateAstrophotoMeta,
+  setAstrophotoDecorations,
+  setAstrophotoOverlays,
+  setAstrophotoCrop,
+  rotateAstrophoto,
+  flipAstrophoto,
+} from "../admin-actions";
+import { PhotoStyleEditor } from "../../components/PhotoStyleEditor";
+import { lockBodyScroll } from "@/lib/scroll-lock";
 
 const FIELDS: { name: keyof Astrophoto; label: string; placeholder: string }[] = [
   { name: "telescope", label: "telescope", placeholder: "askar 71f" },
@@ -36,13 +45,10 @@ export function AstrophotoEditModal({
       if (e.key === "Escape") onClose();
     }
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+  // Ref-counted lock (nested cropper modal safe); mount-only.
+  useEffect(() => lockBodyScroll(), []);
 
   if (!mounted) return null;
 
@@ -125,6 +131,21 @@ export function AstrophotoEditModal({
               </p>
             ) : null}
           </div>
+
+          {/* Frame / filter, rotate + flip, crop and overlays — the same
+              editor photos use, wired to the astrophoto actions. */}
+          <PhotoStyleEditor
+            item={photo}
+            album={albums.find((a) => a.id === photo.album_id) ?? null}
+            actions={{
+              setDecorations: setAstrophotoDecorations,
+              setOverlays: setAstrophotoOverlays,
+              setCrop: setAstrophotoCrop,
+              rotate: rotateAstrophoto,
+              flip: flipAstrophoto,
+            }}
+            setError={setError}
+          />
 
           {error ? (
             <p className="text-xs text-pink-600 font-semibold">{error}</p>
