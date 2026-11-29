@@ -21,6 +21,9 @@ export async function readImageDimensions(
 }
 
 export type ParsedExif = {
+  /** GPS position from the photo, when the camera recorded one. */
+  lat?: number | null;
+  lon?: number | null;
   takenAt: string | null;
   width: number | null;
   height: number | null;
@@ -48,7 +51,18 @@ export async function parseExifInBrowser(file: File): Promise<ParsedExif> {
       exif?.ImageWidth ?? exif?.ExifImageWidth ?? exif?.PixelXDimension ?? null;
     const height =
       exif?.ImageHeight ?? exif?.ExifImageHeight ?? exif?.PixelYDimension ?? null;
-    return { takenAt, width, height };
+    let lat: number | null = null;
+    let lon: number | null = null;
+    try {
+      const gps = await exifr.gps(buffer);
+      if (gps && Number.isFinite(gps.latitude) && Number.isFinite(gps.longitude)) {
+        lat = gps.latitude;
+        lon = gps.longitude;
+      }
+    } catch {
+      // no GPS block
+    }
+    return { takenAt, width, height, lat, lon };
   } catch {
     return { takenAt: null, width: null, height: null };
   }
@@ -141,4 +155,49 @@ export async function toWebSafeImage(file: File, quality = 0.9): Promise<File> {
   }
   const name = file.name.replace(/\.(heic|heif|tiff?)$/i, "") + ".jpg";
   return new File([jpeg], name, { type: "image/jpeg", lastModified: file.lastModified });
+}
+
+// ---- EXIF place auto-tagging ------------------------------------------
+//
+// Photos with GPS get their place as tags (e.g. "kyoto", "japan").
+// Reverse geocoding uses OpenStreetMap Nominatim (keyless; called from
+// the admin's browser at upload time only). Coordinates are rounded to
+// 2 decimals (~1 km) before leaving the browser, and results are cached
+// per rounded spot so a batch from one place makes a single request.
+
+const placeCache = new Map<string, Promise<string[]>>();
+
+export function placeKey(lat: number, lon: number): string {
+  return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+
+export function placeTagsFor(lat: number, lon: number): Promise<string[]> {
+  const key = placeKey(lat, lon);
+  const hit = placeCache.get(key);
+  if (hit) return hit;
+  const [rlat, rlon] = key.split(",");
+  const p = fetch(
+    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${rlat}&lon=${rlon}`,
+    { signal: AbortSignal.timeout(8000), headers: { Accept: "application/json" } }
+  )
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      const a = d?.address ?? {};
+      const place: string | undefined = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state;
+      const country: string | undefined = a.country;
+      return Array.from(
+        new Set([place, country].filter((x): x is string => !!x).map((x) => x.trim().toLowerCase()))
+      ).slice(0, 2);
+    })
+    .catch(() => [] as string[]);
+  placeCache.set(key, p);
+  return p;
+}
+
+/** Unit-sphere position for an Earth pin at lat/lon — the inverse of
+ *  the explorer's pointToLatLon (lon 0 at +X, east toward -Z). */
+export function latLonToPinPosition(lat: number, lon: number): [number, number, number] {
+  const la = (lat * Math.PI) / 180;
+  const lo = (lon * Math.PI) / 180;
+  return [Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)];
 }

@@ -11,10 +11,14 @@ import {
   extension,
   isHeicFile,
   isTiffFile,
+  placeTagsFor,
+  placeKey,
+  latLonToPinPosition,
   isImageFile,
   toWebSafeImage,
 } from "@/lib/upload-utils";
 import { signPhotoUpload, insertPhotoRow } from "./actions";
+import { createPin, linkPinPhotos } from "@/app/explore/admin-actions";
 import {
   deletePhoto,
   flipPhoto,
@@ -161,6 +165,11 @@ export function UploadForm({
     const sharedHidden = formData.get("hidden") === "on";
     const sharedCaption = String(formData.get("caption") ?? "").trim();
     const sharedTags = parseTagsCsv(String(formData.get("tags") ?? ""));
+    const autoPlaceTags = formData.get("auto_place") === "on";
+    const dropPins = formData.get("drop_pin") === "on";
+    // One diary pin per ~1 km spot in this batch (photos from the same
+    // place share a pin).
+    const pinsBySpot = new Map<string, { position: [number, number, number]; photoIds: string[] }>();
 
     const uploaded: SuccessItem[] = [];
     let failed = 0;
@@ -203,11 +212,19 @@ export function UploadForm({
           // each photo's caption in the success grid.
           const caption =
             selectedFiles.length === 1 || i === 0 ? sharedCaption : "";
+          // EXIF auto-tagging: add the photo's place (city, country).
+          const hasGps = exif.lat != null && exif.lon != null;
+          let tags = sharedTags;
+          if (hasGps && autoPlaceTags) {
+            setStageNote(`finding the place…${labelN}`);
+            const place = await placeTagsFor(exif.lat as number, exif.lon as number);
+            tags = Array.from(new Set([...sharedTags, ...place]));
+          }
           const result = await insertPhotoRow({
             storagePath: sign.path,
             imageUrl: sign.publicUrl,
             caption,
-            tags: sharedTags,
+            tags,
             takenAt: exif.takenAt,
             width: dims?.width ?? null,
             height: dims?.height ?? null,
@@ -216,11 +233,21 @@ export function UploadForm({
           });
           if (!result.ok) throw new Error(result.error);
 
+          if (hasGps && dropPins) {
+            const k = placeKey(exif.lat as number, exif.lon as number);
+            const spot = pinsBySpot.get(k) ?? {
+              position: latLonToPinPosition(exif.lat as number, exif.lon as number),
+              photoIds: [],
+            };
+            spot.photoIds.push(result.id);
+            pinsBySpot.set(k, spot);
+          }
+
           uploaded.push({
             id: result.id,
             src: sign.publicUrl || previewUrl,
             caption,
-            tags: sharedTags,
+            tags,
             albumId: sharedAlbumId,
             hidden: sharedHidden,
             width: dims?.width ?? null,
@@ -251,6 +278,17 @@ export function UploadForm({
               }`
             );
           }
+        }
+      }
+      // Diary pins for photos that carried GPS (one per spot).
+      for (const spot of pinsBySpot.values()) {
+        setStageNote("dropping a pin…");
+        try {
+          const pin = await createPin({ body: "earth", type: "diary", position: spot.position });
+          if (pin.ok) await linkPinPhotos(pin.id, spot.photoIds);
+          else if (!error) setError(`pin: ${pin.error}`);
+        } catch (err) {
+          if (!error) setError(`pin: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
       if (uploaded.length > 0) {
@@ -501,6 +539,14 @@ export function UploadForm({
             className="accent-pink-400 w-4 h-4"
           />
           upload as hidden
+        </label>
+        <label className="flex items-center gap-2 text-sm text-ink/85 font-semibold cursor-pointer select-none">
+          <input type="checkbox" name="auto_place" defaultChecked className="accent-pink-400 w-4 h-4" />
+          tag the place from photo location
+        </label>
+        <label className="flex items-center gap-2 text-sm text-ink/85 font-semibold cursor-pointer select-none">
+          <input type="checkbox" name="drop_pin" className="accent-pink-400 w-4 h-4" />
+          📍 drop a diary pin on the globe
         </label>
         {/* Helper on its own row so the long explanatory text can't
             wrap and squeeze the checkbox label on phones. */}
