@@ -987,16 +987,14 @@ export function AlbumPageAdmin({
             </button>
           </div>
 
-          {/* Cover-only upload. Photo albums only for now — astrophoto
-              cover upload would need parallel server actions and isn't
-              part of this iteration. */}
-          {album.kind === "photos" ? (
-            <CoverUploader
-              currentAlbumId={album.id}
-              allAlbums={allAlbums}
-              onUploaded={(url) => pickCover(url)}
-            />
-          ) : null}
+          {/* Cover-only upload into the album's own library bucket. */}
+          <CoverUploader
+            kind={album.kind === "astrophotos" ? "astrophotos" : "photos"}
+            albumName={album.name}
+            currentAlbumId={album.id}
+            allAlbums={allAlbums}
+            onUploaded={(url) => pickCover(url)}
+          />
         </div>
       ) : null}
 

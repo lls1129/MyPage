@@ -12,18 +12,27 @@ import {
   signPhotoUpload,
   insertPhotoRow,
 } from "@/app/admin/photos/upload/actions";
+import {
+  signAstrophotoUpload,
+  insertAstrophotoRow,
+} from "@/app/admin/astrophotos/upload/actions";
 
 // Inline cover upload — collapses to a single "upload" pill until
 // clicked. Uploads to the photos bucket, optionally inserts a photos
 // row (so the image also appears in /photos), and pins the resulting
-// public URL as the cover via `onUploaded`. Only used on photo
-// albums for now — astrophoto covers still go through /admin/
-// astrophotos/upload.
+// public URL as the cover via `onUploaded`. kind="astrophotos" uses
+// the astrophotos bucket and (optionally) inserts an astrophoto named
+// after the album instead.
 export function CoverUploader({
   currentAlbumId,
   allAlbums,
   onUploaded,
+  kind = "photos",
+  albumName = "",
 }: {
+  kind?: "photos" | "astrophotos";
+  /** Object name for an optional astrophoto row (required field). */
+  albumName?: string;
   currentAlbumId: string;
   allAlbums: Album[];
   onUploaded: (url: string) => void | Promise<void>;
@@ -67,13 +76,16 @@ export function CoverUploader({
     try {
       setStatus("signing…");
       const upFile = await toWebSafeImage(file);
-      const sign = await signPhotoUpload(extension(upFile.name));
+      const astro = kind === "astrophotos";
+      const sign = astro
+        ? await signAstrophotoUpload(extension(upFile.name))
+        : await signPhotoUpload(extension(upFile.name));
       if (!sign.ok) throw new Error(sign.error);
 
       setStatus("uploading…");
       const supabase = createClient();
       const { error: upErr } = await supabase.storage
-        .from("photos")
+        .from(astro ? "astrophotos" : "photos")
         .uploadToSignedUrl(sign.path, sign.token, upFile, {
           contentType: upFile.type,
         });
@@ -81,16 +93,33 @@ export function CoverUploader({
 
       if (alsoSave) {
         setStatus("saving metadata…");
-        const res = await insertPhotoRow({
-          storagePath: sign.path,
-          imageUrl: sign.publicUrl,
-          caption: "",
-          tags: [],
-          takenAt: null,
-          width: null,
-          height: null,
-          albumId: saveAlbumId || null,
-        });
+        const res = astro
+          ? await insertAstrophotoRow({
+              storagePath: sign.path,
+              imageUrl: sign.publicUrl,
+              objectName: albumName || "album cover",
+              caption: "",
+              takenAt: null,
+              width: null,
+              height: null,
+              telescope: null,
+              mount: null,
+              camera: null,
+              exposureStack: null,
+              processing: null,
+              location: null,
+              albumId: saveAlbumId || null,
+            })
+          : await insertPhotoRow({
+              storagePath: sign.path,
+              imageUrl: sign.publicUrl,
+              caption: "",
+              tags: [],
+              takenAt: null,
+              width: null,
+              height: null,
+              albumId: saveAlbumId || null,
+            });
         if (!res.ok) throw new Error(res.error);
       }
 
@@ -178,7 +207,7 @@ export function CoverUploader({
           disabled={pending}
           className="accent-pink-400 w-3.5 h-3.5"
         />
-        also save it as a photo
+        also save it as {kind === "astrophotos" ? "an astrophoto" : "a photo"}
       </label>
 
       {alsoSave ? (
