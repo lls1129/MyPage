@@ -17,7 +17,9 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function ExplorePage() {
+export default async function ExplorePage(props: PageProps<"/explore">) {
+  const sp = await props.searchParams;
+  const pinParam = typeof sp.pin === "string" ? sp.pin : null;
   const [result, admin, pinMode, pinDisplay, cardPhoto] = await Promise.all([
     listPins(),
     getCurrentAdmin(),
@@ -88,6 +90,7 @@ export default async function ExplorePage() {
         initialPinDisplay={pinDisplay}
         initialCardPhoto={cardPhoto}
         linkedPhotoLookup={linkedPhotoLookup}
+        initialPinId={pins.some((p) => p.id === pinParam) ? pinParam : null}
       />
     </PageShell>
   );

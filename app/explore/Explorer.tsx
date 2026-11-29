@@ -180,7 +180,10 @@ export function Explorer({
   initialPinDisplay,
   initialCardPhoto,
   linkedPhotoLookup,
+  initialPinId = null,
 }: {
+  /** Deep link (/explore?pin=<id>, e.g. from search): open on that pin. */
+  initialPinId?: string | null;
   initialPins: Pin[];
   isAdmin: boolean;
   initialPinMode: ExplorePinMode;
@@ -189,8 +192,10 @@ export function Explorer({
   linkedPhotoLookup: Record<string, Photo>;
 }) {
   const router = useRouter();
-  const [body, setBody] = useState<PinBody>("earth");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [body, setBody] = useState<PinBody>(
+    () => initialPins.find((p) => p.id === initialPinId)?.body ?? "earth"
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(initialPinId);
   const [pins, setPins] = useState<Pin[]>(initialPins);
   const [draft, setDraft] = useState<Pin | null>(null);
   const [pending, startTransition] = useTransition();
@@ -792,6 +797,12 @@ export function Explorer({
             zoomSpeed={0.7}
           />
           <DragSpeedDriver controlsRef={controlsRef} baseSpeed={dragSpeed} />
+          {initialPinId ? (
+            <FocusPinOnce
+              pin={initialPins.find((p) => p.id === initialPinId) ?? null}
+              controlsRef={controlsRef}
+            />
+          ) : null}
         </Canvas>
       </div>
 
@@ -1351,4 +1362,28 @@ function typeChipClasses(t: PinType, active: boolean): string {
     case "astronomy":
       return "bg-amber-100 text-amber-800 border-amber-400";
   }
+}
+
+// Deep-link helper: on first frame, swing the camera so the linked pin
+// faces the viewer (same distance), instead of possibly sitting on the
+// far side of the globe.
+function FocusPinOnce({
+  pin,
+  controlsRef,
+}: {
+  pin: Pin | null;
+  controlsRef: React.RefObject<unknown>;
+}) {
+  const done = useRef(false);
+  useFrame(({ camera }) => {
+    if (done.current || !pin) return;
+    done.current = true;
+    const dir = new THREE.Vector3(pin.position_x, pin.position_y, pin.position_z).normalize();
+    const dist = camera.position.length() || 2.8;
+    camera.position.copy(dir.multiplyScalar(dist));
+    camera.lookAt(0, 0, 0);
+    const c = controlsRef.current as { update?: () => void } | null;
+    c?.update?.();
+  });
+  return null;
 }
