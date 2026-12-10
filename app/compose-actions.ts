@@ -83,7 +83,7 @@ async function settleOrJob(
 async function insertVersion(
   admin: Admin,
   t: TargetState,
-  source: "edit" | "revert" | "upload" | "backfill"
+  source: "edit" | "revert" | "upload" | "backfill" | "original"
 ): Promise<string | null> {
   const { data, error } = await admin
     .from("edit_versions")
@@ -99,6 +99,32 @@ async function insertVersion(
   if (error) return null;
   await pruneVersions(admin, t.kind, t.id);
   return data.id as string;
+}
+
+/** Before the first save of a target, record how it looked until now
+ *  (with its current finished picture, if that is still up to date) so
+ *  the state from before the history began can always be restored. */
+async function ensureOriginalVersion(admin: Admin, kind: RenderKind, id: string) {
+  const { count } = await admin
+    .from("edit_versions")
+    .select("id", { count: "exact", head: true })
+    .eq("target_kind", kind)
+    .eq("target_id", id);
+  if (count) return;
+  const t = await loadTarget(admin, kind, id);
+  if (!t) return;
+  const fresh = !!t.key && t.stored.key === t.key && !!t.stored.url;
+  await admin.from("edit_versions").insert({
+    target_kind: kind,
+    target_id: id,
+    edits: t.edits,
+    edits_key: editsKey(t.edits),
+    source: "original",
+    rendered_url: fresh ? t.stored.url : null,
+    rendered_key: fresh ? t.stored.key : null,
+    rendered_w: fresh ? t.stored.w : null,
+    rendered_h: fresh ? t.stored.h : null,
+  });
 }
 
 /** Keep the newest VERSION_LIMIT versions; delete older rows + any
@@ -140,6 +166,7 @@ export async function saveEdits(kind: RenderKind, id: string, rawEdits: unknown)
     kind === "album"
       ? albumEditsToColumns(normalizeAlbumEdits(rawEdits))
       : photoEditsToColumns(normalizePhotoEdits(rawEdits));
+  await ensureOriginalVersion(admin, kind, id);
   const { error } = await admin.from(TABLE[kind]).update(cols).eq("id", id);
   if (error) return { ok: false, error: error.message };
   const t = await loadTarget(admin, kind, id);
