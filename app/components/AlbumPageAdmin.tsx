@@ -1,28 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Album, CoverHistoryEntry } from "@/lib/supabase/albums";
-import { CoverCropper } from "./CoverCropper";
+import { Composer } from "./composer/Composer";
+import { RenderWorker } from "./composer/RenderWorker";
+import { albumEditsFromRow } from "@/lib/compose/spec";
+import { applyQuickEdit } from "@/lib/compose/jobs";
 import { CoverUploader } from "./CoverUploader";
-import {
-  FILTERS,
-  FRAMES,
-  FRAME_SIZES,
-  filterCssFor,
-  frameInsetFor,
-  frameOverlayFor,
-} from "./cover-decorations";
 import {
   normalizeOverlays,
   type CoverOverlay,
 } from "./cover-overlays";
-import { readTitleStyle, type TitleStyle } from "./album-title";
-import { OverlayEditor } from "./OverlayEditor";
+import { belowCoverTitle, onCoverTitle, readTitleStyle, type TitleStyle } from "./album-title";
 import {
   getCropsForUrl,
-  pushCrop,
   pushUrl,
   removeUrl,
   type LibraryKind,
@@ -68,16 +61,6 @@ const TITLE_SIZE_OPTIONS = [
 // commits mid-drag and feeling sluggish.
 const TITLE_OPACITY_OPTIONS = [
   { id: "25", label: "25%" },
-  { id: "50", label: "50%" },
-  { id: "70", label: "70%" },
-  { id: "85", label: "85%" },
-  { id: "100", label: "solid" },
-];
-
-// Discrete opacity levels for the frame overlay — same pattern as
-// the title opacity picker.
-const FRAME_OPACITY_OPTIONS = [
-  { id: "30", label: "30%" },
   { id: "50", label: "50%" },
   { id: "70", label: "70%" },
   { id: "85", label: "85%" },
@@ -218,14 +201,6 @@ export function AlbumPageAdmin({
     setOverlays(normalizeOverlays(album.cover_overlays));
   }, [album.cover_overlays]);
 
-  // Recent crops for the currently pinned URL — surfaced as
-  // clickable presets next to the crop preview inside CoverCropper.
-  const recentCrops = useMemo(() => {
-    if (!album.cover_image_url) return [];
-    const entry = history.find((e) => e.url === album.cover_image_url);
-    return entry?.crops ?? [];
-  }, [history, album.cover_image_url]);
-
   // Esc closes the preview overlay (matches photo lightbox UX).
   useEffect(() => {
     if (!previewUrl) return;
@@ -319,17 +294,18 @@ export function AlbumPageAdmin({
                 const snap = (top.overlays ?? []) as CoverOverlay[];
                 const normalized = normalizeOverlays(snap);
                 setOverlays(normalized);
-                onSetCoverOverlays(album.id, normalized).then((r) => {
-                  if (!r.ok) setError(r.error);
-                });
+                const r = await onSetCoverOverlays(album.id, normalized);
+                if (!r.ok) setError(r.error);
               }
             } else if (isNewCoverUrl && overlays.length > 0) {
               setOverlays([]);
-              onSetCoverOverlays(album.id, []).then((r) => {
-                if (!r.ok) setError(r.error);
-              });
+              const r = await onSetCoverOverlays(album.id, []);
+              if (!r.ok) setError(r.error);
             }
           }
+          // Record the new cover as a version + render its picture.
+          const q = await applyQuickEdit("album", album.id, {});
+          if (!q.ok) setError(q.error ?? "couldn’t update the cover picture.");
           router.refresh();
         }
       } catch (e) {
@@ -342,58 +318,6 @@ export function AlbumPageAdmin({
     const url = urlDraft.trim();
     if (!url) return;
     pickCover(url);
-  }
-
-  // Commit a crop from the CoverCropper; refresh so the card on the
-  // /photos library page reflects the change without a full reload.
-  // Also push the crop into local history so it surfaces as a recent
-  // preset next time admin opens the cropper for this same URL.
-  async function commitCrop(crop: {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  }): Promise<ActionResult> {
-    setError(null);
-    const res = await onSetCoverCrop(album.id, crop);
-    if (res.ok) {
-      if (album.cover_image_url) {
-        // Snapshot the overlays that are currently applied alongside
-        // the crop so re-pinning this crop later restores both.
-        const next = pushCrop(
-          history,
-          album.cover_image_url,
-          crop,
-          overlays as unknown[]
-        );
-        if (next !== history) {
-          setHistory(next);
-          persistHistory(next);
-        }
-      }
-      router.refresh();
-      return { ok: true };
-    }
-    setError(res.error);
-    return res;
-  }
-
-  function applyDecoration(patch: {
-    frame?: string | null;
-    filter?: string | null;
-    frame_width?: string;
-    frame_opacity?: number | null;
-  }) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        const res = await onSetCoverDecorations(album.id, patch);
-        if (!res.ok) setError(res.error);
-        else router.refresh();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "couldn’t reach the server.");
-      }
-    });
   }
 
   function applyTitlePlacement(placement: string) {
@@ -452,6 +376,7 @@ export function AlbumPageAdmin({
 
   return (
     <section className="rounded-md bg-pink-50 border border-pink-100 p-3 md:p-4 flex flex-col gap-2 mt-3">
+      <RenderWorker />
       <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
         <div className="flex items-center gap-2">
           <p className="label text-pink-600 shrink-0">admin · this album</p>
@@ -593,64 +518,30 @@ export function AlbumPageAdmin({
               <p className="text-[10px] text-ink/55 font-mono truncate">
                 {album.cover_image_url}
               </p>
-              <CoverCropper
-                imageUrl={album.cover_image_url}
-                initialCrop={{
-                  x: album.cover_crop_x,
-                  y: album.cover_crop_y,
-                  w: album.cover_crop_w,
-                  h: album.cover_crop_h,
+              {/* The cover editor: crop (square), filter, frame and
+                  overlays, drawn by the same renderer as the finished
+                  cover. Every save is kept in the history. */}
+              <Composer
+                key={album.cover_image_url}
+                target={{
+                  kind: "album",
+                  id: album.id,
+                  source: album.cover_image_url,
+                  initial: albumEditsFromRow(album as unknown as Record<string, unknown>),
                 }}
-                recentCrops={recentCrops}
-                frame={album.cover_frame}
-                frameWidth={album.cover_frame_width}
-                frameOpacity={album.cover_frame_opacity}
-                filter={album.cover_filter}
-                overlays={overlays}
-                titlePlacement={album.title_placement}
-                titleStyle={titleStyle}
-                albumName={album.name}
-                albumCount={coverCandidates.length}
-                onCommit={commitCrop}
-                onApplyRecent={(entry) => {
-                  if (!album.cover_image_url) return;
-                  // Snapshot the state we're leaving — the crop that
-                  // was just on the album, plus whatever overlays are
-                  // currently applied — so admin can rewind to it
-                  // later. Without this step, overlays added after a
-                  // crop commit get lost when admin switches crops.
-                  const currentCrop = {
-                    x: album.cover_crop_x,
-                    y: album.cover_crop_y,
-                    w: album.cover_crop_w,
-                    h: album.cover_crop_h,
-                  };
-                  const saved = pushCrop(
-                    history,
-                    album.cover_image_url,
-                    currentCrop,
-                    overlays as unknown[]
-                  );
-                  if (saved !== history) {
-                    setHistory(saved);
-                    persistHistory(saved);
-                  }
-                  // Restore the overlays that were snapshot-ed with the
-                  // recent crop, so re-pinning rewinds the full look
-                  // (crop draft + overlays) in one click.
-                  const snap = (entry.overlays ?? []) as CoverOverlay[];
-                  const normalized = normalizeOverlays(snap);
-                  setOverlays(normalized);
-                  onSetCoverOverlays(album.id, normalized).then((r) => {
-                    if (!r.ok) setError(r.error);
-                  });
-                }}
+                renderPreview={(pic: React.ReactNode) => (
+                  <div className="w-[180px] shrink-0">
+                    <div className="relative aspect-square">
+                      {pic}
+                      {onCoverTitle(album.title_placement, album.name, coverCandidates.length, titleStyle, true)}
+                    </div>
+                    {belowCoverTitle(album.title_placement, album.name, coverCandidates.length, titleStyle)}
+                  </div>
+                )}
               />
 
-              {/* Decorations — frame + filter chip rows. Collapsed
-                  by default since admin typically picks one and moves
-                  on. Header shows the current selection so admin can
-                  tell at a glance what's applied without opening. */}
+              {/* Title — live text on / under the card (not part of the
+                  picture), so these save instantly. */}
               <div className="flex flex-col gap-2 rounded-md bg-white border border-pink-100 p-2.5">
                 <button
                   type="button"
@@ -658,68 +549,13 @@ export function AlbumPageAdmin({
                   className="flex items-center justify-between gap-2 text-left"
                   aria-expanded={decorOpen}
                 >
-                  <span className="text-[11px] text-pink-800 font-semibold">
-                    ✦ frame + filter
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <DecorationSummary
-                      frame={album.cover_frame}
-                      filter={album.cover_filter}
-                    />
-                    <span
-                      aria-hidden
-                      className="text-[10px] text-pink-700 font-semibold w-3 text-center"
-                    >
-                      {decorOpen ? "▾" : "▸"}
-                    </span>
+                  <span className="text-[11px] text-pink-800 font-semibold">✦ title</span>
+                  <span aria-hidden className="text-[10px] text-pink-700 font-semibold w-3 text-center">
+                    {decorOpen ? "▾" : "▸"}
                   </span>
                 </button>
                 {decorOpen ? (
                   <>
-                    <DecorationRow
-                      label="frame"
-                      options={FRAMES.map((f) => ({ id: f.id, label: f.label }))}
-                      currentId={album.cover_frame}
-                      onPick={(id) => applyDecoration({ frame: id })}
-                      disabled={pending}
-                    />
-                    <DecorationRow
-                      label="filter"
-                      options={FILTERS.map((f) => ({ id: f.id, label: f.label }))}
-                      currentId={album.cover_filter}
-                      onPick={(id) => applyDecoration({ filter: id })}
-                      disabled={pending}
-                    />
-                    {/* Frame size only matters when a frame is set, but
-                        showing it always lets admin pick the size first
-                        if they want. NULL chip is hidden — width has a
-                        sensible default (medium) and isn't nullable. */}
-                    {album.cover_frame ? (
-                      <SizeRow
-                        label="size"
-                        options={FRAME_SIZES}
-                        currentId={album.cover_frame_width}
-                        onPick={(id) =>
-                          applyDecoration({ frame_width: id })
-                        }
-                        disabled={pending}
-                      />
-                    ) : null}
-                    {album.cover_frame ? (
-                      <SizeRow
-                        label="fade"
-                        options={FRAME_OPACITY_OPTIONS}
-                        currentId={String(
-                          Math.round((album.cover_frame_opacity ?? 1) * 100)
-                        )}
-                        onPick={(id) =>
-                          applyDecoration({
-                            frame_opacity: parseInt(id, 10) / 100,
-                          })
-                        }
-                        disabled={pending}
-                      />
-                    ) : null}
                     <SizeRow
                       label="title"
                       options={TITLE_PLACEMENTS}
@@ -791,60 +627,6 @@ export function AlbumPageAdmin({
                 ) : null}
               </div>
 
-              {/* Overlay editor — stickers / captions / highlights.
-                  Caller passes a background node so the editor can
-                  paint overlays + drag handles on top without
-                  re-knowing the cover URL + crop math. */}
-              <OverlayEditor
-                overlays={overlays}
-                onChange={setOverlays}
-                onCommit={(next) => {
-                  // Mirror the overlay state into the current crop's
-                  // history snapshot so admin's recent-crops list
-                  // always shows the latest decorations alongside
-                  // each crop. Skipped for trivial crops (pushCrop
-                  // itself filters those — they're never listed as
-                  // "recent").
-                  if (album.cover_image_url) {
-                    const currentCrop = {
-                      x: album.cover_crop_x,
-                      y: album.cover_crop_y,
-                      w: album.cover_crop_w,
-                      h: album.cover_crop_h,
-                    };
-                    const nextHistory = pushCrop(
-                      history,
-                      album.cover_image_url,
-                      currentCrop,
-                      next as unknown[]
-                    );
-                    if (nextHistory !== history) {
-                      setHistory(nextHistory);
-                      persistHistory(nextHistory);
-                    }
-                  }
-                  return onSetCoverOverlays(album.id, next);
-                }}
-                stageInsetClass={frameInsetFor(
-                  album.cover_frame,
-                  album.cover_frame_width
-                )}
-                background={
-                  <CoverPreviewBackground
-                    imageUrl={album.cover_image_url}
-                    crop={{
-                      x: album.cover_crop_x,
-                      y: album.cover_crop_y,
-                      w: album.cover_crop_w,
-                      h: album.cover_crop_h,
-                    }}
-                    frame={album.cover_frame}
-                    frameWidth={album.cover_frame_width}
-                    frameOpacity={album.cover_frame_opacity}
-                    filter={album.cover_filter}
-                  />
-                }
-              />
             </div>
           ) : null}
 
@@ -1094,160 +876,7 @@ function AdminPill({
   );
 }
 
-// One row of the decoration picker — a label + a wrap of chip
-// buttons. Clicking a chip applies it; clicking the already-active
-// chip clears the field (toggles off). `currentId === null` means
-// "none" — none chip is rendered first.
-function DecorationRow({
-  label,
-  options,
-  currentId,
-  onPick,
-  disabled,
-}: {
-  label: string;
-  options: { id: string; label: string }[];
-  currentId: string | null;
-  onPick: (id: string | null) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <p className="label text-pink-600 shrink-0 w-12">{label}</p>
-      <button
-        type="button"
-        onClick={() => onPick(null)}
-        disabled={disabled}
-        className={
-          "rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 " +
-          (currentId === null
-            ? "bg-pink-300 text-white border-pink-300"
-            : "bg-white text-pink-800 border-pink-200 hover:border-pink-400")
-        }
-      >
-        none
-      </button>
-      {options.map((opt) => {
-        const selected = currentId === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => onPick(selected ? null : opt.id)}
-            disabled={disabled}
-            className={
-              "rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 " +
-              (selected
-                ? "bg-pink-300 text-white border-pink-300"
-                : "bg-white text-pink-800 border-pink-200 hover:border-pink-400")
-            }
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
-// One-line at-a-glance summary for the collapsed decoration header.
-// Pulls the human label out of FRAMES / FILTERS so admin can see
-// what's applied without expanding the picker.
-function DecorationSummary({
-  frame,
-  filter,
-}: {
-  frame: string | null;
-  filter: string | null;
-}) {
-  const frameLabel = frame
-    ? FRAMES.find((f) => f.id === frame)?.label ?? frame
-    : "none";
-  const filterLabel = filter
-    ? FILTERS.find((f) => f.id === filter)?.label ?? filter
-    : "none";
-  return (
-    <span className="text-[10px] text-ink/65">
-      {frameLabel} · {filterLabel}
-    </span>
-  );
-}
-
-// Composes the cover preview's background layer (cropped image +
-// filter + frame) without overlays, for the OverlayEditor's stage.
-// Mirrors the math used by AlbumCardGrid + CoverCropper preview so
-// admin's editor matches what visitors will eventually see.
-function CoverPreviewBackground({
-  imageUrl,
-  crop,
-  frame,
-  frameWidth,
-  frameOpacity,
-  filter,
-}: {
-  imageUrl: string | null;
-  crop: { x: number; y: number; w: number; h: number };
-  frame: string | null;
-  frameWidth: string;
-  frameOpacity: number | null;
-  filter: string | null;
-}) {
-  const trivial =
-    crop.x === 0 && crop.y === 0 && crop.w === 1 && crop.h === 1;
-  const filterCss = filterCssFor(filter) || undefined;
-  if (!imageUrl) {
-    return (
-      <div
-        className="absolute inset-0 bg-gradient-to-br from-pink-50 to-lavender-100"
-        aria-hidden
-      />
-    );
-  }
-  return (
-    <>
-      <div
-        className={
-          "absolute overflow-hidden " +
-          (frameInsetFor(frame, frameWidth) || "inset-0")
-        }
-        style={
-          trivial
-            ? {
-                backgroundImage: `url("${imageUrl}")`,
-                backgroundRepeat: "no-repeat",
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-                filter: filterCss,
-              }
-            : {
-                backgroundImage: `url("${imageUrl}")`,
-                backgroundRepeat: "no-repeat",
-                backgroundSize: `${100 / crop.w}% ${100 / crop.h}%`,
-                backgroundPosition: `${
-                  crop.w >= 1 ? 0 : (crop.x * 100) / (1 - crop.w)
-                }% ${crop.h >= 1 ? 0 : (crop.y * 100) / (1 - crop.h)}%`,
-                filter: filterCss,
-              }
-        }
-        aria-hidden
-      />
-      {frame ? (
-        <div
-          className={
-            "absolute inset-0 pointer-events-none " +
-            frameOverlayFor(frame, frameWidth)
-          }
-          style={
-            frameOpacity !== null && frameOpacity !== 1
-              ? { opacity: frameOpacity }
-              : undefined
-          }
-          aria-hidden
-        />
-      ) : null}
-    </>
-  );
-}
 
 // Variant of DecorationRow without the "none" chip — used for frame
 // size, which has a sensible non-null default (medium).

@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Composer } from "@/app/components/composer/Composer";
+import type { PhotoEdits } from "@/lib/compose/spec";
+import { refreshFinishedPicture, requestRenderRepair } from "@/lib/compose/jobs";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,28 +24,11 @@ import { signPhotoUpload, insertPhotoRow } from "./actions";
 import { createPin, linkPinPhotos } from "@/app/explore/admin-actions";
 import {
   deletePhoto,
-  flipPhoto,
-  rotatePhoto,
-  setPhotoCrop,
-  setPhotoDecorations,
-  setPhotoOverlays,
   togglePhotoHidden,
   updatePhotoMeta,
 } from "@/app/photos/admin-actions";
-import {
-  FILTERS,
-  FRAMES,
-  filterCssFor,
-  frameInsetFor,
-  frameOverlayFor,
-} from "@/app/components/cover-decorations";
-import { OverlayEditor } from "@/app/components/OverlayEditor";
-import { PhotoCropper } from "@/app/components/PhotoCropper";
 import { lockBodyScroll } from "@/lib/scroll-lock";
-import {
-  normalizeOverlays,
-  type CoverOverlay,
-} from "@/app/components/cover-overlays";
+import { normalizeOverlays } from "@/app/components/cover-overlays";
 import type { Album } from "@/lib/supabase/albums";
 
 const BUCKET = "photos";
@@ -292,6 +278,8 @@ export function UploadForm({
         }
       }
       if (uploaded.length > 0) {
+        // First finished pictures (no-edit uploads just point at the file).
+        requestRenderRepair();
         setJustUploadedList(uploaded);
         setUploadedAsBatch(selectedFiles.length > 1);
         router.refresh();
@@ -772,7 +760,7 @@ type SuccessItem = {
   cover_frame_width: string | null;
   // Per-photo overlay layer — stickers / captions / drawings.
   // Mirrors albums.cover_overlays jsonb shape. Local state during
-  // upload, persisted via setPhotoOverlays.
+  // upload, saved through the picture editor (lib/compose).
   cover_overlays: unknown[];
   // Per-photo crop rectangle in source-relative units. Default
   // (0,0,1,1) = no crop set.
@@ -781,6 +769,35 @@ type SuccessItem = {
   crop_w: number;
   crop_h: number;
 };
+
+// SuccessItem ⇄ the editor's PhotoEdits.
+function itemEdits(item: SuccessItem): PhotoEdits {
+  return {
+    rotation: item.rotation ?? 0,
+    flipped: !!item.flipped,
+    crop: { x: item.crop_x, y: item.crop_y, w: item.crop_w, h: item.crop_h },
+    frame: item.cover_frame,
+    filter: item.cover_filter,
+    frame_width: item.cover_frame_width,
+    overlays: normalizeOverlays(item.cover_overlays),
+  };
+}
+
+function withEdits(item: SuccessItem, e: PhotoEdits): SuccessItem {
+  return {
+    ...item,
+    rotation: e.rotation,
+    flipped: e.flipped,
+    crop_x: e.crop.x,
+    crop_y: e.crop.y,
+    crop_w: e.crop.w,
+    crop_h: e.crop.h,
+    cover_frame: e.frame,
+    cover_filter: e.filter,
+    cover_frame_width: e.frame_width,
+    cover_overlays: e.overlays,
+  };
+}
 
 function UploadSuccessCard({
   item,
@@ -828,75 +845,10 @@ function UploadSuccessCard({
   const [hidePending, startHide] = useTransition();
   const [deletePending, startDelete] = useTransition();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [decorPending, startDecor] = useTransition();
-  const [rotatePending, startRotate] = useTransition();
-  const [cropOpen, setCropOpen] = useState(false);
-  const [overlays, setOverlays] = useState<CoverOverlay[]>(() =>
-    normalizeOverlays(item.cover_overlays)
-  );
+  const savePicture = useRef<(() => Promise<boolean>) | null>(null);
 
-  function applyRotate(direction: "left" | "right") {
-    setSaveError(null);
-    // Compute optimistically so the preview snaps immediately;
-    // the server runs the same math (rotatePhoto reads the current
-    // rotation and writes the next one) so the values stay in sync.
-    const cur = ((item.rotation ?? 0) + 360) % 360;
-    const next = direction === "right" ? (cur + 90) % 360 : (cur + 270) % 360;
-    onUpdate({ ...item, rotation: next });
-    startRotate(async () => {
-      try {
-        const res = await rotatePhoto(item.id, direction);
-        if (!res.ok)
-          setSaveError(res.error ?? "couldn’t rotate.");
-      } catch (e) {
-        setSaveError(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
-  function applyFlip() {
-    setSaveError(null);
-    onUpdate({ ...item, flipped: !item.flipped });
-    startRotate(async () => {
-      try {
-        const res = await flipPhoto(item.id);
-        if (!res.ok) setSaveError(res.error ?? "couldn’t flip.");
-      } catch (e) {
-        setSaveError(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
-  function applyDecoration(patch: {
-    frame?: string | null;
-    filter?: string | null;
-  }) {
-    setSaveError(null);
-    // Optimistic: bubble the new value up so the thumbnail re-renders
-    // right away while the server call is in flight.
-    onUpdate({
-      ...item,
-      cover_frame:
-        "frame" in patch ? patch.frame ?? null : item.cover_frame,
-      cover_filter:
-        "filter" in patch ? patch.filter ?? null : item.cover_filter,
-    });
-    startDecor(async () => {
-      try {
-        const res = await setPhotoDecorations(item.id, patch);
-        if (!res.ok)
-          setSaveError(res.error ?? "couldn’t save decoration.");
-      } catch (e) {
-        setSaveError(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
   function toggleHidden() {
     const next = !item.hidden;
@@ -949,6 +901,10 @@ function UploadSuccessCard({
     setSaveOk(false);
     startSave(async () => {
       try {
+        if (savePicture.current && !(await savePicture.current())) {
+          setSaveError("couldn’t save the picture edits.");
+          return;
+        }
         const fd = new FormData();
         fd.set("id", item.id);
         fd.set("caption", caption);
@@ -978,6 +934,8 @@ function UploadSuccessCard({
           tags: finalTags,
           albumId: albumId || null,
         });
+        // A different album can mean a different inherited filter.
+        await refreshFinishedPicture("photo", item.id);
         setSaveOk(true);
       } catch (e) {
         setSaveError(
@@ -1154,143 +1112,20 @@ function UploadSuccessCard({
             </select>
           </div>
 
-          {/* Per-photo decoration overrides — frame + filter. Mirror
-              of the batch editor's row, light theme to match the
-              success card. "follow album" inherits whatever the
-              chosen album has; admin can override per photo. */}
-          <div className="flex flex-col gap-2 rounded-md bg-pink-50/60 border border-pink-100 p-2.5">
-            <SingleDecorationRow
-              label="frame"
-              options={FRAMES.map((f) => ({ id: f.id, label: f.label }))}
-              currentId={item.cover_frame}
-              albumValue={currentAlbum?.cover_frame ?? null}
-              disabled={decorPending}
-              onPick={(id) => applyDecoration({ frame: id })}
-            />
-            <SingleDecorationRow
-              label="filter"
-              options={FILTERS.map((f) => ({ id: f.id, label: f.label }))}
-              currentId={item.cover_filter}
-              albumValue={currentAlbum?.cover_filter ?? null}
-              disabled={decorPending}
-              onPick={(id) => applyDecoration({ filter: id })}
-            />
-          </div>
-
-          {/* Rotate / flip / crop pills sit just above the overlay
-              editor so they're co-located with the live preview —
-              the static thumbnail above doesn't reflect these
-              transforms anyway, but the editor's stage does. */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => applyRotate("left")}
-              disabled={rotatePending}
-              title="rotate 90° counter-clockwise"
-              aria-label="rotate left"
-              className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
-            >
-              ↺ rotate
-            </button>
-            <button
-              type="button"
-              onClick={() => applyRotate("right")}
-              disabled={rotatePending}
-              title="rotate 90° clockwise"
-              aria-label="rotate right"
-              className="rounded-pill bg-white text-pink-800 border border-pink-200 hover:border-pink-400 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
-            >
-              ↻ rotate
-            </button>
-            <button
-              type="button"
-              onClick={applyFlip}
-              disabled={rotatePending}
-              title="flip horizontally"
-              aria-label="flip horizontally"
-              className={
-                "rounded-pill border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60 " +
-                (item.flipped
-                  ? "bg-pink-300 text-white border-pink-300"
-                  : "bg-white text-pink-800 border-pink-200 hover:border-pink-400")
-              }
-            >
-              ⇋ flip
-            </button>
-            <button
-              type="button"
-              onClick={() => setCropOpen(true)}
-              title="crop"
-              aria-label="crop"
-              className={
-                "rounded-pill border px-2.5 py-1 text-[11px] font-semibold " +
-                (item.crop_w < 1 || item.crop_h < 1
-                  ? "bg-pink-300 text-white border-pink-300"
-                  : "bg-white text-pink-800 border-pink-200 hover:border-pink-400")
-              }
-            >
-              ✂ crop
-            </button>
-          </div>
-
-          {/* Per-photo overlays — opens expanded inside the upload
-              flow because its stage doubles as the dedicated live
-              preview (shows crop + rotation + flip + filter + frame
-              + overlays composed together). */}
-          <OverlayEditor
-            overlays={overlays}
-            onChange={setOverlays}
-            defaultOpen
-            flipped={item.flipped}
-            onCommit={async (next) => {
-              const r = await setPhotoOverlays(item.id, next);
-              return r.ok
-                ? ({ ok: true } as const)
-                : ({
-                    ok: false,
-                    error: r.error ?? "couldn’t save overlays.",
-                  } as const);
+          {/* Picture editor — crop, orientation, filter, frame and
+              overlays, saved (with history) as one finished picture.
+              "save changes" below saves it along with the caption. */}
+          <Composer
+            key={item.id}
+            target={{
+              kind: "photo",
+              id: item.id,
+              imageUrl: item.src,
+              initial: itemEdits(item),
+              album: albums.find((a) => a.id === (albumId || null)) ?? null,
             }}
-            stageInsetClass={frameInsetFor(
-              item.cover_frame === null
-                ? currentAlbum?.cover_frame ?? null
-                : item.cover_frame || null,
-              item.cover_frame_width ??
-                currentAlbum?.cover_frame_width ??
-                "medium"
-            )}
-            // Full-image aspect (NOT crop): the editor shows the whole
-            // photo with a crop-window indicator, so overlays (stored
-            // in full-image coords) sit at their true spots instead of
-            // being squeezed onto the crop box.
-            // Canonical (unrotated) aspect — the editor rotates the whole
-            // composition itself, exactly like the viewer.
-            rotation={item.rotation ?? 0}
-            stageAspect={
-              item.width && item.height && item.width > 0 && item.height > 0
-                ? `${item.width} / ${item.height}`
-                : "1 / 1"
-            }
-            background={
-              <SuccessOverlayBackground
-                item={item}
-                frame={
-                  item.cover_frame === null
-                    ? currentAlbum?.cover_frame ?? null
-                    : item.cover_frame || null
-                }
-                frameWidth={
-                  item.cover_frame_width ??
-                  currentAlbum?.cover_frame_width ??
-                  "medium"
-                }
-                filter={
-                  item.cover_filter === null
-                    ? currentAlbum?.cover_filter ?? null
-                    : item.cover_filter || null
-                }
-              />
-            }
+            onSaved={(e) => onUpdate(withEdits(item, e as PhotoEdits))}
+            saveRef={savePicture}
           />
 
           {saveError ? (
@@ -1405,31 +1240,6 @@ function UploadSuccessCard({
         />
       ) : null}
 
-      {cropOpen ? (
-        <PhotoCropper
-          imageUrl={item.src}
-          initialCrop={{
-            x: item.crop_x,
-            y: item.crop_y,
-            w: item.crop_w,
-            h: item.crop_h,
-          }}
-          onCommit={async (crop) => {
-            const r = await setPhotoCrop(item.id, crop);
-            if (r.ok) {
-              onUpdate({
-                ...item,
-                crop_x: crop.x,
-                crop_y: crop.y,
-                crop_w: crop.w,
-                crop_h: crop.h,
-              });
-            }
-            return r;
-          }}
-          onClose={() => setCropOpen(false)}
-        />
-      ) : null}
     </div>
   );
 }
@@ -1668,248 +1478,10 @@ function DeleteNoticeBanner({
   );
 }
 
-// Background for the per-photo OverlayEditor inside the upload
-// flow. Shows the FULL image (filter / frame applied; the editor
-// applies rotation + flip to the whole composition) plus a dashed crop-window indicator — same model as
-// PhotoEditModal's PhotoOverlayBackground. Overlays are stored in
-// full-image coords, so drawing them over the full image (not the
-// cropped region) keeps them at their true positions; the crop
-// indicator shows what visitors will actually see. (Previously the
-// editor showed the cropped region, which squeezed full-image
-// overlay coords onto the crop box.)
-function SuccessOverlayBackground({
-  item,
-  frame,
-  frameWidth,
-  filter,
-}: {
-  item: SuccessItem;
-  frame: string | null;
-  frameWidth: string;
-  filter: string | null;
-}) {
-  const filterCss = filterCssFor(filter);
-  // No rotate / flip here: OverlayEditor rotates + mirrors the whole
-  // composition (this background + the overlay stage) as one unit.
-  const trivialCrop =
-    item.crop_x === 0 &&
-    item.crop_y === 0 &&
-    item.crop_w === 1 &&
-    item.crop_h === 1;
-  return (
-    <>
-      <div
-        className={
-          "absolute overflow-hidden " +
-          (frameInsetFor(frame, frameWidth) || "inset-0")
-        }
-        style={{
-          backgroundImage: `url("${item.src}")`,
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          filter: filterCss || undefined,
-        }}
-        aria-label={item.caption || "uploaded photo"}
-      />
-      {!trivialCrop ? (
-        <div
-          aria-hidden
-          className="absolute pointer-events-none border-2 border-dashed border-cream/90 rounded-[2px]"
-          style={{
-            left: `${item.crop_x * 100}%`,
-            top: `${item.crop_y * 100}%`,
-            width: `${item.crop_w * 100}%`,
-            height: `${item.crop_h * 100}%`,
-            boxShadow: "0 0 0 9999px rgba(24, 16, 43, 0.5)",
-          }}
-        />
-      ) : null}
-      {frame ? (
-        <div
-          className={
-            "absolute inset-0 pointer-events-none " +
-            frameOverlayFor(frame, frameWidth)
-          }
-          aria-hidden
-        />
-      ) : null}
-    </>
-  );
-}
 
-// Light-themed decoration chip row for the single-photo success
-// card. Same semantic triad as BatchDecorationRow / PhotoEditModal
-// (null = inherit album, "" = explicit none, id = preset override),
-// just styled to sit on a pink/cream card instead of the dark
-// batch-editor overlay.
-function SingleDecorationRow({
-  label,
-  options,
-  currentId,
-  albumValue,
-  disabled,
-  onPick,
-}: {
-  label: string;
-  options: { id: string; label: string }[];
-  currentId: string | null;
-  albumValue: string | null;
-  disabled?: boolean;
-  onPick: (id: string | null) => void;
-}) {
-  const inheritLabel =
-    albumValue && options.find((o) => o.id === albumValue)
-      ? `follow album · ${options.find((o) => o.id === albumValue)?.label}`
-      : "follow album";
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="label text-pink-600 shrink-0 w-12">{label}</span>
-      <LightChip
-        active={currentId === null}
-        disabled={disabled}
-        onClick={() => onPick(null)}
-      >
-        {inheritLabel}
-      </LightChip>
-      <LightChip
-        active={currentId === ""}
-        disabled={disabled}
-        onClick={() => onPick("")}
-      >
-        none
-      </LightChip>
-      {options.map((opt) => {
-        const selected = currentId === opt.id;
-        return (
-          <LightChip
-            key={opt.id}
-            active={selected}
-            disabled={disabled}
-            onClick={() => onPick(selected ? null : opt.id)}
-          >
-            {opt.label}
-          </LightChip>
-        );
-      })}
-    </div>
-  );
-}
 
-function LightChip({
-  children,
-  active,
-  disabled,
-  onClick,
-}: {
-  children: React.ReactNode;
-  active: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={
-        "rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 " +
-        (active
-          ? "bg-pink-300 text-white border-pink-300"
-          : "bg-white text-pink-800 border-pink-200 hover:border-pink-400")
-      }
-    >
-      {children}
-    </button>
-  );
-}
 
-// Dark-themed decoration chip row for the batch editor. Same
-// "follow album · {label}" / "none" / preset triad as the
-// equivalent in PhotoEditModal — null = inherit, "" = explicit
-// none, id = preset override.
-function BatchDecorationRow({
-  label,
-  options,
-  currentId,
-  albumValue,
-  disabled,
-  onPick,
-}: {
-  label: string;
-  options: { id: string; label: string }[];
-  currentId: string | null;
-  albumValue: string | null;
-  disabled?: boolean;
-  onPick: (id: string | null) => void;
-}) {
-  const inheritLabel =
-    albumValue && options.find((o) => o.id === albumValue)
-      ? `follow album · ${options.find((o) => o.id === albumValue)?.label}`
-      : "follow album";
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="text-[10px] uppercase tracking-wide font-bold text-cream/55 mr-1 w-12 shrink-0">
-        {label}
-      </span>
-      <BatchChip
-        active={currentId === null}
-        disabled={disabled}
-        onClick={() => onPick(null)}
-      >
-        {inheritLabel}
-      </BatchChip>
-      <BatchChip
-        active={currentId === ""}
-        disabled={disabled}
-        onClick={() => onPick("")}
-      >
-        none
-      </BatchChip>
-      {options.map((opt) => {
-        const selected = currentId === opt.id;
-        return (
-          <BatchChip
-            key={opt.id}
-            active={selected}
-            disabled={disabled}
-            onClick={() => onPick(selected ? null : opt.id)}
-          >
-            {opt.label}
-          </BatchChip>
-        );
-      })}
-    </div>
-  );
-}
 
-function BatchChip({
-  children,
-  active,
-  disabled,
-  onClick,
-}: {
-  children: React.ReactNode;
-  active: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={
-        "rounded-pill px-2.5 py-1 text-[11px] font-semibold border transition disabled:opacity-50 " +
-        (active
-          ? "bg-pink-300 text-white border-pink-300"
-          : "bg-cream/10 text-cream border-cream/20 hover:bg-cream/20")
-      }
-    >
-      {children}
-    </button>
-  );
-}
 
 // Success view for a batch upload (>1 file). Renders a compact grid
 // of thumbnails; clicking any one opens an edit overlay where admin
@@ -2259,80 +1831,13 @@ function BatchItemEditor({
   const [savePending, startSave] = useTransition();
   const [hidePending, startHide] = useTransition();
   const [navPending, startNav] = useTransition();
-  const [decorPending, startDecor] = useTransition();
-  const [rotatePending, startRotateBatch] = useTransition();
   const [deletePending, startDelete] = useTransition();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [cropOpen, setCropOpen] = useState(false);
-  const [overlays, setOverlays] = useState<CoverOverlay[]>(() =>
-    normalizeOverlays(item.cover_overlays)
-  );
+  const savePicture = useRef<(() => Promise<boolean>) | null>(null);
 
-  function applyRotate(direction: "left" | "right") {
-    setErr(null);
-    const cur = ((item.rotation ?? 0) + 360) % 360;
-    const next =
-      direction === "right" ? (cur + 90) % 360 : (cur + 270) % 360;
-    onSaved({ ...item, rotation: next });
-    startRotateBatch(async () => {
-      try {
-        const res = await rotatePhoto(item.id, direction);
-        if (!res.ok) setErr(res.error ?? "couldn’t rotate.");
-      } catch (e) {
-        setErr(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
-  function applyFlip() {
-    setErr(null);
-    onSaved({ ...item, flipped: !item.flipped });
-    startRotateBatch(async () => {
-      try {
-        const res = await flipPhoto(item.id);
-        if (!res.ok) setErr(res.error ?? "couldn’t flip.");
-      } catch (e) {
-        setErr(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
-  function applyDecoration(patch: {
-    frame?: string | null;
-    filter?: string | null;
-    frame_width?: string | null;
-  }) {
-    setErr(null);
-    // Optimistic-ish: bubble the new value to the parent so the
-    // grid thumbnail re-renders right away while the server call
-    // is in flight.
-    onSaved({
-      ...item,
-      cover_frame:
-        "frame" in patch ? patch.frame ?? null : item.cover_frame,
-      cover_filter:
-        "filter" in patch ? patch.filter ?? null : item.cover_filter,
-      cover_frame_width:
-        "frame_width" in patch
-          ? patch.frame_width ?? null
-          : item.cover_frame_width,
-    });
-    startDecor(async () => {
-      try {
-        const res = await setPhotoDecorations(item.id, patch);
-        if (!res.ok) setErr(res.error ?? "couldn’t save decoration.");
-      } catch (e) {
-        setErr(
-          e instanceof Error ? e.message : "couldn’t reach the server."
-        );
-      }
-    });
-  }
 
   function doDelete() {
     setErr(null);
@@ -2400,6 +1905,10 @@ function BatchItemEditor({
   async function persistDraft(): Promise<boolean> {
     setErr(null);
     try {
+      if (savePicture.current && !(await savePicture.current())) {
+        setErr("couldn’t save the picture edits.");
+        return false;
+      }
       const fd = new FormData();
       fd.set("id", item.id);
       fd.set("caption", caption);
@@ -2422,6 +1931,7 @@ function BatchItemEditor({
         albumId: albumId || null,
         hidden,
       });
+      await refreshFinishedPicture("photo", item.id);
       return true;
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -2604,140 +2114,21 @@ function BatchItemEditor({
               </select>
             </div>
 
-            {/* Per-photo decoration overrides — same semantics as in
-                PhotoEditModal. null = follow album, "" = explicit
-                none, id = preset override. Chips fire immediately
-                via setPhotoDecorations (no form-save needed). */}
-            <BatchDecorationRow
-              label="frame"
-              options={FRAMES}
-              currentId={item.cover_frame}
-              albumValue={currentAlbum?.cover_frame ?? null}
-              disabled={decorPending || deletePending}
-              onPick={(id) => applyDecoration({ frame: id })}
-            />
-            <BatchDecorationRow
-              label="filter"
-              options={FILTERS}
-              currentId={item.cover_filter}
-              albumValue={currentAlbum?.cover_filter ?? null}
-              disabled={decorPending || deletePending}
-              onPick={(id) => applyDecoration({ filter: id })}
-            />
-
-            {/* Rotate / flip / crop pills — co-located with the
-                overlay editor (its stage is the live preview) since
-                the big photo above only shows rotation + flip, not
-                the cropped / framed / filtered composition. */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => applyRotate("left")}
-                disabled={rotatePending}
-                title="rotate 90° counter-clockwise"
-                aria-label="rotate left"
-                className="rounded-pill bg-cream/10 text-cream border border-cream/30 hover:bg-cream/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
-              >
-                ↺ rotate
-              </button>
-              <button
-                type="button"
-                onClick={() => applyRotate("right")}
-                disabled={rotatePending}
-                title="rotate 90° clockwise"
-                aria-label="rotate right"
-                className="rounded-pill bg-cream/10 text-cream border border-cream/30 hover:bg-cream/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
-              >
-                ↻ rotate
-              </button>
-              <button
-                type="button"
-                onClick={applyFlip}
-                disabled={rotatePending}
-                title="flip horizontally"
-                aria-label="flip horizontally"
-                className={
-                  "rounded-pill border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60 " +
-                  (item.flipped
-                    ? "bg-pink-300 text-white border-pink-300"
-                    : "bg-cream/10 text-cream border-cream/30 hover:bg-cream/20")
-                }
-              >
-                ⇋ flip
-              </button>
-              <button
-                type="button"
-                onClick={() => setCropOpen(true)}
-                title="crop"
-                aria-label="crop"
-                className={
-                  "rounded-pill border px-2.5 py-1 text-[11px] font-semibold " +
-                  (item.crop_w < 1 || item.crop_h < 1
-                    ? "bg-pink-300 text-white border-pink-300"
-                    : "bg-cream/10 text-cream border-cream/30 hover:bg-cream/20")
-                }
-              >
-                ✂ crop
-              </button>
+            {/* Picture editor (light panel inside the dark batch sheet). */}
+            <div className="rounded-md bg-white text-ink p-3">
+              <Composer
+                key={item.id}
+                target={{
+                  kind: "photo",
+                  id: item.id,
+                  imageUrl: item.src,
+                  initial: itemEdits(item),
+                  album: albums.find((a) => a.id === (albumId || null)) ?? null,
+                }}
+                onSaved={(e) => onSaved(withEdits(item, e as PhotoEdits))}
+                saveRef={savePicture}
+              />
             </div>
-
-            {/* Per-photo overlay editor — same as the single-card
-                version, opens expanded since its stage is the
-                dedicated live preview. */}
-            <OverlayEditor
-              overlays={overlays}
-              onChange={setOverlays}
-              defaultOpen
-              flipped={item.flipped}
-              onCommit={async (next) => {
-                const r = await setPhotoOverlays(item.id, next);
-                return r.ok
-                  ? ({ ok: true } as const)
-                  : ({
-                      ok: false,
-                      error: r.error ?? "couldn’t save overlays.",
-                    } as const);
-              }}
-              stageInsetClass={frameInsetFor(
-                item.cover_frame === null
-                  ? currentAlbum?.cover_frame ?? null
-                  : item.cover_frame || null,
-                item.cover_frame_width ??
-                  currentAlbum?.cover_frame_width ??
-                  "medium"
-              )}
-              // Full-image aspect (see single-editor note): full photo
-              // + crop indicator, so overlays aren't squeezed.
-              rotation={item.rotation ?? 0}
-              stageAspect={
-                item.width &&
-                item.height &&
-                item.width > 0 &&
-                item.height > 0
-                  ? `${item.width} / ${item.height}`
-                  : "1 / 1"
-              }
-              background={
-                <SuccessOverlayBackground
-                  item={item}
-                  frame={
-                    item.cover_frame === null
-                      ? currentAlbum?.cover_frame ?? null
-                      : item.cover_frame || null
-                  }
-                  frameWidth={
-                    item.cover_frame_width ??
-                    currentAlbum?.cover_frame_width ??
-                    "medium"
-                  }
-                  filter={
-                    item.cover_filter === null
-                      ? currentAlbum?.cover_filter ?? null
-                      : item.cover_filter || null
-                  }
-                />
-              }
-            />
 
             {confirmingDelete ? (
               <div className="flex items-center gap-2 flex-wrap justify-between rounded-md bg-pink-400/15 border border-pink-300/50 px-3 py-2 text-[12px] text-cream">
@@ -2831,31 +2222,6 @@ function BatchItemEditor({
           </div>
         </div>
       </div>
-      {cropOpen ? (
-        <PhotoCropper
-          imageUrl={item.src}
-          initialCrop={{
-            x: item.crop_x,
-            y: item.crop_y,
-            w: item.crop_w,
-            h: item.crop_h,
-          }}
-          onCommit={async (crop) => {
-            const r = await setPhotoCrop(item.id, crop);
-            if (r.ok) {
-              onSaved({
-                ...item,
-                crop_x: crop.x,
-                crop_y: crop.y,
-                crop_w: crop.w,
-                crop_h: crop.h,
-              });
-            }
-            return r;
-          }}
-          onClose={() => setCropOpen(false)}
-        />
-      ) : null}
     </div>,
     document.body
   );

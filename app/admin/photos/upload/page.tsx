@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RenderWorker } from "@/app/components/composer/RenderWorker";
 import Link from "next/link";
 import { PageShell } from "../../../components/PageShell";
 import { isAdminConfigured } from "@/lib/supabase/admin";
@@ -60,6 +61,8 @@ export default async function UploadPhotoPage(
           status === "ok" ? (
             <UploadSuccess />
           ) : (
+            <>
+            <RenderWorker />
             <UploadForm
               initialError={error}
               albums={albums}
@@ -67,6 +70,7 @@ export default async function UploadPhotoPage(
               existingTags={existingTags}
               cancelHref={cancelHref}
             />
+            </>
           )
         ) : (
           <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-6">

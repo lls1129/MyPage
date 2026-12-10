@@ -168,10 +168,17 @@ export function Composer({
   target,
   onSaved,
   onDirtyChange,
+  saveRef,
+  renderPreview,
 }: {
   target: ComposerTarget;
-  onSaved?: () => void;
+  /** Called with the saved edit state after a save / restore. */
+  onSaved?: (edits: PhotoEdits | AlbumCoverEdits) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Lets a surrounding form save the picture as part of its own save. */
+  saveRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
+  /** Wrap the framed preview (e.g. album card with its title). */
+  renderPreview?: (picture: React.ReactNode) => React.ReactNode;
 }) {
   const router = useRouter();
   const source = target.kind === "album" ? target.source : target.imageUrl;
@@ -324,14 +331,14 @@ export function Composer({
 
   // ---- save / restore -------------------------------------------------------
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setStatus({ kind: "saving" });
     try {
       const edits = editsFrom(target, draft);
       const r = await saveEdits(target.kind as RenderKind, target.id, edits);
       if (!r.ok) {
         setStatus({ kind: "error", msg: r.error });
-        return;
+        return false;
       }
       if (r.job) {
         setStatus({ kind: "rendering" });
@@ -340,11 +347,20 @@ export function Composer({
       setBaseline(draft);
       setStatus({ kind: "saved" });
       router.refresh();
-      onSaved?.();
+      onSaved?.(edits);
+      return true;
     } catch (e) {
       setStatus({ kind: "error", msg: e instanceof Error ? e.message : String(e) });
+      return false;
     }
   }
+  useEffect(() => {
+    if (!saveRef) return;
+    saveRef.current = () => (same(draftRef.current, baseline) ? Promise.resolve(true) : save());
+    return () => {
+      saveRef.current = null;
+    };
+  });
 
   function discard() {
     apply(baseline);
@@ -376,7 +392,7 @@ export function Composer({
     setSelectedId(null);
     setStatus({ kind: "saved" });
     router.refresh();
-    onSaved?.();
+    onSaved?.(v.edits);
   }
 
   const selected = draft.overlays.find((o) => o.id === selectedId) ?? null;
@@ -668,11 +684,14 @@ export function Composer({
       {/* Finished-picture preview: the real renderer + the real frame. */}
       {img && fonts ? (
         <div className="flex items-start gap-3">
-          <div className="w-[132px] shrink-0">
-            <FramedPicture frame={ef.frame} frameWidth={ef.width} frameOpacity={ef.opacity} className="rounded-md">
-              <PreviewCanvas img={img} spec={spec} fonts={fonts} />
-            </FramedPicture>
-          </div>
+          {(() => {
+            const pic = (
+              <FramedPicture frame={ef.frame} frameWidth={ef.width} frameOpacity={ef.opacity} className="rounded-md">
+                <PreviewCanvas img={img} spec={spec} fonts={fonts} />
+              </FramedPicture>
+            );
+            return renderPreview ? renderPreview(pic) : <div className="w-[132px] shrink-0">{pic}</div>;
+          })()}
           <p className="text-[10px] text-ink/60 leading-snug pt-1">
             preview — exactly what visitors will see{isAlbum ? " on the album card" : ""}.
             {!isAlbum && !isTrivialCrop(draft.crop) ? " the dimmed area on the editor is cropped away." : ""}
@@ -688,7 +707,7 @@ export function Composer({
         <ToolPill label="discard" disabled={!dirty || busy} onClick={discard} />
         <button
           type="button"
-          onClick={save}
+          onClick={() => void save()}
           disabled={!dirty || busy}
           data-testid="composer-save"
           className="rounded-pill bg-pink-400 text-white border border-pink-400 hover:bg-pink-600 px-4 py-1 text-[12px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"

@@ -104,6 +104,7 @@ function normalizeAlbum(row: Record<string, unknown>): Album {
         : {},
     hidden: Boolean(row.hidden),
     created_at: row.created_at as string,
+    rendered_url: (row.rendered_url as string | null) ?? null,
   };
 }
 
@@ -190,6 +191,9 @@ export type Album = {
   title_style: Record<string, unknown>;
   hidden: boolean;
   created_at: string;
+  // Finished cover picture (migration 0031) — crop + filter + overlays
+  // rendered into one square image. NULL until first rendered.
+  rendered_url: string | null;
 };
 
 // Cover image + count of non-hidden photos for an album. Cover resolves

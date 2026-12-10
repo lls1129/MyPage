@@ -1,14 +1,10 @@
-import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
+import { optimizedSrc } from "@/lib/image-url";
 import Link from "next/link";
 import type { AlbumWithCover } from "@/lib/supabase/albums";
-import { isTrivialCrop } from "@/lib/supabase/albums";
 import {
-  filterCssFor,
   frameInsetFor,
   frameOverlayFor,
 } from "./cover-decorations";
-import { normalizeOverlays } from "./cover-overlays";
-import { OverlayLayer } from "./OverlayLayer";
 import { belowCoverTitle, onCoverTitle, readTitleStyle } from "./album-title";
 
 // Pastel gradient palette used for empty-album covers. We pick one
@@ -83,12 +79,9 @@ export function AlbumCardGrid({
             >
               {a.cover_image_url ? (
                 <>
-                  {/* Cover image rendered as a background-image so
-                      the crop is purely CSS-driven. Filter is
-                      applied here so frame overlay sits on top
-                      un-filtered. For solid frames (mat, polaroid,
-                      etc) the photo is inset so it sits inside the
-                      frame rather than bleeding past the corners. */}
+                  {/* The finished cover: crop, filter and overlays are
+                      baked into one square picture. Solid frames inset
+                      it so it sits inside the frame. */}
                   <div
                     className={
                       "absolute overflow-hidden " +
@@ -97,36 +90,16 @@ export function AlbumCardGrid({
                       " " +
                       (a.hidden ? "opacity-70" : "")
                     }
-                    style={
-                      isTrivialCrop(a)
-                        ? {
-                            backgroundImage: `url("${optimizedSrc(a.cover_image_url, 828)}")`,
-                            backgroundRepeat: "no-repeat",
-                            backgroundSize: "cover",
-                            backgroundPosition: "center",
-                            filter: filterCssFor(a.cover_filter) || undefined,
-                          }
-                        : {
-                            backgroundImage: `url("${optimizedSrc(a.cover_image_url, 828)}")`,
-                            backgroundRepeat: "no-repeat",
-                            backgroundSize: `${100 / a.cover_crop_w}% ${
-                              100 / a.cover_crop_h
-                            }%`,
-                            backgroundPosition: `${
-                              a.cover_crop_w >= 1
-                                ? 0
-                                : (a.cover_crop_x * 100) / (1 - a.cover_crop_w)
-                            }% ${
-                              a.cover_crop_h >= 1
-                                ? 0
-                                : (a.cover_crop_y * 100) / (1 - a.cover_crop_h)
-                            }%`,
-                            filter: filterCssFor(a.cover_filter) || undefined,
-                          }
-                    }
-                    role="img"
-                    aria-label={a.name}
-                  />
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={optimizedSrc(a.rendered_url ?? a.cover_image_url, 828)}
+                      alt={a.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="block w-full h-full object-cover"
+                    />
+                  </div>
                   {/* Frame overlay — purely decorative, doesn't
                       shift the cover layout or intercept clicks.
                       Opacity admin-tunable per album (default 1). */}
@@ -162,20 +135,6 @@ export function AlbumCardGrid({
                   </span>
                 </div>
               )}
-              {/* Stickers / captions / highlights sit above any
-                  cover (or above the empty-album gradient) so the
-                  overlay layer always renders consistently. The
-                  layer inherits the same inset as the photo so
-                  overlays shift with the photo when admin switches
-                  to a solid frame. */}
-              <OverlayLayer
-                overlays={normalizeOverlays(a.cover_overlays)}
-                className={a.hidden ? "opacity-70" : ""}
-                insetClass={frameInsetFor(
-                  a.cover_frame,
-                  a.cover_frame_width
-                )}
-              />
               {a.hidden ? (
                 <span className="absolute top-1.5 left-1.5 rounded-pill bg-pink-200 text-white px-1.5 py-0.5 text-[10px] font-semibold shadow-soft">
                   hidden

@@ -12,20 +12,11 @@ import {
 import { createPortal } from "react-dom";
 import type { Photo } from "@/lib/supabase/photos";
 
-function isTrivialPhotoCrop(p: Photo): boolean {
-  return (
-    (p.crop_x ?? 0) === 0 &&
-    (p.crop_y ?? 0) === 0 &&
-    (p.crop_w ?? 1) === 1 &&
-    (p.crop_h ?? 1) === 1
-  );
-}
 import type { Album } from "@/lib/supabase/albums";
 import {
   FILTERS,
   FRAMES,
   FRAME_SIZES,
-  filterCssFor,
   frameInsetFor,
   frameMatBgFor,
   frameOuterRadiusFor,
@@ -33,10 +24,9 @@ import {
   framePadFor,
   resolveDecoration,
 } from "../components/cover-decorations";
-import { setPhotoDecorations } from "./admin-actions";
+import { applyQuickEdit } from "@/lib/compose/jobs";
 import { useRouter } from "next/navigation";
-import { OverlayLayerCropped } from "../components/OverlayLayer";
-import { normalizeOverlays } from "../components/cover-overlays";
+import { finishedOf } from "@/lib/compose/finished";
 
 export function Lightbox({
   photos,
@@ -98,7 +88,7 @@ export function Lightbox({
     setDecorPending(true);
     decorQueue.current = decorQueue.current.then(async () => {
       try {
-        const res = await setPhotoDecorations(photoId, patch);
+        const res = await applyQuickEdit("photo", photoId, patch);
         if (!res.ok) setDecorError(res.error ?? "couldn’t save decoration.");
       } catch (e) {
         setDecorError(
@@ -147,7 +137,6 @@ export function Lightbox({
 
   const album = photo.album_id ? albumMap.get(photo.album_id) ?? null : null;
   const decor = resolveDecoration(photo, album);
-  const filterCss = filterCssFor(decor.filter);
   const frameClass = frameOverlayFor(decor.frame, decor.frameWidth);
   const outerRadiusClass = frameOuterRadiusFor(
     decor.frame,
@@ -229,52 +218,16 @@ export function Lightbox({
           <NavArrow direction="prev" onClick={goPrev} />
 
           {(() => {
-            // Photo + frame + overlays rotate as a single
-            // composition. Wrapper takes the post-rotation aspect;
-            // the rotated container inside is sized so its rotated
-            // visual fills the wrapper.
-            const haveDims =
-              photo.width &&
-              photo.height &&
-              photo.width > 0 &&
-              photo.height > 0;
-            const trivialCrop = isTrivialPhotoCrop(photo);
-            const r = ((photo.rotation ?? 0) + 360) % 360;
-            const isRotated = r === 90 || r === 270;
-            const cropW = haveDims
-              ? (photo.width as number) * photo.crop_w
-              : photo.crop_w;
-            const cropH = haveDims
-              ? (photo.height as number) * photo.crop_h
-              : photo.crop_h;
-            const cropRatio = cropH > 0 ? cropW / cropH : 1;
-            // Post-rotation dimensions of the visible photo, used
-            // for both the aspect-ratio'd wrapper AND for computing
-            // the max-height-aware width so the wrapper never
-            // stretches beyond what the photo's aspect allows.
-            const postW = isRotated ? cropH : cropW;
-            const postH = isRotated ? cropW : cropH;
-            const aspect = haveDims ? `${postW} / ${postH}` : undefined;
-            const rotationTransform = (() => {
-              const parts: string[] = [];
-              if (photo.rotation) parts.push(`rotate(${photo.rotation}deg)`);
-              if (photo.flipped) parts.push("scaleX(-1)");
-              return parts.length > 0 ? parts.join(" ") : undefined;
-            })();
-            const containerStyle: React.CSSProperties = {
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              width: isRotated ? `${cropRatio * 100}%` : "100%",
-              height: isRotated ? `${(1 / cropRatio) * 100}%` : "100%",
-              transform: `translate(-50%, -50%)${
-                rotationTransform ? " " + rotationTransform : ""
-              }`,
-            };
+            // The finished picture already contains crop / rotation /
+            // flip / filter / overlays — the lightbox just shows it,
+            // inside its (CSS) frame, sized to fit the viewport.
+            const pic = finishedOf(photo);
+            if (!pic) return null;
+            const haveDims = !!(pic.w && pic.h);
             return (
               <div
                 className={
-                  "relative overflow-hidden " +
+                  "relative overflow-hidden rounded-md shadow-soft " +
                   outerRadiusClass +
                   " " +
                   padClass +
@@ -282,80 +235,31 @@ export function Lightbox({
                   matBgClass
                 }
                 style={{
-                  aspectRatio: aspect,
-                  // Width is constrained by BOTH the flex parent's
-                  // 100% AND the largest width that keeps the
-                  // aspect-ratio'd height under the viewport cap.
-                  // Otherwise width=100% + maxHeight clamp would
-                  // silently break the aspect-ratio constraint and
-                  // the wrapper would extend wider than the visible
-                  // photo, putting OverlayLayer / frame on empty
-                  // canvas to the photo's sides. (Lightbox meta
-                  // panel + top bar consume ~260px of viewport.)
+                  aspectRatio: haveDims ? `${pic.w} / ${pic.h}` : undefined,
+                  // Fit both the width and the viewport height (the meta
+                  // panel + top bar take ~260px).
                   width: haveDims
-                    ? `min(100%, calc((100vh - 260px) * ${postW} / ${postH}))`
+                    ? `min(100%, calc((100vh - 260px) * ${pic.w} / ${pic.h}))`
                     : undefined,
                 }}
               >
-                <div style={containerStyle}>
-                  {/* Photo — for trivial crop, an img fills the
-                      rotated container directly. For non-trivial
-                      crop the img is absolutely positioned with
-                      crop-offset math inside an overflow-hidden
-                      sub-wrapper. */}
-                  {trivialCrop ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={optimizedSrc(photo.image_url, 1920)}
-                      srcSet={optimizedSrcSet(photo.image_url, [828, 1200, 1920, 2048])}
-                      sizes="(min-width: 1100px) 1100px, 100vw"
-                      alt={photo.caption || ""}
-                      style={{ filter: filterCss || undefined }}
-                      className="block w-full h-full object-contain rounded-md shadow-soft transition-transform"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 overflow-hidden rounded-md shadow-soft">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={optimizedSrc(photo.image_url, 2048)}
-                        srcSet={optimizedSrcSet(photo.image_url, [1200, 1920, 2048, 3840])}
-                        sizes={`${Math.round(100 / photo.crop_w)}vw`}
-                        alt={photo.caption || ""}
-                        style={{
-                          position: "absolute",
-                          width: `${100 / photo.crop_w}%`,
-                          height: "auto",
-                          left: `${(-photo.crop_x / photo.crop_w) * 100}%`,
-                          top: `${(-photo.crop_y / photo.crop_h) * 100}%`,
-                          maxWidth: "none",
-                          filter: filterCss || undefined,
-                        }}
-                        className="block transition-transform"
-                      />
-                    </div>
-                  )}
-                  {haveDims && frameClass ? (
-                    <span
-                      aria-hidden
-                      className={
-                        "absolute inset-0 pointer-events-none " + frameClass
-                      }
-                    />
-                  ) : null}
-                  {/* Per-photo overlays painted at the photo area —
-                      inherits the frame inset so stickers stay
-                      anchored to the photo when admin solid-frames. */}
-                  <OverlayLayerCropped
-                    overlays={normalizeOverlays(photo.cover_overlays)}
-                    crop={{
-                      x: photo.crop_x ?? 0,
-                      y: photo.crop_y ?? 0,
-                      w: photo.crop_w ?? 1,
-                      h: photo.crop_h ?? 1,
-                    }}
-                    insetClass={frameInsetFor(decor.frame, decor.frameWidth)}
-                  />
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={optimizedSrc(pic.src, 1920)}
+                  srcSet={optimizedSrcSet(pic.src, [828, 1200, 1920, 2048, 3840])}
+                  sizes="(min-width: 1100px) 1100px, 100vw"
+                  alt={photo.caption || ""}
+                  width={pic.w ?? undefined}
+                  height={pic.h ?? undefined}
+                  className={
+                    "block w-full h-full object-contain " +
+                    (isSolidFrame && outerRadiusClass ? "rounded-[inherit]" : "")
+                  }
+                  style={haveDims ? undefined : { maxHeight: "calc(100vh - 260px)" }}
+                />
+                {frameClass ? (
+                  <span aria-hidden className={"absolute inset-0 pointer-events-none " + frameClass} />
+                ) : null}
               </div>
             );
           })()}
@@ -645,13 +549,19 @@ function photoFileName(photo: Photo): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "photo";
   const ext =
-    photo.image_url.split("?")[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "jpg";
+    pictureUrl(photo).split("?")[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "jpg";
   return `${base}.${ext.toLowerCase()}`;
 }
 
+// Visitors save what they see: the finished picture (edits included).
+function pictureUrl(photo: Photo): string {
+  return photo.rendered_url || photo.image_url;
+}
+
 function downloadUrlFor(photo: Photo): string {
-  const sep = photo.image_url.includes("?") ? "&" : "?";
-  return `${photo.image_url}${sep}download=${encodeURIComponent(
+  const url = pictureUrl(photo);
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}download=${encodeURIComponent(
     photoFileName(photo)
   )}`;
 }

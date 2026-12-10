@@ -2,7 +2,15 @@
 // upload it, and tell the server. Plus a tiny global queue so every
 // admin page shares one worker (and the "updating pictures" status).
 
-import { commitRender, signRenderUpload, type RenderJob } from "@/app/compose-actions";
+import {
+  commitRender,
+  quickEdit,
+  renderJobFor,
+  signRenderUpload,
+  type QuickPatch,
+  type RenderJob,
+} from "@/app/compose-actions";
+import type { RenderKind } from "./spec";
 import { createClient } from "@/lib/supabase/browser";
 import { canvasToJpeg, loadSource, readyFonts } from "./load";
 import { renderToCanvas } from "./render";
@@ -79,4 +87,41 @@ export function enqueueRenderJobs(jobs: RenderJob[], onEach?: () => void): Promi
   );
   chain = run.catch(() => undefined);
   return run.then(() => undefined);
+}
+
+/** After a quick change elsewhere (album moved, grid rotate button…):
+ *  re-render this target's finished picture if it went stale. */
+export async function refreshFinishedPicture(kind: RenderKind, id: string): Promise<void> {
+  const job = await renderJobFor(kind, id);
+  if (job) await enqueueRenderJobs([job]);
+}
+
+/** quickEdit + render the result. Resolves once the picture is done. */
+export async function applyQuickEdit(
+  kind: RenderKind,
+  id: string,
+  patch: QuickPatch
+): Promise<{ ok: boolean; error?: string }> {
+  const r = await quickEdit(kind, id, patch);
+  if (!r.ok) return { ok: false, error: r.error };
+  if (r.job) await enqueueRenderJobs([r.job]);
+  // An album's filter is inherited by its photos — re-render those too.
+  if (kind === "album" && ("filter" in patch)) requestRenderRepair();
+  return { ok: true };
+}
+
+// ---- background repair ---------------------------------------------------
+
+let repairListener: (() => void) | null = null;
+
+/** Ask the admin-wide RenderRepair worker to look for stale pictures. */
+export function requestRenderRepair() {
+  repairListener?.();
+}
+
+export function onRenderRepairRequest(fn: () => void): () => void {
+  repairListener = fn;
+  return () => {
+    if (repairListener === fn) repairListener = null;
+  };
 }

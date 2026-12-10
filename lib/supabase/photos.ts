@@ -40,6 +40,12 @@ export type Photo = {
   // viewer's sort mode is "manual"; any other sort uses existing
   // columns (taken_at, created_at, caption).
   sort_order: number;
+  // Finished picture (migration 0031): every visual edit rendered into
+  // one image. NULL until first rendered; see lib/compose.
+  rendered_url?: string | null;
+  rendered_key?: string | null;
+  rendered_w?: number | null;
+  rendered_h?: number | null;
 };
 
 // resolveDecoration lives in app/components/cover-decorations.ts —

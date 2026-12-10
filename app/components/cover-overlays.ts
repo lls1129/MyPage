@@ -131,38 +131,6 @@ export const STICKER_QUICK_PICKS = [
   "🍓",
 ];
 
-/** Color → Tailwind utility classes for text-style overlays
- *  (captions). Each variant pairs a fill color with a soft outline
- *  so it stays readable on any cover. */
-export const OVERLAY_TEXT_CLASSES: Record<OverlayColor, string> = {
-  cream:
-    "text-cream [text-shadow:0_1px_2px_rgba(64,40,82,0.55)]",
-  pink:
-    "text-pink-100 [text-shadow:0_1px_2px_rgba(157,23,77,0.55)]",
-  lavender:
-    "text-lavender-100 [text-shadow:0_1px_2px_rgba(82,40,140,0.55)]",
-  ink:
-    "text-skynavy-900 [text-shadow:0_1px_2px_rgba(255,255,255,0.65)]",
-  amber:
-    "text-amber-100 [text-shadow:0_1px_2px_rgba(120,60,0,0.55)]",
-  skynavy:
-    "text-skynavy-100 [text-shadow:0_1px_2px_rgba(64,40,82,0.65)]",
-  white:
-    "text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]",
-};
-
-/** Color → fill+border classes for highlight shapes. Translucent
- *  fills so the cover beneath stays partly visible. */
-export const OVERLAY_SHAPE_CLASSES: Record<OverlayColor, string> = {
-  cream: "bg-cream/55 border border-cream/85",
-  pink: "bg-pink-300/55 border border-pink-400/85",
-  lavender: "bg-lavender-200/55 border border-lavender-300/85",
-  ink: "bg-skynavy-900/45 border border-skynavy-900/80",
-  amber: "bg-amber-200/55 border border-amber-300/90",
-  skynavy: "bg-skynavy-500/55 border border-skynavy-600/85",
-  white: "bg-white/65 border border-white",
-};
-
 /** SVG-friendly equivalents for the heart shape — fill + stroke
  *  use hex values directly because Tailwind's color-with-opacity
  *  utilities don't apply cleanly to `fill` / `stroke`. */
@@ -342,24 +310,6 @@ export const STAR_PATH =
 
 /** Diamond — 4-sided polygon (rotated square) in a 100×100 viewBox. */
 export const DIAMOND_PATH = "M50 6 L94 50 L50 94 L6 50 Z";
-
-/** Build an SVG `d` from a single segment's points. Coordinates
- *  are multiplied to a 100×100 viewBox to keep stroke widths
- *  proportional. Single-point segments degrade to a tiny line so
- *  `stroke-linecap: round` paints them as dots. */
-export function strokePointsToPath(points: [number, number][]): string {
-  if (points.length === 0) return "";
-  const scaled = points.map(([x, y]) => [x * 100, y * 100] as const);
-  if (scaled.length === 1) {
-    const [x, y] = scaled[0];
-    return `M ${x} ${y} L ${x + 0.01} ${y + 0.01}`;
-  }
-  let d = `M ${scaled[0][0]} ${scaled[0][1]}`;
-  for (let i = 1; i < scaled.length; i++) {
-    d += ` L ${scaled[i][0]} ${scaled[i][1]}`;
-  }
-  return d;
-}
 
 /** Make a fresh overlay id without pulling in a crypto lib.
  *  Doesn't need to be globally unique — we just need React keys

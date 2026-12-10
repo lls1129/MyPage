@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
-import {
-  updateAstrophotoMeta,
-  setAstrophotoDecorations,
-  setAstrophotoOverlays,
-  setAstrophotoCrop,
-  rotateAstrophoto,
-  flipAstrophoto,
-} from "../admin-actions";
-import { PhotoStyleEditor } from "../../components/PhotoStyleEditor";
+import { updateAstrophotoMeta } from "../admin-actions";
+import { Composer } from "../../components/composer/Composer";
+import { photoEditsFromRow } from "@/lib/compose/spec";
+import { refreshFinishedPicture } from "@/lib/compose/jobs";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 
 const FIELDS: { name: keyof Astrophoto; label: string; placeholder: string }[] = [
@@ -35,6 +30,14 @@ export function AstrophotoEditModal({
   onClose: () => void;
 }) {
   const router = useRouter();
+  // Unsaved picture edits survive an accidental backdrop click / Esc.
+  const [pictureDirty, setPictureDirty] = useState(false);
+  const savePicture = useRef<(() => Promise<boolean>) | null>(null);
+  const rawClose = onClose;
+  const close = useCallback(() => {
+    if (pictureDirty && !confirm("Discard your unsaved picture edits?")) return;
+    rawClose();
+  }, [pictureDirty, rawClose]);
   const [error, setError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -42,11 +45,11 @@ export function AstrophotoEditModal({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [close]);
   // Ref-counted lock (nested cropper modal safe); mount-only.
   useEffect(() => lockBodyScroll(), []);
 
@@ -59,17 +62,17 @@ export function AstrophotoEditModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[110] bg-skynavy-900/85 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={close}
     >
       <div
-        className="w-full max-w-[560px] rounded-lg bg-white border border-pink-100 shadow-soft p-6 max-h-[90vh] overflow-auto"
+        className="w-full max-w-[640px] rounded-lg bg-white border border-pink-100 shadow-soft p-6 max-h-[90vh] overflow-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between gap-3">
           <p className="label text-lavender-600">edit astrophoto</p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="close"
             className="text-pink-600 text-sm font-semibold hover:text-pink-800"
           >
@@ -80,13 +83,19 @@ export function AstrophotoEditModal({
         <form
           action={async (formData) => {
             setError(null);
+            if (savePicture.current && !(await savePicture.current())) {
+              setError("couldn’t save the picture edits.");
+              return;
+            }
             const result = await updateAstrophotoMeta(formData);
             if (!result.ok) {
               setError(result.error ?? "Update failed.");
               return;
             }
+            // Moving to another album can change the inherited filter.
+            await refreshFinishedPicture("astrophoto", photo.id);
             router.refresh();
-            onClose();
+            rawClose();
           }}
           className="flex flex-col gap-4 mt-4"
         >
@@ -134,17 +143,16 @@ export function AstrophotoEditModal({
 
           {/* Frame / filter, rotate + flip, crop and overlays — the same
               editor photos use, wired to the astrophoto actions. */}
-          <PhotoStyleEditor
-            item={photo}
-            album={albums.find((a) => a.id === photo.album_id) ?? null}
-            actions={{
-              setDecorations: setAstrophotoDecorations,
-              setOverlays: setAstrophotoOverlays,
-              setCrop: setAstrophotoCrop,
-              rotate: rotateAstrophoto,
-              flip: flipAstrophoto,
+          <Composer
+            target={{
+              kind: "astrophoto",
+              id: photo.id,
+              imageUrl: photo.image_url,
+              initial: photoEditsFromRow(photo as unknown as Record<string, unknown>),
+              album: albums.find((a) => a.id === photo.album_id) ?? null,
             }}
-            setError={setError}
+            onDirtyChange={setPictureDirty}
+            saveRef={savePicture}
           />
 
           {error ? (
@@ -154,7 +162,7 @@ export function AstrophotoEditModal({
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-4 py-2 text-sm font-semibold"
             >
               cancel

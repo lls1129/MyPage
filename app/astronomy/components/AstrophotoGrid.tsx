@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { RenderWorker } from "@/app/components/composer/RenderWorker";
+import { applyQuickEdit, requestRenderRepair } from "@/lib/compose/jobs";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
@@ -9,7 +11,6 @@ import { AstrophotoEditModal } from "./AstrophotoEditModal";
 import { PhotoComposition } from "../../components/PhotoComposition";
 import {
   toggleAstrophotoHidden,
-  rotateAstrophoto,
   deleteAstrophoto,
   deleteAstrophotos,
   setAstrophotosHidden,
@@ -60,18 +61,6 @@ function quickDetail(p: Astrophoto): string {
   if (p.camera && parts.length < 1) parts.push(p.camera);
   return parts.join(" · ");
 }
-
-function transformStyle(
-  rotation: number | null | undefined,
-  flipped: boolean | null | undefined
-) {
-  const parts: string[] = [];
-  if (rotation) parts.push(`rotate(${rotation}deg)`);
-  if (flipped) parts.push("scaleX(-1)");
-  if (parts.length === 0) return undefined;
-  return { transform: parts.join(" ") };
-}
-
 export function AstrophotoGrid({
   astrophotos,
   isAdmin,
@@ -181,6 +170,7 @@ export function AstrophotoGrid({
         setActionError(result.error ?? "Action failed.");
         return;
       }
+      requestRenderRepair();
       router.refresh();
     });
   }
@@ -189,10 +179,10 @@ export function AstrophotoGrid({
     runAction(() => toggleAstrophotoHidden(p.id, !p.hidden));
   }
   function onRotateLeft(p: Astrophoto) {
-    runAction(() => rotateAstrophoto(p.id, "left"));
+    runAction(() => applyQuickEdit("astrophoto", p.id, { rotate: "left" }));
   }
   function onRotateRight(p: Astrophoto) {
-    runAction(() => rotateAstrophoto(p.id, "right"));
+    runAction(() => applyQuickEdit("astrophoto", p.id, { rotate: "right" }));
   }
   function onDelete(p: Astrophoto) {
     if (!confirm(`Delete this astrophoto? "${p.object_name || "untitled"}"`)) return;
@@ -225,6 +215,7 @@ export function AstrophotoGrid({
 
   return (
     <>
+      {isAdmin ? <RenderWorker /> : null}
       {isAdmin ? (
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Link

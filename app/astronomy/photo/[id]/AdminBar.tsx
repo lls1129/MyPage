@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { applyQuickEdit } from "@/lib/compose/jobs";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
 import {
-  rotateAstrophoto,
   toggleAstrophotoHidden,
   deleteAstrophoto,
   convertAstrophotoToPhoto,
@@ -70,10 +70,10 @@ export function AdminBar({
     <>
       <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 flex flex-wrap items-center gap-2">
         <span className="label text-lavender-600 mr-2">admin ✦</span>
-        <Btn onClick={() => run(() => rotateAstrophoto(photo.id, "left"))} disabled={pending}>
+        <Btn onClick={() => run(() => applyQuickEdit("astrophoto", photo.id, { rotate: "left" }))} disabled={pending}>
           ↶ rotate
         </Btn>
-        <Btn onClick={() => run(() => rotateAstrophoto(photo.id, "right"))} disabled={pending}>
+        <Btn onClick={() => run(() => applyQuickEdit("astrophoto", photo.id, { rotate: "right" }))} disabled={pending}>
           ↷ rotate
         </Btn>
         <Btn onClick={() => setEditing(true)} disabled={pending}>

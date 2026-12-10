@@ -731,9 +731,9 @@ export function Explorer({
             let photoThumbUrl: string | null = null;
             if (pinDisplay === "card" && pin.photo_ids.length > 0) {
               if (showAlways) {
-                photoThumbUrl = linkedPhotoLookup[pin.photo_ids[0]]?.image_url ?? null;
+                photoThumbUrl = (linkedPhotoLookup[pin.photo_ids[0]]?.rendered_url || linkedPhotoLookup[pin.photo_ids[0]]?.image_url) ?? null;
               } else if (pin.id === selected?.id) {
-                photoThumbUrl = linkedPhotos[0]?.image_url ?? null;
+                photoThumbUrl = (linkedPhotos[0]?.rendered_url || linkedPhotos[0]?.image_url) ?? null;
               }
             } else if (
               pinDisplay === "card" &&
@@ -1320,14 +1320,9 @@ function PinPanel({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={optimizedSrc(p.image_url, 256)}
+                    src={optimizedSrc(p.rendered_url || p.image_url, 256)}
                     alt={p.caption || ""}
                     loading="lazy"
-                    style={
-                      p.rotation
-                        ? { transform: `rotate(${p.rotation}deg)` }
-                        : undefined
-                    }
                     className="w-full h-full object-cover"
                   />
                 </button>

@@ -1,6 +1,8 @@
 "use client";
 
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
+import { RenderWorker } from "@/app/components/composer/RenderWorker";
+import { applyQuickEdit, requestRenderRepair } from "@/lib/compose/jobs";
 import Link from "next/link";
 import {
   useEffect,
@@ -13,19 +15,8 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Photo } from "@/lib/supabase/photos";
 
-// Inlined to avoid pulling photos.ts's server-only imports into a
-// client component. Same semantics as isTrivialPhotoCrop in the lib.
-function isTrivialPhotoCrop(p: Photo): boolean {
-  return (
-    (p.crop_x ?? 0) === 0 &&
-    (p.crop_y ?? 0) === 0 &&
-    (p.crop_w ?? 1) === 1 &&
-    (p.crop_h ?? 1) === 1
-  );
-}
 import type { Album } from "@/lib/supabase/albums";
 import {
-  filterCssFor,
   frameInsetFor,
   frameOuterRadiusFor,
   frameOverlayFor,
@@ -36,11 +27,9 @@ import { Lightbox } from "./Lightbox";
 import { SelectionBar } from "../components/SelectionBar";
 import { setGridSort } from "../admin/sort-actions";
 import { PhotoEditModal } from "./PhotoEditModal";
-import { OverlayLayerCropped } from "../components/OverlayLayer";
-import { normalizeOverlays } from "../components/cover-overlays";
+import { finishedOf } from "@/lib/compose/finished";
 import {
   togglePhotoHidden,
-  rotatePhoto,
   deletePhoto,
   deletePhotos,
   setPhotosHidden,
@@ -66,17 +55,6 @@ const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: "manual", label: "manual" },
 ];
 
-
-function transformStyle(
-  rotation: number | null | undefined,
-  flipped: boolean | null | undefined
-) {
-  const parts: string[] = [];
-  if (rotation) parts.push(`rotate(${rotation}deg)`);
-  if (flipped) parts.push("scaleX(-1)");
-  if (parts.length === 0) return undefined;
-  return { transform: parts.join(" ") };
-}
 
 export function PhotoGrid({
   photos,
@@ -251,6 +229,9 @@ export function PhotoGrid({
         setActionError(result.error ?? "Action failed.");
         return;
       }
+      // Hiding / moving / deleting can change an album's auto-picked
+      // cover or a photo's inherited filter.
+      requestRenderRepair();
       router.refresh();
     });
   }
@@ -260,11 +241,11 @@ export function PhotoGrid({
   }
 
   function onRotateLeft(photo: Photo) {
-    runAction(() => rotatePhoto(photo.id, "left"));
+    runAction(() => applyQuickEdit("photo", photo.id, { rotate: "left" }));
   }
 
   function onRotateRight(photo: Photo) {
-    runAction(() => rotatePhoto(photo.id, "right"));
+    runAction(() => applyQuickEdit("photo", photo.id, { rotate: "right" }));
   }
 
   function onDelete(photo: Photo) {
@@ -297,6 +278,7 @@ export function PhotoGrid({
 
   return (
     <>
+      {isAdmin ? <RenderWorker /> : null}
       {isAdmin ? (
         <div className="flex flex-wrap items-center gap-2 -mb-2">
           <Link
@@ -656,7 +638,6 @@ function MasonryGrid({
                 photo={photo}
                 frame={decor.frame}
                 frameWidth={decor.frameWidth}
-                filter={decor.filter}
                 isAdmin={isAdmin}
                 selectMode={selectMode}
                 selected={selectedIds.has(photo.id)}
@@ -693,7 +674,6 @@ function PhotoTile({
   photo,
   frame,
   frameWidth,
-  filter,
   isAdmin,
   selectMode,
   selected,
@@ -721,7 +701,6 @@ function PhotoTile({
   photo: Photo;
   frame: string | null;
   frameWidth: string;
-  filter: string | null;
   isAdmin: boolean;
   selectMode: boolean;
   selected: boolean;
@@ -746,7 +725,6 @@ function PhotoTile({
   onDelete: () => void;
   busy: boolean;
 }) {
-  const filterCss = filterCssFor(filter);
   const frameClass = frameOverlayFor(frame, frameWidth);
   // Solid frames paint their own outer outline + shape, so we drop
   // the wrapper's pink border + bg-pink-50 + small rounded-md and
@@ -762,36 +740,10 @@ function PhotoTile({
     frameOuterRadiusFor(frame, frameWidth) ||
     (isSolidFrame ? "" : "rounded-md");
   const padClass = isSolidFrame ? framePadFor(frame, frameWidth) : "";
-  // Rotation handling. Photo + frame + overlays all rotate as one
-  // composition, so the wrapper takes the post-rotation aspect and
-  // the inner rotated container is sized to fill it after the
-  // rotate transform fires.
-  const r = ((photo.rotation ?? 0) + 360) % 360;
-  const isRotated = r === 90 || r === 270;
-  const haveDims =
-    !!(photo.width && photo.height && photo.width > 0 && photo.height > 0);
-  const cropW = haveDims
-    ? (photo.width as number) * photo.crop_w
-    : photo.crop_w;
-  const cropH = haveDims
-    ? (photo.height as number) * photo.crop_h
-    : photo.crop_h;
-  const cropRatio = cropH > 0 ? cropW / cropH : 1;
-  const effectiveAspect = isRotated
-    ? `${cropH} / ${cropW}`
-    : `${cropW} / ${cropH}`;
-  const rotationTransform = transformStyle(photo.rotation, photo.flipped)
-    ?.transform;
-  const containerStyle: React.CSSProperties = {
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    width: isRotated ? `${cropRatio * 100}%` : "100%",
-    height: isRotated ? `${(1 / cropRatio) * 100}%` : "100%",
-    transform: `translate(-50%, -50%)${
-      rotationTransform ? " " + rotationTransform : ""
-    }`,
-  };
+  // The finished picture already has crop / rotation / flip / filter /
+  // overlays baked in — the tile is just that image inside its frame.
+  const pic = finishedOf(photo);
+  const effectiveAspect = pic?.w && pic?.h ? `${pic.w} / ${pic.h}` : undefined;
   // Drag handlers — wired only in manual-sort mode for admin so the
   // ↑↓ chips and drag interactions land on the same code path.
   const draggable = isAdmin && manualOrder && !selectMode;
@@ -855,89 +807,38 @@ function PhotoTile({
           : undefined
       }
     >
-      <div style={containerStyle}>
-        <button
-          type="button"
-          onClick={selectMode ? onToggleSelect : onOpen}
-          className="absolute inset-0 block w-full h-full text-left"
-          aria-label={
-            selectMode
-              ? selected
-                ? "deselect photo"
-                : "select photo"
-              : photo.caption || "open photo"
-          }
-        >
-          {isTrivialPhotoCrop(photo) ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={optimizedSrc(photo.image_url, 828)}
-              srcSet={optimizedSrcSet(photo.image_url)}
-              sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
-              alt={photo.caption || ""}
-              loading={eager ? "eager" : "lazy"}
-              decoding="async"
-              style={{ filter: filterCss || undefined }}
-              className={
-                "block w-full h-full object-cover transition-transform " +
-                (photo.hidden ? "opacity-60" : "")
-              }
-            />
-          ) : (
-            <div className="relative w-full h-full overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={optimizedSrc(photo.image_url, 1080)}
-                srcSet={optimizedSrcSet(photo.image_url)}
-                // Only the crop window shows, so the full image renders
-                // 1/crop_w wider than the tile.
-                sizes={`(min-width: 1024px) ${Math.round(360 / photo.crop_w)}px, (min-width: 640px) ${Math.round(50 / photo.crop_w)}vw, ${Math.round(100 / photo.crop_w)}vw`}
-                alt={photo.caption || ""}
-                loading={eager ? "eager" : "lazy"}
-                decoding="async"
-                style={{
-                  position: "absolute",
-                  width: `${100 / photo.crop_w}%`,
-                  height: "auto",
-                  left: `${(-photo.crop_x / photo.crop_w) * 100}%`,
-                  top: `${(-photo.crop_y / photo.crop_h) * 100}%`,
-                  maxWidth: "none",
-                  filter: filterCss || undefined,
-                }}
-                className={
-                  "block transition-transform " +
-                  (photo.hidden ? "opacity-60" : "")
-                }
-              />
-            </div>
-          )}
-        </button>
-
-        {/* Frame overlay — sits above the image, intercepts no clicks
-            so the open-photo button below still receives them. */}
-        {frameClass ? (
-          <div
-            className={"absolute inset-0 pointer-events-none " + frameClass}
-            aria-hidden
+      <button
+        type="button"
+        onClick={selectMode ? onToggleSelect : onOpen}
+        className={"relative block w-full h-full text-left overflow-hidden " + (isSolidFrame ? "rounded-[inherit]" : "")}
+        aria-label={
+          selectMode
+            ? selected
+              ? "deselect photo"
+              : "select photo"
+            : photo.caption || "open photo"
+        }
+      >
+        {pic ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={optimizedSrc(pic.src, 828)}
+            srcSet={optimizedSrcSet(pic.src)}
+            sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+            alt={photo.caption || ""}
+            width={pic.w ?? undefined}
+            height={pic.h ?? undefined}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            className={"block w-full h-full object-cover " + (photo.hidden ? "opacity-60" : "")}
           />
         ) : null}
+      </button>
 
-        {/* Per-photo overlays (stickers / captions / drawings).
-            Positioned to match the photo's inner area when a solid
-            frame is applied — same insetClass pattern as album
-            covers, so decorations stay anchored to the photo. */}
-        <OverlayLayerCropped
-          overlays={normalizeOverlays(photo.cover_overlays)}
-          crop={{
-            x: photo.crop_x ?? 0,
-            y: photo.crop_y ?? 0,
-            w: photo.crop_w ?? 1,
-            h: photo.crop_h ?? 1,
-          }}
-          className={photo.hidden ? "opacity-60" : ""}
-          insetClass={frameInsetFor(frame, frameWidth)}
-        />
-      </div>
+      {/* Frame — a plain border box around the finished picture. */}
+      {frameClass ? (
+        <div className={"absolute inset-0 pointer-events-none " + frameClass} aria-hidden />
+      ) : null}
 
       {photo.hidden ? (
         <span className="absolute top-2 left-2 text-[10px] uppercase tracking-wide font-bold rounded-pill bg-lavender-100 text-lavender-800 px-2 py-0.5 border border-lavender-200">

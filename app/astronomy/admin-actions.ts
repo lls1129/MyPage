@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
@@ -119,6 +120,7 @@ export async function deleteAstrophotoAlbum(id: string) {
   await requireAdmin();
   if (!id) return { ok: false as const, error: "missing album id" };
   const admin = createAdminClient();
+  await purgeRenderedFor(admin, "album", id);
   const { error } = await admin.from("albums").delete().eq("id", id);
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/astronomy");
@@ -334,35 +336,6 @@ export async function updateAstrophotoMeta(formData: FormData) {
   return { ok: true };
 }
 
-// Override an astrophoto's frame/filter. NULL = inherit album setting.
-// See resolveDecoration() in lib/supabase/photos.ts for the rule.
-export async function setAstrophotoDecorations(
-  id: string,
-  patch: {
-    frame?: string | null;
-    filter?: string | null;
-    frame_width?: string | null;
-  }
-) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing astrophoto id" };
-  const updates: Record<string, string | null> = {};
-  if ("frame" in patch) updates.cover_frame = patch.frame ?? null;
-  if ("filter" in patch) updates.cover_filter = patch.filter ?? null;
-  if ("frame_width" in patch)
-    updates.cover_frame_width = patch.frame_width ?? null;
-  if (Object.keys(updates).length === 0) return { ok: true as const };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("astrophotos")
-    .update(updates)
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/album/[slug]`, "page");
-  revalidatePath(`/astronomy/photo/${id}`);
-  return { ok: true as const };
-}
 
 export async function toggleAstrophotoHidden(id: string, nextHidden: boolean) {
   await requireAdmin();
@@ -380,98 +353,9 @@ export async function toggleAstrophotoHidden(id: string, nextHidden: boolean) {
   return { ok: true };
 }
 
-export async function rotateAstrophoto(id: string, direction: "left" | "right") {
-  await requireAdmin();
-  if (!id) return { ok: false, error: "Missing id." };
 
-  const admin = createAdminClient();
-  const { data: row, error: fetchErr } = await admin
-    .from("astrophotos")
-    .select("rotation")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchErr) return { ok: false, error: fetchErr.message };
 
-  const current = ((row?.rotation ?? 0) + 360) % 360;
-  const next = direction === "right" ? (current + 90) % 360 : (current + 270) % 360;
 
-  const { error } = await admin
-    .from("astrophotos")
-    .update({ rotation: next })
-    .eq("id", id);
-  if (error) return { ok: false, error: error.message };
-
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/photo/${id}`);
-  return { ok: true };
-}
-
-// Set an astrophoto's crop rectangle. See setPhotoCrop.
-export async function setAstrophotoCrop(
-  id: string,
-  crop: { x: number; y: number; w: number; h: number }
-) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing astrophoto id" };
-  const clamp = (n: number) =>
-    Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
-  const x = clamp(crop.x);
-  const y = clamp(crop.y);
-  const w = clamp(crop.w);
-  const h = clamp(crop.h);
-  if (w <= 0 || h <= 0)
-    return { ok: false as const, error: "crop must have positive size" };
-  if (x + w > 1.0001 || y + h > 1.0001)
-    return { ok: false as const, error: "crop runs past the image bounds" };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("astrophotos")
-    .update({ crop_x: x, crop_y: y, crop_w: w, crop_h: h })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/photo/${id}`);
-  return { ok: true as const };
-}
-
-// Replace an astrophoto's cover_overlays array. See setPhotoOverlays.
-export async function setAstrophotoOverlays(id: string, overlays: unknown) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing astrophoto id" };
-  if (!Array.isArray(overlays))
-    return { ok: false as const, error: "overlays must be an array" };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("astrophotos")
-    .update({ cover_overlays: overlays })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/album/[slug]`, "page");
-  return { ok: true as const };
-}
-
-// Toggle the astrophoto's horizontal-flip flag. See flipPhoto.
-export async function flipAstrophoto(id: string) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "Missing id." };
-  const admin = createAdminClient();
-  const { data: row, error: fetchErr } = await admin
-    .from("astrophotos")
-    .select("flipped")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchErr) return { ok: false as const, error: fetchErr.message };
-  const next = !row?.flipped;
-  const { error } = await admin
-    .from("astrophotos")
-    .update({ flipped: next })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/photo/${id}`);
-  return { ok: true as const, flipped: next };
-}
 
 export async function deleteAstrophoto(id: string) {
   await requireAdmin();
@@ -560,6 +444,7 @@ export async function deleteAstrophoto(id: string) {
     }
   }
 
+  await purgeRenderedFor(admin, "astrophoto", id);
   const { error } = await admin.from("astrophotos").delete().eq("id", id);
   if (error) return { ok: false as const, error: error.message };
 
@@ -601,6 +486,7 @@ export async function convertAstrophotoToPhoto(id: string) {
   });
   if (insertErr) return { ok: false, error: insertErr.message };
 
+  await purgeRenderedFor(admin, "astrophoto", id);
   const { error: deleteErr } = await admin
     .from("astrophotos")
     .delete()

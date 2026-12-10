@@ -323,3 +323,38 @@ export async function restoreVersion(versionId: string): Promise<SaveResult> {
   revalidateAll();
   return { ok: true, job };
 }
+
+export type QuickPatch = {
+  frame?: string | null;
+  filter?: string | null;
+  frame_width?: string | null;
+  frame_opacity?: number | null;
+  /** Relative quarter turn (photos). */
+  rotate?: "left" | "right";
+  /** Toggle horizontal flip (photos). */
+  flip?: true;
+};
+
+/**
+ * One-tap edits from outside the editor (grid rotate buttons, lightbox
+ * frame / filter chips…). Same path as saveEdits: columns + a history
+ * version + a render job, so nothing bypasses the finished picture.
+ */
+export async function quickEdit(kind: RenderKind, id: string, patch: QuickPatch): Promise<SaveResult> {
+  await requireAdmin();
+  if (!isKind(kind)) return { ok: false, error: "bad target" };
+  const admin = createAdminClient();
+  const t = await loadTarget(admin, kind, id);
+  if (!t) return { ok: false, error: "not found" };
+  const e = { ...t.edits } as Record<string, unknown>;
+  if ("frame" in patch) e.frame = patch.frame ?? null;
+  if ("filter" in patch) e.filter = patch.filter ?? null;
+  if ("frame_width" in patch) e.frame_width = patch.frame_width ?? null;
+  if (kind === "album" && "frame_opacity" in patch) e.frame_opacity = patch.frame_opacity ?? null;
+  if (kind !== "album") {
+    const rot = (e.rotation as number) ?? 0;
+    if (patch.rotate) e.rotation = (rot + (patch.rotate === "right" ? 90 : 270)) % 360;
+    if (patch.flip) e.flipped = !e.flipped;
+  }
+  return saveEdits(kind, id, e);
+}

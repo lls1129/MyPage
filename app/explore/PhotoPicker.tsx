@@ -126,14 +126,9 @@ export function PhotoPicker({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={optimizedSrc(p.image_url, 256)}
+                        src={optimizedSrc(p.rendered_url || p.image_url, 256)}
                         alt={p.caption || ""}
                         loading="lazy"
-                        style={
-                          p.rotation
-                            ? { transform: `rotate(${p.rotation}deg)` }
-                            : undefined
-                        }
                         className="w-full h-full object-cover"
                       />
                       <span

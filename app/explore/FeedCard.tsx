@@ -120,14 +120,9 @@ export function FeedCard({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={optimizedSrc(p.image_url, 384)}
+                      src={optimizedSrc(p.rendered_url || p.image_url, 384)}
                       alt={p.caption || ""}
                       loading="lazy"
-                      style={
-                        p.rotation
-                          ? { transform: `rotate(${p.rotation}deg)` }
-                          : undefined
-                      }
                       className="w-full h-full object-cover"
                     />
                   </Link>

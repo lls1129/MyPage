@@ -36,14 +36,9 @@ export async function PhotosTile() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={photo.id}
-                src={optimizedSrc(photo.image_url, 384)}
+                src={optimizedSrc(photo.rendered_url || photo.image_url, 384)}
                 alt={photo.caption || ""}
                 loading="lazy"
-                style={
-                  photo.rotation
-                    ? { transform: `rotate(${photo.rotation}deg)` }
-                    : undefined
-                }
                 className="aspect-square w-full object-cover rounded-sm border border-white/60"
               />
             );

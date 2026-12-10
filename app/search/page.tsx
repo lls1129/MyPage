@@ -127,7 +127,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
                   title={p.caption || p.tags.join(", ")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={optimizedSrc(p.image_url, 256)} alt={p.caption || ""} loading="lazy" className="w-full h-full object-cover" />
+                  <img src={optimizedSrc(p.rendered_url || p.image_url, 256)} alt={p.caption || ""} loading="lazy" className="w-full h-full object-cover" />
                 </Link>
               </li>
             ))}
@@ -152,7 +152,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
           <ul className="flex flex-col gap-2">
             {astro.slice(0, MAX_PER_GROUP).map((a) => (
               <li key={a.id}>
-                <Row href={`/astronomy/photo/${a.id}`} title={a.object_name || "untitled"} meta={[a.telescope, a.camera].filter(Boolean).join(" · ")} body={a.caption} thumb={a.image_url} />
+                <Row href={`/astronomy/photo/${a.id}`} title={a.object_name || "untitled"} meta={[a.telescope, a.camera].filter(Boolean).join(" · ")} body={a.caption} thumb={a.rendered_url || a.image_url} />
               </li>
             ))}
           </ul>

@@ -176,18 +176,21 @@ export async function removeRenderedFiles(admin: Admin, urls: string[]) {
   }
 }
 
-/** Called by delete flows: drop a target's versions and rendered files. */
-export async function purgeRenderedFor(
-  admin: Admin,
-  kind: RenderKind, id: string, extraUrls: (string | null)[] = []) {
-  const { data } = await admin
-    .from("edit_versions")
-    .select("rendered_url")
-    .eq("target_kind", kind)
-    .eq("target_id", id);
+/**
+ * Delete flows: drop a target's history and every finished-picture file
+ * it owns (only files under rendered/ — never the original upload).
+ * Call BEFORE deleting the row (it reads the row's current picture).
+ */
+export async function purgeRenderedFor(admin: Admin, kind: RenderKind, id: string) {
+  const [{ data: versions }, { data: row }] = await Promise.all([
+    admin.from("edit_versions").select("rendered_url").eq("target_kind", kind).eq("target_id", id),
+    admin.from(TABLE[kind]).select("rendered_url").eq("id", id).maybeSingle(),
+  ]);
   await admin.from("edit_versions").delete().eq("target_kind", kind).eq("target_id", id);
-  await removeRenderedFiles(admin, [
-    ...(data ?? []).map((v) => v.rendered_url as string | null),
-    ...extraUrls,
-  ].filter((u): u is string => !!u));
+  await removeRenderedFiles(
+    admin,
+    [...(versions ?? []).map((v) => v.rendered_url as string | null), (row?.rendered_url as string | null) ?? null].filter(
+      (u): u is string => !!u
+    )
+  );
 }

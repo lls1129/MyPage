@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
@@ -44,33 +45,6 @@ export async function updatePhotoMeta(formData: FormData) {
   return { ok: true };
 }
 
-// Override a photo's frame/filter. NULL on a column means "inherit
-// the album's setting" — see resolveDecoration() in
-// lib/supabase/photos.ts for the fallback rule. `frame_width`
-// follows the same null=inherit semantics (migration 0021).
-export async function setPhotoDecorations(
-  id: string,
-  patch: {
-    frame?: string | null;
-    filter?: string | null;
-    frame_width?: string | null;
-  }
-) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing photo id" };
-  const updates: Record<string, string | null> = {};
-  if ("frame" in patch) updates.cover_frame = patch.frame ?? null;
-  if ("filter" in patch) updates.cover_filter = patch.filter ?? null;
-  if ("frame_width" in patch)
-    updates.cover_frame_width = patch.frame_width ?? null;
-  if (Object.keys(updates).length === 0) return { ok: true as const };
-  const admin = createAdminClient();
-  const { error } = await admin.from("photos").update(updates).eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/photos");
-  revalidatePath(`/photos/album/[slug]`, "page");
-  return { ok: true as const };
-}
 
 export async function togglePhotoHidden(id: string, nextHidden: boolean) {
   await requireAdmin();
@@ -87,101 +61,9 @@ export async function togglePhotoHidden(id: string, nextHidden: boolean) {
   return { ok: true };
 }
 
-export async function rotatePhoto(id: string, direction: "left" | "right") {
-  await requireAdmin();
-  if (!id) return { ok: false, error: "Missing id." };
 
-  const admin = createAdminClient();
-  const { data: row, error: fetchErr } = await admin
-    .from("photos")
-    .select("rotation")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchErr) return { ok: false, error: fetchErr.message };
 
-  const current = ((row?.rotation ?? 0) + 360) % 360;
-  const next = direction === "right" ? (current + 90) % 360 : (current + 270) % 360;
 
-  const { error } = await admin
-    .from("photos")
-    .update({ rotation: next })
-    .eq("id", id);
-  if (error) return { ok: false, error: error.message };
-
-  revalidatePath("/photos");
-  return { ok: true };
-}
-
-// Set a photo's crop rectangle. Values are clamped to [0,1] and
-// degenerate (w or h <= 0) crops are rejected.
-export async function setPhotoCrop(
-  id: string,
-  crop: { x: number; y: number; w: number; h: number }
-) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing photo id" };
-  const clamp = (n: number) =>
-    Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
-  const x = clamp(crop.x);
-  const y = clamp(crop.y);
-  const w = clamp(crop.w);
-  const h = clamp(crop.h);
-  if (w <= 0 || h <= 0)
-    return { ok: false as const, error: "crop must have positive size" };
-  if (x + w > 1.0001 || y + h > 1.0001)
-    return { ok: false as const, error: "crop runs past the image bounds" };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("photos")
-    .update({ crop_x: x, crop_y: y, crop_w: w, crop_h: h })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/photos");
-  revalidatePath(`/photos/album/[slug]`, "page");
-  return { ok: true as const };
-}
-
-// Replace a photo's cover_overlays array. Same permissive shape as
-// the album cover variant — the renderer normalizes before
-// painting, so a typo or stale entry doesn't blank the photo.
-export async function setPhotoOverlays(id: string, overlays: unknown) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "missing photo id" };
-  if (!Array.isArray(overlays))
-    return { ok: false as const, error: "overlays must be an array" };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("photos")
-    .update({ cover_overlays: overlays })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/photos");
-  revalidatePath(`/photos/album/[slug]`, "page");
-  return { ok: true as const };
-}
-
-// Toggle the photo's horizontal-flip flag. CSS scaleX(-1) is
-// composed on display alongside rotation; the file in storage is
-// never rewritten.
-export async function flipPhoto(id: string) {
-  await requireAdmin();
-  if (!id) return { ok: false as const, error: "Missing id." };
-  const admin = createAdminClient();
-  const { data: row, error: fetchErr } = await admin
-    .from("photos")
-    .select("flipped")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchErr) return { ok: false as const, error: fetchErr.message };
-  const next = !row?.flipped;
-  const { error } = await admin
-    .from("photos")
-    .update({ flipped: next })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/photos");
-  return { ok: true as const, flipped: next };
-}
 
 export async function deletePhoto(id: string) {
   await requireAdmin();
@@ -263,6 +145,7 @@ export async function deletePhoto(id: string) {
     }
   }
 
+  await purgeRenderedFor(admin, "photo", id);
   const { error: deleteError } = await admin
     .from("photos")
     .delete()
@@ -596,6 +479,7 @@ export async function deletePhotoAlbum(id: string) {
   await requireAdmin();
   if (!id) return { ok: false as const, error: "missing album id" };
   const admin = createAdminClient();
+  await purgeRenderedFor(admin, "album", id);
   const { error } = await admin.from("albums").delete().eq("id", id);
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/photos");
@@ -806,6 +690,9 @@ export async function convertPhotoToAstrophoto(id: string) {
   });
   if (insertErr) return { ok: false, error: insertErr.message };
 
+  // The new astrophoto row starts without edits; its picture is
+  // rendered fresh, so drop this row's history + finished pictures.
+  await purgeRenderedFor(admin, "photo", id);
   const { error: deleteErr } = await admin.from("photos").delete().eq("id", id);
   if (deleteErr) {
     return {
