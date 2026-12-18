@@ -27,6 +27,7 @@ import {
 import { applyQuickEdit } from "@/lib/compose/jobs";
 import { useRouter } from "next/navigation";
 import { finishedOf } from "@/lib/compose/finished";
+import { toggleFavorite, useFavorites } from "@/lib/favorites";
 
 const SLIDE_MS = 4500;
 
@@ -654,6 +655,7 @@ function ShareSaveRow({ photo }: { photo: Photo }) {
         ↓ save
       </a>
       <ActionBtn onClick={share}>❤ share</ActionBtn>
+      <FavButton id={photo.id} onNote={setNote} />
       {note ? (
         <span className="text-[11px] text-cream/70 font-semibold" role="status">
           {note}
@@ -734,6 +736,26 @@ function NavArrow({
           <polyline points="9 5 16 12 9 19" />
         )}
       </svg>
+    </button>
+  );
+}
+
+// ♡ keep this photo in the visitor's favourites (this browser only).
+function FavButton({ id, onNote }: { id: string; onNote: (s: string) => void }) {
+  const favs = useFavorites();
+  const on = favs.includes(id);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onNote(toggleFavorite(id) ? "added to your favourites ♡" : "removed from favourites")}
+      title={on ? "remove from favourites" : "add to favourites (saved in this browser)"}
+      className={
+        "rounded-pill px-3 py-1.5 text-xs font-semibold border transition-colors " +
+        (on ? "bg-pink-400 text-white border-pink-400" : "bg-cream/10 text-cream border-cream/20 hover:bg-cream/20")
+      }
+    >
+      {on ? "♥ favourite" : "♡ favourite"}
     </button>
   );
 }

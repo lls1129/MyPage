@@ -70,6 +70,14 @@ export function CommandPalette() {
     ].map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
     const extra: Cmd[] = [
       {
+        id: "favs",
+        label: "my favourite photos",
+        glyph: "♡",
+        hint: "photo",
+        keywords: "favorites hearts liked saved",
+        run: go("/photos/favorites"),
+      },
+      {
         id: "random",
         label: "surprise me — a random photo",
         glyph: "🎲",
@@ -114,7 +122,7 @@ export function CommandPalette() {
           const hay = (c.label + " " + (c.keywords ?? "") + " " + c.hint).toLowerCase();
           return words.every((w) => hay.includes(w));
         })
-      : commands.filter((c) => c.hint === "go" || c.id === "random");
+      : commands.filter((c) => c.hint === "go" || c.id === "random" || c.id === "favs");
     const out = [...hits];
     if (query) {
       out.push({
