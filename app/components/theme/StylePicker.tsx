@@ -60,7 +60,7 @@ export function StylePicker({
         }
       >
         <span aria-hidden>🎨</span>
-        <span className="hidden lg:inline">style</span>
+        <span className="hidden xl:inline">style</span>
       </button>
       {open ? (
         <div

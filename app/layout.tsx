@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Quicksand, Caveat, Noto_Serif_TC, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
 import { cookies } from "next/headers";
 import { getSetting } from "@/lib/supabase/settings";
-import { normalizeStyle, isDarkTheme, STYLE_COOKIES, type SiteStyle } from "@/lib/theme";
+import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
 import "./globals.css";
 
@@ -84,6 +84,10 @@ export default async function RootLayout({
       data-corners={style.corners}
       style={{ colorScheme: isDarkTheme(style.theme) ? "dark" : "light" }}
     >
+      <head>
+        {/* Mobile browser bar tint follows the theme's page colour. */}
+        <meta name="theme-color" content={THEMES.find((t) => t.id === style.theme)?.swatch[0] ?? "#FBEAF0"} />
+      </head>
       <body className="min-h-screen">
         {children}
         <EffectsLayer />

@@ -1,6 +1,6 @@
 "use client";
 
-import { isDarkTheme, STYLE_COOKIES, normalizeStyle, type SiteStyle } from "./theme";
+import { isDarkTheme, STYLE_COOKIES, THEMES, normalizeStyle, type SiteStyle } from "./theme";
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -22,6 +22,9 @@ export function applyStyle(patch: Partial<SiteStyle>) {
   html.dataset.effect = next.effect;
   html.dataset.corners = next.corners;
   html.style.colorScheme = isDarkTheme(next.theme) ? "dark" : "light";
+  const bar = THEMES.find((t) => t.id === next.theme)?.swatch[0];
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (bar && meta) meta.setAttribute("content", bar);
   window.setTimeout(() => html.classList.remove("theme-switching"), 400);
   for (const k of Object.keys(patch) as (keyof SiteStyle)[]) {
     document.cookie = `${STYLE_COOKIES[k]}=${encodeURIComponent(next[k])}; path=/; max-age=${YEAR}; samesite=lax`;

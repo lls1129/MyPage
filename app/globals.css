@@ -290,3 +290,16 @@ html[data-corners="crisp"] {
   --radius-md: 6px;
   --radius-lg: 8px;
 }
+
+/* Small themed details: text selection, keyboard focus, scrollbars. */
+::selection {
+  background-color: color-mix(in srgb, var(--color-pink-200) 55%, transparent);
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--color-pink-400);
+  outline-offset: 2px;
+}
+html {
+  scrollbar-color: var(--color-pink-200) transparent;
+}
