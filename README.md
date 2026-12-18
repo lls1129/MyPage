@@ -94,6 +94,18 @@ Conventions worth keeping:
   with `lockBodyScroll()` (ref-counted) in a mount-only effect.
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
   visibility…) live in the `app_settings` table (`lib/supabase/settings.ts`).
+- **Styles / themes** (`lib/theme.ts`, `app/components/theme/`): the 🎨
+  picker in the nav sets a colour theme, handwriting + body font, corners
+  and an ambient effect. Visitors' picks live in `mw_*` cookies (so the
+  server renders the right look on first paint); the admin's "make this
+  the site default" stores `site_style` in `app_settings`. A theme is just
+  new values for the palette CSS variables in `app/globals.css`
+  (`html[data-theme=…]`). To add one: add it to `THEMES` and add a
+  `html[data-theme="<id>"]` block. Add `theme-keep` to anything that must
+  keep its real colours in the dark theme (photo frames, the editor).
+- **Keyboard**: ⌘K / Ctrl+K or `/` opens the quick-jump palette
+  (`app/components/ui/CommandPalette.tsx`); in the photo viewer, space
+  plays / pauses the slideshow.
 
 ---
 
@@ -204,6 +216,10 @@ Vercel builds every push to `main`.
 5. Supabase → Authentication → **URL Configuration**: set **Site URL** to
    `https://yourdomain.com` and add it to the redirect allow list, so
    auth emails and callbacks point at the new domain.
+6. Vercel → Settings → **Environment Variables**: set
+   `NEXT_PUBLIC_SITE_URL=https://yourdomain.com` and redeploy, so the
+   sitemap, RSS feed and link previews use the new domain (until then
+   they use the `*.vercel.app` production URL).
 
 Alternative: move the domain's nameservers to Vercel
 (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`) and Vercel manages all
