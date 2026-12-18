@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   BODY_FONTS,
+  CORNERS,
   EFFECTS,
   SCRIPT_FONTS,
   THEMES,
@@ -138,6 +139,21 @@ function StylePanel({ isAdmin }: { isAdmin: boolean }) {
           {BODY_FONTS.map((f) => (
             <Chip key={f.id} active={style.body === f.id} onClick={() => pick({ body: f.id })}>
               <span style={{ fontFamily: `var(${f.cssVar}), sans-serif` }}>{f.label}</span>
+            </Chip>
+          ))}
+        </div>
+      </Section>
+
+      <Section label="corners">
+        <div className="flex flex-wrap gap-1.5">
+          {CORNERS.map((c) => (
+            <Chip key={c.id} active={style.corners === c.id} onClick={() => pick({ corners: c.id })}>
+              <span
+                aria-hidden
+                className="inline-block w-3.5 h-3.5 border-2 border-current"
+                style={{ borderRadius: c.id === "bubbly" ? 7 : c.id === "crisp" ? 1 : 4 }}
+              />
+              {c.label}
             </Chip>
           ))}
         </div>

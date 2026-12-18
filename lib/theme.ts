@@ -9,13 +9,15 @@
 export type ThemeId = "blossom" | "lilac" | "matcha" | "peach" | "paper" | "midnight";
 export type ScriptFontId = "caveat" | "dancing" | "shadows";
 export type BodyFontId = "quicksand" | "nunito" | "lora";
-export type EffectId = "none" | "petals" | "snow" | "fireflies" | "hearts";
+export type EffectId = "none" | "seasonal" | "petals" | "snow" | "leaves" | "fireflies" | "hearts";
+export type CornersId = "soft" | "bubbly" | "crisp";
 
 export type SiteStyle = {
   theme: ThemeId;
   script: ScriptFontId;
   body: BodyFontId;
   effect: EffectId;
+  corners: CornersId;
 };
 
 export const DEFAULT_STYLE: SiteStyle = {
@@ -23,6 +25,7 @@ export const DEFAULT_STYLE: SiteStyle = {
   script: "caveat",
   body: "quicksand",
   effect: "none",
+  corners: "soft",
 };
 
 /** `swatch` = [page, primary, secondary] for the picker chips. */
@@ -49,17 +52,34 @@ export const BODY_FONTS: { id: BodyFontId; label: string; cssVar: string }[] = [
 
 export const EFFECTS: { id: EffectId; label: string; glyph: string }[] = [
   { id: "none", label: "none", glyph: "○" },
+  { id: "seasonal", label: "seasonal", glyph: "🗓" },
   { id: "petals", label: "petals", glyph: "🌸" },
   { id: "snow", label: "snow", glyph: "❄" },
+  { id: "leaves", label: "leaves", glyph: "🍂" },
   { id: "fireflies", label: "fireflies", glyph: "✦" },
   { id: "hearts", label: "hearts", glyph: "♡" },
 ];
+
+export const CORNERS: { id: CornersId; label: string }[] = [
+  { id: "soft", label: "soft" },
+  { id: "bubbly", label: "bubbly" },
+  { id: "crisp", label: "crisp" },
+];
+
+/** What "seasonal" shows this month (northern hemisphere). */
+export function seasonalEffect(month0: number): Exclude<EffectId, "none" | "seasonal"> {
+  if (month0 === 11 || month0 <= 1) return "snow";
+  if (month0 <= 4) return "petals";
+  if (month0 <= 7) return "fireflies";
+  return "leaves";
+}
 
 export const STYLE_COOKIES = {
   theme: "mw_theme",
   script: "mw_script",
   body: "mw_body",
   effect: "mw_effect",
+  corners: "mw_corners",
 } as const;
 
 const ids = {
@@ -67,6 +87,7 @@ const ids = {
   script: new Set<string>(SCRIPT_FONTS.map((t) => t.id)),
   body: new Set<string>(BODY_FONTS.map((t) => t.id)),
   effect: new Set<string>(EFFECTS.map((t) => t.id)),
+  corners: new Set<string>(CORNERS.map((t) => t.id)),
 };
 
 /** Keep only known values; anything else falls back to `base`. */
@@ -74,7 +95,13 @@ export function normalizeStyle(raw: unknown, base: SiteStyle = DEFAULT_STYLE): S
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const pick = <K extends keyof SiteStyle>(k: K): SiteStyle[K] =>
     (typeof o[k] === "string" && ids[k].has(o[k] as string) ? o[k] : base[k]) as SiteStyle[K];
-  return { theme: pick("theme"), script: pick("script"), body: pick("body"), effect: pick("effect") };
+  return {
+    theme: pick("theme"),
+    script: pick("script"),
+    body: pick("body"),
+    effect: pick("effect"),
+    corners: pick("corners"),
+  };
 }
 
 export function isDarkTheme(id: ThemeId): boolean {

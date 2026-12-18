@@ -278,3 +278,15 @@ html.theme-switching * {
 @media (prefers-reduced-motion: reduce) {
   .slide-in { animation: none; }
 }
+
+/* Corners (style picker): the rounded-sm / -md / -lg utilities read these. */
+html[data-corners="bubbly"] {
+  --radius-sm: 16px;
+  --radius-md: 20px;
+  --radius-lg: 30px;
+}
+html[data-corners="crisp"] {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}

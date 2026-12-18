@@ -6,7 +6,9 @@
 // hidden and stays off for visitors who prefer reduced motion.
 
 import { useEffect, useRef, useState } from "react";
-import type { EffectId } from "@/lib/theme";
+import { seasonalEffect, type EffectId } from "@/lib/theme";
+
+type Drawn = Exclude<EffectId, "none" | "seasonal">;
 
 type P = {
   x: number;
@@ -20,16 +22,18 @@ type P = {
   hue: number;
 };
 
-const COUNT: Record<Exclude<EffectId, "none">, number> = {
+const COUNT: Record<Drawn, number> = {
   petals: 26,
+  leaves: 20,
   snow: 60,
   fireflies: 22,
   hearts: 16,
 };
 
-function readEffect(): EffectId {
+function readEffect(): Drawn | "none" {
   const v = document.documentElement.dataset.effect;
-  return v === "petals" || v === "snow" || v === "fireflies" || v === "hearts" ? v : "none";
+  if (v === "seasonal") return seasonalEffect(new Date().getMonth());
+  return v === "petals" || v === "snow" || v === "leaves" || v === "fireflies" || v === "hearts" ? v : "none";
 }
 
 function cssColor(name: string, fallback: string): string {
@@ -38,7 +42,7 @@ function cssColor(name: string, fallback: string): string {
 }
 
 export function EffectsLayer() {
-  const [effect, setEffect] = useState<EffectId>("none");
+  const [effect, setEffect] = useState<Drawn | "none">("none");
   // Colours come from the theme, so restart the scene when it changes.
   const [theme, setTheme] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -82,6 +86,7 @@ export function EffectsLayer() {
     const pink4 = cssColor("--color-pink-400", "#D4537E");
     const lav1 = cssColor("--color-lavender-100", "#CECBF6");
     const amber = cssColor("--color-amber-400", "#EF9F27");
+    const LEAF = ["#D9822B", "#C4572A", "#E0A93B", "#A8452A", "#B97A2E"];
 
     // Fewer particles on small screens.
     const n = Math.round(COUNT[effect] * Math.min(1, Math.max(0.45, w / 1200)));
@@ -106,6 +111,10 @@ export function EffectsLayer() {
         p.r = rand(1.5, 2.8);
         p.vx = rand(-0.25, 0.25);
         p.vy = rand(-0.25, 0.25);
+      } else if (effect === "leaves") {
+        p.r = rand(6, 11);
+        p.vy = rand(0.45, 0.95);
+        p.vr = rand(-0.035, 0.035);
       } else if (effect === "hearts") {
         p.y = initial ? rand(0, h) : h + 20;
         p.vy = -rand(0.25, 0.55);
@@ -181,6 +190,26 @@ export function EffectsLayer() {
           ctx.beginPath();
           ctx.ellipse(-p.r * 0.35, 0, p.r * 0.35, p.r * 0.18, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
+        } else if (effect === "leaves") {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(0.6 + 0.4 * Math.abs(Math.sin(p.phase * 2 + i)), 1); // flutter
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = LEAF[Math.floor(p.hue * LEAF.length)];
+          ctx.beginPath();
+          ctx.moveTo(0, -p.r);
+          ctx.quadraticCurveTo(p.r * 0.75, -p.r * 0.2, 0, p.r);
+          ctx.quadraticCurveTo(-p.r * 0.75, -p.r * 0.2, 0, -p.r);
+          ctx.fill();
+          ctx.globalAlpha = 0.45;
+          ctx.strokeStyle = "#6B3A1A";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(0, -p.r * 0.85);
+          ctx.lineTo(0, p.r * 1.15);
+          ctx.stroke();
           ctx.restore();
         } else if (effect === "snow") {
           ctx.globalAlpha = 0.9;

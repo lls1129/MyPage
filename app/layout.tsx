@@ -44,6 +44,7 @@ async function resolveStyle(): Promise<SiteStyle> {
       script: jar.get(STYLE_COOKIES.script)?.value,
       body: jar.get(STYLE_COOKIES.body)?.value,
       effect: jar.get(STYLE_COOKIES.effect)?.value,
+      corners: jar.get(STYLE_COOKIES.corners)?.value,
     },
     base
   );
@@ -80,6 +81,7 @@ export default async function RootLayout({
       data-script-font={style.script}
       data-body-font={style.body}
       data-effect={style.effect}
+      data-corners={style.corners}
       style={{ colorScheme: isDarkTheme(style.theme) ? "dark" : "light" }}
     >
       <body className="min-h-screen">
