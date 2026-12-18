@@ -28,6 +28,8 @@ import { applyQuickEdit } from "@/lib/compose/jobs";
 import { useRouter } from "next/navigation";
 import { finishedOf } from "@/lib/compose/finished";
 
+const SLIDE_MS = 4500;
+
 export function Lightbox({
   photos,
   albums = [],
@@ -118,11 +120,33 @@ export function Lightbox({
     onChange((index + 1) % photos.length);
   }, [index, photos.length, onChange]);
 
+  // Slideshow: advance every SLIDE_MS while playing. Any manual
+  // navigation restarts the countdown (the effect re-runs on index).
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing || photos.length < 2) return;
+    const t = window.setTimeout(goNext, SLIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [playing, index, photos.length, goNext]);
+  // Warm the next picture so the slide change doesn't flash.
+  useEffect(() => {
+    const next = photos[(index + 1) % photos.length];
+    const pic = next ? finishedOf(next) : null;
+    if (pic) {
+      const img = new Image();
+      img.src = optimizedSrc(pic.src, 1920);
+    }
+  }, [index, photos]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
+      else if (e.key === " " && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      }
     }
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -162,7 +186,7 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={photo.caption || "photo"}
-      className="fixed inset-0 z-[100] bg-skynavy-900/95 backdrop-blur-sm flex flex-col"
+      className="theme-keep fixed inset-0 z-[100] bg-skynavy-900/95 backdrop-blur-sm flex flex-col"
       style={{
         // Honor iOS / Android safe areas so the top bar isn't trapped
         // under the status notch or browser chrome on mobile.
@@ -179,6 +203,28 @@ export function Lightbox({
           {photo.hidden ? "○ hidden" : "✿"}
         </span>
         <div className="flex items-center gap-2">
+          {photos.length > 1 ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPlaying((p) => !p);
+              }}
+              aria-pressed={playing}
+              title={playing ? "pause slideshow (space)" : "play slideshow (space)"}
+              className="relative overflow-hidden rounded-pill px-3 py-2 text-sm font-semibold bg-cream/10 text-cream border border-cream/20 hover:bg-cream/20"
+            >
+              {playing ? "❚❚ pause" : "▶ slideshow"}
+              {playing ? (
+                <span
+                  key={index}
+                  aria-hidden
+                  className="slide-progress absolute left-0 bottom-0 h-[2px] bg-pink-200"
+                  style={{ animationDuration: `${SLIDE_MS}ms` }}
+                />
+              ) : null}
+            </button>
+          ) : null}
           {albumLink ? (
             <Link
               href={albumLink.href}
@@ -245,6 +291,7 @@ export function Lightbox({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  key={photo.id}
                   src={optimizedSrc(pic.src, 1920)}
                   srcSet={optimizedSrcSet(pic.src, [828, 1200, 1920, 2048, 3840])}
                   sizes="(min-width: 1100px) 1100px, 100vw"
@@ -253,6 +300,7 @@ export function Lightbox({
                   height={pic.h ?? undefined}
                   className={
                     "block w-full h-full object-contain " +
+                    (playing ? "slide-in " : "") +
                     (isSolidFrame && outerRadiusClass ? "rounded-[inherit]" : "")
                   }
                   style={haveDims ? undefined : { maxHeight: "calc(100vh - 260px)" }}

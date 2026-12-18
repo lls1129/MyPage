@@ -225,7 +225,9 @@ html[data-theme="midnight"] body {
 html[data-theme="midnight"] :is(.bg-white, .bg-cream):not(.theme-keep, .theme-keep *) {
   background-color: var(--mw-surface);
 }
-html[data-theme="midnight"] :is([class*="bg-white/"], [class*="bg-cream/"]):not(.theme-keep, .theme-keep *) {
+/* Translucent white/cream over an already-dark panel (night-sky cards,
+   the photo viewer) is meant as a light tint — leave those alone. */
+html[data-theme="midnight"] :is([class*="bg-white/"], [class*="bg-cream/"]):not(.theme-keep, .theme-keep *, [class*="bg-skynavy"] *) {
   background-color: color-mix(in srgb, var(--mw-surface) 88%, transparent);
 }
 html[data-theme="midnight"] :is(.border-white, [class*="border-white/"]):not(.theme-keep, .theme-keep *) {
@@ -266,4 +268,13 @@ html[data-body-font="lora"] body {
 html.theme-switching,
 html.theme-switching * {
   transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease !important;
+}
+
+/* Lightbox slideshow: countdown bar under the play button + soft fade. */
+@keyframes slide-progress { from { width: 0; } to { width: 100%; } }
+.slide-progress { animation-name: slide-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes slide-in { from { opacity: 0; transform: scale(1.015); } }
+.slide-in { animation: slide-in 0.6s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-in { animation: none; }
 }
