@@ -1,6 +1,7 @@
 import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
 import { BackToTop } from "./ui/BackToTop";
+import { CommandPalette } from "./ui/CommandPalette";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 
 export async function PageShell({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export async function PageShell({ children }: { children: React.ReactNode }) {
       <div className="page-in flex flex-col gap-8">{children}</div>
       <Footer />
       <BackToTop />
+      <CommandPalette />
     </div>
   );
 }

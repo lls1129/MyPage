@@ -1,0 +1,210 @@
+"use client";
+
+// ⌘K / Ctrl+K (or "/") quick jump: pages, a random photo, the style
+// picker's themes and ambience, and "search everything for …".
+// Purely client-side; the search hand-off goes to /search?q=.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { EFFECTS, THEMES } from "@/lib/theme";
+import { applyStyle } from "@/lib/theme-client";
+
+type Cmd = { id: string; label: string; hint: string; glyph: string; run: () => void; keywords?: string };
+
+function typingInField(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el) return false;
+  return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
+}
+
+export function CommandPalette() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      } else if (e.key === "/" && !typingInField(e.target) && !document.querySelector("[aria-modal=true]")) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    const onOpen = () => setOpen(true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("mw-open-palette", onOpen);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("mw-open-palette", onOpen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setQ("");
+    setSel(0);
+    const t = window.setTimeout(() => inputRef.current?.focus(), 10);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  const commands = useMemo<Cmd[]>(() => {
+    const go = (href: string) => () => {
+      setOpen(false);
+      router.push(href);
+    };
+    const pages: Cmd[] = [
+      ["/", "home", "✿"],
+      ["/photos", "photos", "❀"],
+      ["/astronomy", "astronomy · tonight's sky", "✦"],
+      ["/explore", "explore · earth + moon", "◍"],
+      ["/divination", "divination", "☯"],
+      ["/bio", "bio", "♡"],
+      ["/blog", "blog", "✎"],
+      ["/meals", "meals · what to eat?", "🍜"],
+      ["/pets", "pets", "🐾"],
+    ].map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
+    const extra: Cmd[] = [
+      {
+        id: "random",
+        label: "surprise me — a random photo",
+        glyph: "🎲",
+        hint: "photo",
+        keywords: "random shuffle",
+        run: () => {
+          setOpen(false);
+          window.location.href = "/photos/random";
+        },
+      },
+    ];
+    const themes: Cmd[] = THEMES.map((t) => ({
+      id: "theme:" + t.id,
+      label: `theme: ${t.label}`,
+      glyph: t.dark ? "☾" : "◐",
+      hint: "style",
+      keywords: "colour color palette " + (t.dark ? "dark mode night" : "light"),
+      run: () => {
+        applyStyle({ theme: t.id });
+        setOpen(false);
+      },
+    }));
+    const effects: Cmd[] = EFFECTS.map((e) => ({
+      id: "fx:" + e.id,
+      label: `ambience: ${e.label}`,
+      glyph: e.glyph,
+      hint: "style",
+      keywords: "effect animation",
+      run: () => {
+        applyStyle({ effect: e.id });
+        setOpen(false);
+      },
+    }));
+    return [...pages, ...extra, ...themes, ...effects];
+  }, [router]);
+
+  const query = q.trim().toLowerCase();
+  const list = useMemo(() => {
+    const words = query.split(/\s+/).filter(Boolean);
+    const hits = words.length
+      ? commands.filter((c) => {
+          const hay = (c.label + " " + (c.keywords ?? "") + " " + c.hint).toLowerCase();
+          return words.every((w) => hay.includes(w));
+        })
+      : commands.filter((c) => c.hint === "go" || c.id === "random");
+    const out = [...hits];
+    if (query) {
+      out.push({
+        id: "search",
+        label: `search everything for “${q.trim()}”`,
+        glyph: "⌕",
+        hint: "search",
+        run: () => {
+          setOpen(false);
+          router.push(`/search?q=${encodeURIComponent(q.trim())}`);
+        },
+      });
+    }
+    return out;
+  }, [commands, query, q, router]);
+
+  useEffect(() => setSel(0), [query]);
+
+  if (!open) return null;
+  const choose = (i: number) => list[i]?.run();
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[130] bg-skynavy-900/50 backdrop-blur-[2px] flex items-start justify-center px-4 pt-[12vh]"
+      onClick={() => setOpen(false)}
+      role="dialog"
+      aria-modal="true"
+      aria-label="quick jump"
+    >
+      <div
+        className="w-full max-w-[520px] rounded-lg bg-white border border-pink-100 shadow-soft overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        data-testid="command-palette"
+      >
+        <div className="flex items-center gap-2 px-4 border-b border-pink-100">
+          <span aria-hidden className="text-pink-400 text-lg">⌕</span>
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSel((s) => Math.min(list.length - 1, s + 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSel((s) => Math.max(0, s - 1));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                choose(sel);
+              } else if (e.key === "Escape") {
+                setOpen(false);
+              }
+            }}
+            placeholder="jump to a page, pick a theme, or search…"
+            className="flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink/40 focus:outline-none"
+            aria-label="command"
+          />
+          <kbd className="text-[10px] font-semibold text-ink/40 border border-pink-100 rounded px-1.5 py-0.5">esc</kbd>
+        </div>
+        <ul className="max-h-[50vh] overflow-y-auto py-1.5" role="listbox">
+          {list.length === 0 ? (
+            <li className="px-4 py-3 text-sm text-ink/50">nothing matches</li>
+          ) : (
+            list.map((c, i) => (
+              <li key={c.id} role="option" aria-selected={i === sel}>
+                <button
+                  type="button"
+                  onMouseEnter={() => setSel(i)}
+                  onClick={() => choose(i)}
+                  className={
+                    "w-full flex items-center gap-3 px-4 py-2 text-left text-sm " +
+                    (i === sel ? "bg-pink-50 text-pink-800" : "text-ink/80")
+                  }
+                >
+                  <span aria-hidden className="w-5 text-center">{c.glyph}</span>
+                  <span className="flex-1 truncate font-semibold">{c.label}</span>
+                  <span className="label text-lavender-600 text-[10px]">{c.hint}</span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+        <p className="px-4 py-2 border-t border-pink-100 text-[10px] text-ink/45 flex gap-3">
+          <span>↑↓ move</span>
+          <span>↵ open</span>
+          <span className="ml-auto">⌘K or / anywhere</span>
+        </p>
+      </div>
+    </div>,
+    document.body
+  );
+}
