@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { getSetting } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const quicksand = Quicksand({
@@ -51,8 +52,17 @@ async function resolveStyle(): Promise<SiteStyle> {
 }
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "my world ✿",
   description: "a personal corner of the internet",
+  openGraph: {
+    title: "my world ✿",
+    description: "a personal corner of the internet",
+    type: "website",
+    siteName: "my world",
+  },
+  twitter: { card: "summary_large_image" },
+  alternates: { types: { "application/rss+xml": "/blog/rss.xml" } },
 };
 
 // Without this, iOS Safari renders the page into a 980px layout

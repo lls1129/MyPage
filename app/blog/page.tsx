@@ -46,6 +46,12 @@ export default async function BlogIndex({
           short notes, mostly about staying soft, looking up, and small
           well-fed days.
         </p>
+        <a
+          href="/blog/rss.xml"
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:text-amber-800"
+        >
+          <span aria-hidden>◉</span> subscribe via rss
+        </a>
       </header>
 
       {allTags.length > 1 ? (
