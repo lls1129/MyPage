@@ -1,5 +1,6 @@
 import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
+import { BackToTop } from "./ui/BackToTop";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 
 export async function PageShell({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export async function PageShell({ children }: { children: React.ReactNode }) {
           transition here (verified in Chrome), so it's plain CSS. */}
       <div className="page-in flex flex-col gap-8">{children}</div>
       <Footer />
+      <BackToTop />
     </div>
   );
 }

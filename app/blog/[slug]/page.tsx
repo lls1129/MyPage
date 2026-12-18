@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../../components/PageShell";
+import { ReadingProgress } from "../../components/ui/ReadingProgress";
 import { posts, getPost, formatDate } from "@/content/blog/posts";
 
 export const dynamicParams = false;
@@ -31,7 +32,8 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
 
   return (
     <PageShell>
-      <article className="max-w-[680px] mx-auto w-full">
+      <ReadingProgress targetId="post-body" />
+      <article id="post-body" className="max-w-[680px] mx-auto w-full">
         <Link
           href="/blog"
           className="inline-block py-1.5 text-xs font-semibold text-pink-600 hover:text-pink-800"
@@ -68,7 +70,45 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
         >
           ✦ ✿ ✦
         </div>
+
+        <PostNav slug={slug} />
       </article>
     </PageShell>
+  );
+}
+
+// Older / newer post links under the article (posts sorted by date).
+function PostNav({ slug }: { slug: string }) {
+  const sorted = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const i = sorted.findIndex((p) => p.slug === slug);
+  const newer = i > 0 ? sorted[i - 1] : null;
+  const older = i >= 0 && i < sorted.length - 1 ? sorted[i + 1] : null;
+  if (!newer && !older) {
+    return (
+      <p className="mt-10 text-center text-sm text-ink/60">
+        that&apos;s the only post so far —{" "}
+        <Link href="/blog" className="font-semibold text-pink-600 hover:text-pink-800">
+          back to the blog
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <nav className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="more posts">
+      {older ? (
+        <Link href={`/blog/${older.slug}`} className="lift rounded-lg bg-white border border-pink-100 shadow-soft p-4 hover:border-pink-200">
+          <span className="label text-lavender-600">← older</span>
+          <span className="block font-serif text-pink-800 mt-1">{older.title}</span>
+        </Link>
+      ) : (
+        <span className="hidden sm:block" />
+      )}
+      {newer ? (
+        <Link href={`/blog/${newer.slug}`} className="lift rounded-lg bg-white border border-pink-100 shadow-soft p-4 hover:border-pink-200 sm:text-right">
+          <span className="label text-lavender-600">newer →</span>
+          <span className="block font-serif text-pink-800 mt-1">{newer.title}</span>
+        </Link>
+      ) : null}
+    </nav>
   );
 }
