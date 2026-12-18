@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Quicksand, Caveat, Noto_Serif_TC } from "next/font/google";
+import { Quicksand, Caveat, Noto_Serif_TC, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
+import { cookies } from "next/headers";
+import { getSetting } from "@/lib/supabase/settings";
+import { normalizeStyle, isDarkTheme, STYLE_COOKIES, type SiteStyle } from "@/lib/theme";
+import { EffectsLayer } from "./components/theme/EffectsLayer";
 import "./globals.css";
 
 const quicksand = Quicksand({
@@ -23,6 +27,28 @@ const notoSerifTC = Noto_Serif_TC({
   display: "swap",
 });
 
+// Optional fonts from the style picker. Not preloaded: the browser only
+// downloads one when a visitor picks it.
+const dancing = Dancing_Script({ variable: "--font-dancing", subsets: ["latin"], weight: ["500", "700"], preload: false, display: "swap" });
+const shadows = Shadows_Into_Light({ variable: "--font-shadows", subsets: ["latin"], weight: "400", preload: false, display: "swap" });
+const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"], weight: ["400", "500", "600", "700"], preload: false, display: "swap" });
+const lora = Lora({ variable: "--font-lora", subsets: ["latin"], weight: ["400", "500", "600", "700"], preload: false, display: "swap" });
+
+/** The site default (admin's choice) with this visitor's picks on top. */
+async function resolveStyle(): Promise<SiteStyle> {
+  const [jar, site] = await Promise.all([cookies(), getSetting<SiteStyle>("site_style")]);
+  const base = normalizeStyle(site);
+  return normalizeStyle(
+    {
+      theme: jar.get(STYLE_COOKIES.theme)?.value,
+      script: jar.get(STYLE_COOKIES.script)?.value,
+      body: jar.get(STYLE_COOKIES.body)?.value,
+      effect: jar.get(STYLE_COOKIES.effect)?.value,
+    },
+    base
+  );
+}
+
 export const metadata: Metadata = {
   title: "my world ✿",
   description: "a personal corner of the internet",
@@ -40,17 +66,26 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const style = await resolveStyle();
   return (
     <html
       lang="en"
-      className={`${quicksand.variable} ${caveat.variable} ${notoSerifTC.variable}`}
+      className={`${quicksand.variable} ${caveat.variable} ${notoSerifTC.variable} ${dancing.variable} ${shadows.variable} ${nunito.variable} ${lora.variable}`}
+      data-theme={style.theme}
+      data-script-font={style.script}
+      data-body-font={style.body}
+      data-effect={style.effect}
+      style={{ colorScheme: isDarkTheme(style.theme) ? "dark" : "light" }}
     >
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        {children}
+        <EffectsLayer />
+      </body>
     </html>
   );
 }

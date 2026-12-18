@@ -37,7 +37,8 @@ export function FramedPicture({
     <div
       className={
         (fill ? "absolute inset-0 " : "relative ") +
-        "overflow-hidden " +
+        // theme-keep: a white mat stays white in the dark theme.
+        "theme-keep overflow-hidden " +
         [pad, radius, pad ? mat : "", className].filter(Boolean).join(" ")
       }
     >

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOut } from "../admin/actions";
+import { StylePicker } from "./theme/StylePicker";
 
 const NAV = [
   { href: "/", label: "home" },
@@ -75,6 +76,7 @@ export function TopNav({
         </ul>
 
         <div className="flex items-center gap-2 shrink-0">
+          <StylePicker isAdmin={!!admin} />
           {/* Admin / login pill — visible on both. The admin link is hidden on
               mobile because it lives inside the drawer, but sign-out and login
               stay handy. */}

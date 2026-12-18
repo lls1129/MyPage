@@ -55,7 +55,8 @@ export function MoonDisk({
   const angle = phase * 2 * Math.PI;
   const cosA = Math.cos(angle);
   // Tiny floor so SVG arc with rx=0 doesn't behave oddly across renderers.
-  const rx = Math.max(r * Math.abs(cosA), 0.001);
+  // Rounded so server and browser print the same path (hydration).
+  const rx = Math.round(Math.max(r * Math.abs(cosA), 0.001) * 1000) / 1000;
   const waxing = phase < 0.5;
   const crescent = cosA > 0;
   // Inner-arc sweep flag derivation (going bot→top across the lune):

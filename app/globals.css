@@ -109,3 +109,161 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .page-in { animation: none; }
 }
+
+/* ===================================================================
+   Site styles (lib/theme.ts). Every palette utility compiles to
+   var(--color-…), so a theme is just a new set of values for those
+   variables on <html>. "blossom" is the original palette above.
+   =================================================================== */
+
+html[data-theme="lilac"] {
+  --color-pink-50: #F1EEFB;
+  --color-pink-100: #D9D0F3;
+  --color-pink-200: #B9A8EA;
+  --color-pink-400: #8A6FD6;
+  --color-pink-600: #5B3FA6;
+  --color-pink-800: #3F2A78;
+  --color-lavender-50: #FBEAF0;
+  --color-lavender-100: #F4C0D1;
+  --color-lavender-200: #ED93B1;
+  --color-lavender-400: #D4537E;
+  --color-lavender-600: #993556;
+  --color-lavender-800: #72243E;
+  --color-cream: #FCFAFF;
+  --color-ink: #2E1F4F;
+  --shadow-soft: 0 8px 24px rgba(124, 98, 214, 0.14);
+}
+
+html[data-theme="matcha"] {
+  --color-pink-50: #EEF5E9;
+  --color-pink-100: #D3E6C6;
+  --color-pink-200: #ADD199;
+  --color-pink-400: #6FA552;
+  --color-pink-600: #3F7330;
+  --color-pink-800: #2A4D20;
+  --color-lavender-50: #F5EFE8;
+  --color-lavender-100: #E5D5C3;
+  --color-lavender-200: #CFB497;
+  --color-lavender-400: #A07D57;
+  --color-lavender-600: #6E5236;
+  --color-lavender-800: #4B3723;
+  --color-cream: #FBFCF7;
+  --color-ink: #22331A;
+  --shadow-soft: 0 8px 24px rgba(91, 140, 70, 0.14);
+}
+
+html[data-theme="peach"] {
+  --color-pink-50: #FEF0EA;
+  --color-pink-100: #FCD3C2;
+  --color-pink-200: #F8AE93;
+  --color-pink-400: #EC7651;
+  --color-pink-600: #B04A2A;
+  --color-pink-800: #7A2F19;
+  --color-lavender-50: #EAF0FA;
+  --color-lavender-100: #C9D7F0;
+  --color-lavender-200: #A4BCE4;
+  --color-lavender-400: #6C8FCF;
+  --color-lavender-600: #3E5FA0;
+  --color-lavender-800: #2B4272;
+  --color-cream: #FFFBF6;
+  --color-ink: #4A2117;
+  --shadow-soft: 0 8px 24px rgba(236, 118, 81, 0.14);
+}
+
+html[data-theme="paper"] {
+  --color-pink-50: #F4F3F1;
+  --color-pink-100: #E2E0DC;
+  --color-pink-200: #B9B4AC;
+  --color-pink-400: #7E786F;
+  --color-pink-600: #4F4B45;
+  --color-pink-800: #2E2B27;
+  --color-lavender-50: #ECF0F6;
+  --color-lavender-100: #CCD6E6;
+  --color-lavender-200: #A7B7D2;
+  --color-lavender-400: #6C82AA;
+  --color-lavender-600: #44597F;
+  --color-lavender-800: #2E3C57;
+  --color-amber-100: #EAD9B5;
+  --color-amber-400: #C69A45;
+  --color-cream: #FCFBF9;
+  --color-ink: #1F1D1A;
+  --shadow-soft: 0 6px 18px rgba(31, 29, 26, 0.08);
+}
+
+/* Midnight: a dark theme. The light scale steps become dark fills and
+   the dark steps become light text, so "light fill + dark text" pairs
+   keep their contrast. White / cream SURFACES are switched to a dark
+   card colour below; white TEXT is left alone. */
+html[data-theme="midnight"] {
+  --color-pink-50: #2E1E33;
+  --color-pink-100: #4A3150;
+  --color-pink-200: #A85A84;
+  --color-pink-400: #E07AA3;
+  --color-pink-600: #F3A6C4;
+  --color-pink-800: #FAD3E2;
+  --color-lavender-50: #25213F;
+  --color-lavender-100: #3A3463;
+  --color-lavender-200: #6A62B8;
+  --color-lavender-400: #9C94EE;
+  --color-lavender-600: #BDB6FA;
+  --color-lavender-800: #DAD6FF;
+  --color-amber-100: #4D3812;
+  --color-amber-400: #EFA43A;
+  --color-amber-600: #F5BF6A;
+  --color-amber-800: #FBD79A;
+  --color-ink: #F2E6EE;
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --mw-surface: #2A1C2F;
+  --mw-page: #1C1221;
+}
+html[data-theme="midnight"],
+html[data-theme="midnight"] body {
+  background-color: var(--mw-page);
+}
+/* Surfaces. `.theme-keep` opts a subtree out (photo frames, the editor
+   canvas…), where white really means white. */
+html[data-theme="midnight"] :is(.bg-white, .bg-cream):not(.theme-keep, .theme-keep *) {
+  background-color: var(--mw-surface);
+}
+html[data-theme="midnight"] :is([class*="bg-white/"], [class*="bg-cream/"]):not(.theme-keep, .theme-keep *) {
+  background-color: color-mix(in srgb, var(--mw-surface) 88%, transparent);
+}
+html[data-theme="midnight"] :is(.border-white, [class*="border-white/"]):not(.theme-keep, .theme-keep *) {
+  border-color: var(--color-pink-100);
+}
+/* Navy text was written for light cards; on dark cards it becomes ink. */
+html[data-theme="midnight"] :is(.text-skynavy-900, .text-skynavy-700, .text-skynavy-500):not(.theme-keep, .theme-keep *) {
+  color: var(--color-ink);
+}
+html[data-theme="midnight"] img {
+  /* photos stay true to colour, just a touch less glaring on dark */
+  filter: brightness(0.96);
+}
+html[data-theme="midnight"] .theme-keep img {
+  filter: none;
+}
+
+/* Fonts. .font-script is both our class and the Tailwind utility; the
+   attribute selector out-ranks both. The photo editor bakes captions
+   with --font-caveat directly, so these never change saved pictures. */
+html[data-script-font="dancing"] .font-script {
+  font-family: var(--font-dancing), var(--font-caveat), cursive;
+  font-weight: 600;
+}
+html[data-script-font="shadows"] .font-script {
+  font-family: var(--font-shadows), var(--font-caveat), cursive;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+html[data-body-font="nunito"] body {
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+}
+html[data-body-font="lora"] body {
+  font-family: var(--font-lora), ui-serif, Georgia, serif;
+}
+
+/* Smooth palette change when the picker switches theme. */
+html.theme-switching,
+html.theme-switching * {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease !important;
+}
