@@ -262,7 +262,9 @@ export function DeepSkyPanel({
               })}
             </ul>
             <p className="text-[11px] text-cream/55 font-semibold mt-3">
-              +{photographicCount} more targets workable for photography
+              {/* {" "}: a text chunk that contains an entity (&lt;) loses
+                  its leading space when compiled. */}
+              +{photographicCount}{" "}more targets workable for photography
               (mag &lt; {magCutoff}, peak &gt; 35°)
             </p>
           </div>
