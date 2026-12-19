@@ -14,7 +14,7 @@ import {
   THEMES,
   type SiteStyle,
 } from "@/lib/theme";
-import { applyStyle, clearStyleCookies, currentStyle } from "@/lib/theme-client";
+import { STYLE_EVENT, applyStyle, currentStyle, rememberSiteDefault, resetStyle } from "@/lib/theme-client";
 import { setSiteStyle } from "@/app/theme-actions";
 
 export function StylePicker({
@@ -22,8 +22,9 @@ export function StylePicker({
   variant = "pill",
 }: {
   isAdmin: boolean;
-  /** "pill": nav button + dropdown. "inline": panel always open (mobile drawer). */
-  variant?: "pill" | "inline";
+  /** "pill": nav button + dropdown. "inline": the panel itself, always
+   *  open. "wide": the panel laid out for a roomy card. */
+  variant?: "pill" | "inline" | "wide";
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -42,7 +43,7 @@ export function StylePicker({
     };
   }, [open]);
 
-  if (variant === "inline") return <StylePanel isAdmin={isAdmin} />;
+  if (variant !== "pill") return <StylePanel isAdmin={isAdmin} wide={variant === "wide"} />;
 
   return (
     <div ref={ref} className="relative">
@@ -60,7 +61,7 @@ export function StylePicker({
         }
       >
         <span aria-hidden>🎨</span>
-        <span className="hidden xl:inline">style</span>
+        {isAdmin ? null : <span className="hidden xl:inline">style</span>}
       </button>
       {open ? (
         <div
@@ -75,25 +76,31 @@ export function StylePicker({
   );
 }
 
-function StylePanel({ isAdmin }: { isAdmin: boolean }) {
+function StylePanel({ isAdmin, wide = false }: { isAdmin: boolean; wide?: boolean }) {
   const router = useRouter();
   const [style, setStyle] = useState<SiteStyle | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  useEffect(() => setStyle(currentStyle()), []);
+  // Follow the page: another picker (the menu, ⌘K) may change the style
+  // while this panel is on screen.
+  useEffect(() => {
+    const sync = () => setStyle(currentStyle());
+    sync();
+    window.addEventListener(STYLE_EVENT, sync);
+    return () => window.removeEventListener(STYLE_EVENT, sync);
+  }, []);
   if (!style) return null;
 
   const pick = (patch: Partial<SiteStyle>) => {
     applyStyle(patch);
-    setStyle(currentStyle());
     setMsg(null);
   };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="style-panel">
+    <div className={"flex flex-col " + (wide ? "gap-4" : "gap-3")} data-testid="style-panel">
       <Section label="theme">
-        <div className="grid grid-cols-3 gap-2">
+        <div className={"grid gap-2 " + (wide ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-3")}>
           {THEMES.map((t) => {
             const active = style.theme === t.id;
             return (
@@ -122,6 +129,7 @@ function StylePanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </Section>
 
+      <div className={wide ? "grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4" : "contents"}>
       <Section label="handwriting">
         <div className="flex flex-wrap gap-1.5">
           {SCRIPT_FONTS.map((f) => (
@@ -168,15 +176,14 @@ function StylePanel({ isAdmin }: { isAdmin: boolean }) {
           ))}
         </div>
       </Section>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-pink-100">
         <button
           type="button"
           onClick={() => {
-            clearStyleCookies();
+            resetStyle();
             setMsg("back to the site default");
-            router.refresh();
-            window.setTimeout(() => setStyle(currentStyle()), 600);
           }}
           className="text-[11px] font-semibold text-lavender-600 hover:text-lavender-800"
         >
@@ -188,7 +195,12 @@ function StylePanel({ isAdmin }: { isAdmin: boolean }) {
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await setSiteStyle(currentStyle());
+                const chosen = currentStyle();
+                const r = await setSiteStyle(chosen);
+                if (r.ok) {
+                  rememberSiteDefault(chosen);
+                  router.refresh();
+                }
                 setMsg(r.ok ? "saved as everyone's default ✓" : r.error);
               })
             }

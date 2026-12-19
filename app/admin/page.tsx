@@ -2,6 +2,8 @@ import Link from "next/link";
 import { PageShell } from "../components/PageShell";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "./actions";
+import { getShellSettings } from "@/lib/supabase/settings";
+import { TabToggle } from "../whats-new/TabToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,7 @@ export default async function AdminHome() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const settings = await getShellSettings();
 
   return (
     <PageShell>
@@ -63,6 +66,17 @@ export default async function AdminHome() {
             </li>
           ))}
         </ul>
+
+        {/* Temporary "what's new" tab — remove with app/whats-new. */}
+        <div className="mt-4 rounded-lg bg-white border border-pink-100 shadow-soft p-5 flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-script text-pink-800 text-xl leading-tight">✦ the “what’s new” tab</p>
+            <Link href="/whats-new" className="text-xs font-semibold text-pink-600 hover:text-pink-800 shrink-0">
+              open the page →
+            </Link>
+          </div>
+          <TabToggle visible={settings.whatsNew} />
+        </div>
 
         <form action={signOut} className="mt-8">
           <button

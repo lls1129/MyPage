@@ -103,6 +103,12 @@ Conventions worth keeping:
   (`html[data-theme=…]`). To add one: add it to `THEMES` and add a
   `html[data-theme="<id>"]` block. Add `theme-keep` to anything that must
   keep its real colours in the dark theme (photo frames, the editor).
+- **“new ✦” tab** (temporary, `app/whats-new/`): a tour page where the
+  recent additions can be tried in place. The admin hides / shows it for
+  everyone from the strip on that page or the card on `/admin` (setting
+  `whats_new_tab`; hidden = visitors get a 404, the admin can still open
+  it). To retire it for good, follow the list at the top of
+  `app/whats-new/page.tsx`.
 - **Keyboard**: ⌘K / Ctrl+K or `/` opens the quick-jump palette
   (`app/components/ui/CommandPalette.tsx`); in the photo viewer, space
   plays / pauses the slideshow.

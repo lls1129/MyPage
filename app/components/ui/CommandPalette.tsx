@@ -18,12 +18,15 @@ function typingInField(t: EventTarget | null): boolean {
   return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
 }
 
-export function CommandPalette() {
+export function CommandPalette({ showNew = false }: { /** temporary "what's new" tab is on */ showNew?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Text to start with when opened by the "mw-open-palette" event
+  // (detail = the query), e.g. from the what's-new tour.
+  const startWith = useRef("");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,7 +38,11 @@ export function CommandPalette() {
         setOpen(true);
       }
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      startWith.current = typeof d === "string" ? d : "";
+      setOpen(true);
+    };
     document.addEventListener("keydown", onKey);
     window.addEventListener("mw-open-palette", onOpen);
     return () => {
@@ -46,7 +53,8 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!open) return;
-    setQ("");
+    setQ(startWith.current);
+    startWith.current = "";
     setSel(0);
     const t = window.setTimeout(() => inputRef.current?.focus(), 10);
     return () => window.clearTimeout(t);
@@ -68,6 +76,16 @@ export function CommandPalette() {
       ["/meals", "meals · what to eat?", "🍜"],
       ["/pets", "pets", "🐾"],
     ].map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
+    if (showNew) {
+      pages.splice(1, 0, {
+        id: "go:/whats-new",
+        label: "what’s new",
+        glyph: "✦",
+        hint: "go",
+        keywords: "whats new changes updates tour",
+        run: go("/whats-new"),
+      });
+    }
     const extra: Cmd[] = [
       {
         id: "favs",
@@ -112,7 +130,7 @@ export function CommandPalette() {
       },
     }));
     return [...pages, ...extra, ...themes, ...effects];
-  }, [router]);
+  }, [router, showNew]);
 
   const query = q.trim().toLowerCase();
   const list = useMemo(() => {

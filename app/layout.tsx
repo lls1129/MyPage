@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Quicksand, Caveat, Noto_Serif_TC, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
 import { cookies } from "next/headers";
-import { getSetting } from "@/lib/supabase/settings";
+import { getShellSettings } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
 import { siteUrl } from "@/lib/site-url";
@@ -36,10 +36,10 @@ const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"], weight: [
 const lora = Lora({ variable: "--font-lora", subsets: ["latin"], weight: ["400", "500", "600", "700"], preload: false, display: "swap" });
 
 /** The site default (admin's choice) with this visitor's picks on top. */
-async function resolveStyle(): Promise<SiteStyle> {
-  const [jar, site] = await Promise.all([cookies(), getSetting<SiteStyle>("site_style")]);
-  const base = normalizeStyle(site);
-  return normalizeStyle(
+async function resolveStyle(): Promise<{ style: SiteStyle; base: SiteStyle }> {
+  const [jar, settings] = await Promise.all([cookies(), getShellSettings()]);
+  const base = normalizeStyle(settings.siteStyle);
+  const style = normalizeStyle(
     {
       theme: jar.get(STYLE_COOKIES.theme)?.value,
       script: jar.get(STYLE_COOKIES.script)?.value,
@@ -49,6 +49,7 @@ async function resolveStyle(): Promise<SiteStyle> {
     },
     base
   );
+  return { style, base };
 }
 
 export const metadata: Metadata = {
@@ -82,7 +83,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const style = await resolveStyle();
+  const { style, base } = await resolveStyle();
   return (
     <html
       lang="en"
@@ -92,6 +93,8 @@ export default async function RootLayout({
       data-body-font={style.body}
       data-effect={style.effect}
       data-corners={style.corners}
+      // What "↺ site default" in the style picker goes back to.
+      data-site-default={JSON.stringify(base)}
       style={{ colorScheme: isDarkTheme(style.theme) ? "dark" : "light" }}
     >
       <head>

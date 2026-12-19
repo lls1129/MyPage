@@ -46,6 +46,7 @@ export function Lightbox({
   onDelete,
   busy,
   albumLink,
+  autoPlay = false,
 }: {
   photos: Photo[];
   /** Used to resolve per-photo decoration inheritance — if a photo
@@ -64,6 +65,8 @@ export function Lightbox({
   onDelete?: (photo: Photo) => void;
   busy?: boolean;
   albumLink?: { href: string; label: string };
+  /** Start the slideshow as soon as the viewer opens. */
+  autoPlay?: boolean;
 }) {
   const router = useRouter();
   const albumMap = useMemo(
@@ -123,7 +126,7 @@ export function Lightbox({
 
   // Slideshow: advance every SLIDE_MS while playing. Any manual
   // navigation restarts the countdown (the effect re-runs on index).
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(autoPlay);
   useEffect(() => {
     if (!playing || photos.length < 2) return;
     const t = window.setTimeout(goNext, SLIDE_MS);
@@ -626,7 +629,12 @@ function ShareSaveRow({ photo }: { photo: Photo }) {
   useEffect(() => setNote(null), [photo.id]);
 
   async function share() {
-    const url = `${window.location.origin}${window.location.pathname}?photo=${encodeURIComponent(photo.id)}`;
+    // Only the photo pages open ?photo=<id>; from anywhere else (the
+    // explorer, the what's-new tour) link to /photos, which follows the
+    // photo into its album.
+    const here = window.location.pathname;
+    const base = here === "/photos" || here.startsWith("/photos/album/") ? here : "/photos";
+    const url = `${window.location.origin}${base}?photo=${encodeURIComponent(photo.id)}`;
     const title = photo.caption || "a photo from my world";
     if (typeof navigator.share === "function") {
       try {

@@ -170,6 +170,7 @@ export function Composer({
   onDirtyChange,
   saveRef,
   renderPreview,
+  sandbox = false,
 }: {
   target: ComposerTarget;
   /** Called with the saved edit state after a save / restore. */
@@ -179,6 +180,9 @@ export function Composer({
   saveRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   /** Wrap the framed preview (e.g. album card with its title). */
   renderPreview?: (picture: React.ReactNode) => React.ReactNode;
+  /** Try-it mode: everything works but nothing can be saved (no save
+   *  bar, no history, no "unsaved changes" warning). */
+  sandbox?: boolean;
 }) {
   const router = useRouter();
   const source = target.kind === "album" ? target.source : target.imageUrl;
@@ -211,13 +215,13 @@ export function Composer({
 
   // Warn before leaving the page with unsaved edits.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || sandbox) return;
     const h = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [dirty]);
+  }, [dirty, sandbox]);
 
   useEffect(() => {
     let off = false;
@@ -699,24 +703,32 @@ export function Composer({
         </div>
       ) : null}
 
-      {/* Save bar */}
-      <div className="flex items-center gap-2 flex-wrap border-t border-pink-100 pt-3">
-        <StatusText status={status} dirty={dirty} />
-        <span className="flex-1" />
-        <ToolPill label={showHistory ? "hide history" : "🕘 history"} active={showHistory} onClick={() => setShowHistory((v) => !v)} />
-        <ToolPill label="discard" disabled={!dirty || busy} onClick={discard} />
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!dirty || busy}
-          data-testid="composer-save"
-          className="rounded-pill bg-pink-400 text-white border border-pink-400 hover:bg-pink-600 px-4 py-1 text-[12px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {status.kind === "saving" ? "saving…" : status.kind === "rendering" ? "rendering…" : "save picture"}
-        </button>
-      </div>
+      {/* Save bar (sandbox: nothing to save, just a way to start over) */}
+      {sandbox ? (
+        <div className="flex items-center gap-2 flex-wrap border-t border-pink-100 pt-3" data-testid="composer-sandbox-bar">
+          <span className="text-[11px] text-ink/60">sandbox — nothing here is saved</span>
+          <span className="flex-1" />
+          <ToolPill label="start over" disabled={!dirty} onClick={discard} />
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 flex-wrap border-t border-pink-100 pt-3">
+          <StatusText status={status} dirty={dirty} />
+          <span className="flex-1" />
+          <ToolPill label={showHistory ? "hide history" : "🕘 history"} active={showHistory} onClick={() => setShowHistory((v) => !v)} />
+          <ToolPill label="discard" disabled={!dirty || busy} onClick={discard} />
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={!dirty || busy}
+            data-testid="composer-save"
+            className="rounded-pill bg-pink-400 text-white border border-pink-400 hover:bg-pink-600 px-4 py-1 text-[12px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {status.kind === "saving" ? "saving…" : status.kind === "rendering" ? "rendering…" : "save picture"}
+          </button>
+        </div>
+      )}
 
-      {showHistory ? (
+      {showHistory && !sandbox ? (
         <HistoryPanel
           kind={target.kind as RenderKind}
           id={target.id}

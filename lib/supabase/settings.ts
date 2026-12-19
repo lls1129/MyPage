@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 
@@ -68,3 +69,41 @@ export async function getGridSort(library: SortableLibrary): Promise<GridSortMod
   const value = await getSetting<string>(`${library}_sort`);
   return isGridSortMode(value) ? value : "uploaded";
 }
+
+// ---- settings every page needs ------------------------------------------
+
+/** Temporary "what's new" tab (app/whats-new). Missing = on. */
+export const WHATS_NEW_KEY = "whats_new_tab";
+
+export type ShellSettings = {
+  /** Admin's default look (lib/theme.ts normalizes it). */
+  siteStyle: unknown;
+  /** Show the temporary "new ✦" tab + page to visitors. */
+  whatsNew: boolean;
+};
+
+/**
+ * The root layout and the page shell both need a setting on every page;
+ * `cache` makes that one query per request instead of one each.
+ */
+export const getShellSettings = cache(async (): Promise<ShellSettings> => {
+  const { configured } = readSupabaseEnv();
+  if (!configured) return { siteStyle: null, whatsNew: true };
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("app_settings")
+      .select("key,value")
+      .in("key", ["site_style", WHATS_NEW_KEY]);
+    // Can't tell → keep the default look and keep the tab out of sight
+    // (the admin may have hidden it on purpose).
+    if (error || !data) return { siteStyle: null, whatsNew: false };
+    const map = new Map(data.map((r) => [r.key as string, r.value as unknown]));
+    return {
+      siteStyle: map.get("site_style") ?? null,
+      whatsNew: map.get(WHATS_NEW_KEY) !== false,
+    };
+  } catch {
+    return { siteStyle: null, whatsNew: false };
+  }
+});

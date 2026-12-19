@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOut } from "../admin/actions";
 import { StylePicker } from "./theme/StylePicker";
@@ -19,6 +19,29 @@ const NAV = [
   { href: "/pets", label: "pets" },
 ] as const;
 
+// TEMPORARY "what's new" tab (app/whats-new/page.tsx). It shows while
+// PageShell passes `showNew` (the admin can switch it off). To retire it
+// for good, delete NEW_TAB and the places below that use it.
+const NEW_TAB = { href: "/whats-new", label: "new" } as const;
+// The little dot shows until this visitor has opened the page. Bump the
+// value when the page gets new content to bring the dot back.
+const NEW_SEEN_KEY = "mw_seen_new";
+const NEW_SEEN_VALUE = "2026-12";
+
+const newTabTone = (active: boolean) =>
+  active
+    ? "bg-lavender-400 text-white border-lavender-400 shadow-soft"
+    : "bg-lavender-50 text-lavender-800 border-lavender-200 hover:border-lavender-400";
+
+function UnseenDot() {
+  return (
+    <span aria-hidden className="relative ml-1.5 flex h-2 w-2">
+      <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-70 animate-ping motion-reduce:hidden" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+    </span>
+  );
+}
+
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
@@ -26,16 +49,68 @@ function isActive(pathname: string, href: string) {
 
 export function TopNav({
   admin,
+  showNew = false,
 }: {
   admin: { email: string } | null;
+  /** Show the temporary "new ✦" tab. */
+  showNew?: boolean;
 }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+
+  const onNew = isActive(pathname, NEW_TAB.href);
+  const [unseen, setUnseen] = useState(false);
+  useEffect(() => {
+    if (!showNew) return;
+    try {
+      if (onNew) {
+        localStorage.setItem(NEW_SEEN_KEY, NEW_SEEN_VALUE);
+        setUnseen(false);
+      } else {
+        setUnseen(localStorage.getItem(NEW_SEEN_KEY) !== NEW_SEEN_VALUE);
+      }
+    } catch {
+      // private mode etc. — just no dot.
+    }
+  }, [showNew, onNew]);
+  const dot = unseen && !onNew ? <UnseenDot /> : null;
+  // The temporary tab sits right after "home" so it stays in view even
+  // when the row is too narrow and the later tabs scroll.
+  const items = showNew ? [NAV[0], NEW_TAB, ...NAV.slice(1)] : NAV;
 
   // Close the drawer whenever the route changes.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  // When the row is too narrow the tabs scroll sideways. Fade the edge
+  // that has more tabs behind it, so a cut-off tab reads as "more this
+  // way" rather than as a glitch.
+  const listRef = useRef<HTMLUListElement>(null);
+  const [fade, setFade] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+      setFade((f) => (f.left === left && f.right === right ? f : { left, right }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    // Web fonts change the tab widths once they load.
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [showNew, admin]);
+  const mask =
+    fade.left || fade.right
+      ? `linear-gradient(to right, transparent 0, #000 ${fade.left ? 28 : 0}px, #000 calc(100% - ${fade.right ? 28 : 0}px), transparent 100%)`
+      : undefined;
 
   return (
     <>
@@ -53,22 +128,39 @@ export function TopNav({
             row would otherwise wrap (iPad portrait, narrow laptops) the tabs
             scroll horizontally instead. Items must not shrink so they keep
             their natural width. Scrollbar hidden — drag/trackpad to scroll. */}
-        <ul className="hidden md:flex items-center gap-2 flex-1 min-w-0 overflow-x-auto no-scrollbar">
-          {NAV.map((item) => {
+        <ul
+          ref={listRef}
+          className="hidden md:flex items-center gap-2 flex-1 min-w-0 overflow-x-auto no-scrollbar"
+          style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        >
+          {items.map((item) => {
             const active = isActive(pathname, item.href);
+            const temp = item.href === NEW_TAB.href;
             return (
               <li key={item.href} className="shrink-0">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
+                  title={temp ? "what’s new" : undefined}
+                  data-testid={temp ? "nav-new" : undefined}
                   className={
-                    "lift inline-flex items-center rounded-pill px-4 py-2 text-sm font-semibold border whitespace-nowrap " +
-                    (active
+                    "lift inline-flex items-center rounded-pill px-3 py-2 text-sm font-semibold border whitespace-nowrap " +
+                    (temp
+                      ? newTabTone(active)
+                      : active
                       ? "bg-pink-200 text-white border-pink-200 shadow-soft"
                       : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
                   }
                 >
-                  {item.label}
+                  {temp ? (
+                    <>
+                      {item.label}
+                      <span aria-hidden className="ml-1">✦</span>
+                      {dot}
+                    </>
+                  ) : (
+                    item.label
+                  )}
                 </Link>
               </li>
             );
@@ -76,6 +168,24 @@ export function TopNav({
         </ul>
 
         <div className="flex items-center gap-2 shrink-0">
+          {/* Temporary tab on phones: a small pill beside the menu button
+              (the full list lives in the drawer). */}
+          {showNew ? (
+            <Link
+              href={NEW_TAB.href}
+              aria-current={onNew ? "page" : undefined}
+              aria-label="what’s new"
+              data-testid="nav-new-mobile"
+              className={
+                "md:hidden lift inline-flex items-center rounded-pill px-3 py-2 text-sm font-semibold border whitespace-nowrap " +
+                newTabTone(onNew)
+              }
+            >
+              <span aria-hidden>✦</span>
+              <span className="ml-1 max-[359px]:hidden">{NEW_TAB.label}</span>
+              {dot}
+            </Link>
+          ) : null}
           <StylePicker isAdmin={!!admin} />
           {/* Admin / login pill — visible on both. The admin link is hidden on
               mobile because it lives inside the drawer, but sign-out and login
@@ -85,7 +195,7 @@ export function TopNav({
               <Link
                 href="/admin"
                 className={
-                  "hidden md:inline-flex lift items-center rounded-pill px-4 py-2 text-sm font-semibold border " +
+                  "hidden md:inline-flex lift items-center rounded-pill px-3 py-2 text-sm font-semibold border " +
                   (pathname.startsWith("/admin")
                     ? "bg-pink-200 text-white border-pink-200 shadow-soft"
                     : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
@@ -97,7 +207,7 @@ export function TopNav({
               <form action={signOut} className="hidden md:block">
                 <button
                   type="submit"
-                  className="lift inline-flex items-center rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+                  className="lift inline-flex items-center rounded-pill px-3 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
                 >
                   sign out
                 </button>
@@ -106,7 +216,7 @@ export function TopNav({
           ) : (
             <Link
               href="/login"
-              className="hidden md:inline-flex lift items-center rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+              className="hidden md:inline-flex lift items-center rounded-pill px-3 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
             >
               login
             </Link>
@@ -125,7 +235,9 @@ export function TopNav({
         </div>
       </nav>
 
-      {open ? <MobileDrawer pathname={pathname} admin={admin} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <MobileDrawer pathname={pathname} admin={admin} showNew={showNew} onClose={() => setOpen(false)} />
+      ) : null}
     </>
   );
 }
@@ -133,12 +245,15 @@ export function TopNav({
 function MobileDrawer({
   pathname,
   admin,
+  showNew,
   onClose,
 }: {
   pathname: string;
   admin: { email: string } | null;
+  showNew: boolean;
   onClose: () => void;
 }) {
+  const items = showNew ? [NAV[0], NEW_TAB, ...NAV.slice(1)] : NAV;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   useEffect(() => {
@@ -178,8 +293,9 @@ function MobileDrawer({
         </header>
 
         <ul className="flex flex-col gap-2 p-4 flex-1 overflow-auto">
-          {NAV.map((item) => {
+          {items.map((item) => {
             const active = isActive(pathname, item.href);
+            const temp = item.href === NEW_TAB.href;
             return (
               <li key={item.href}>
                 <Link
@@ -187,12 +303,14 @@ function MobileDrawer({
                   aria-current={active ? "page" : undefined}
                   className={
                     "block rounded-md px-4 py-3 text-base font-semibold transition-colors " +
-                    (active
+                    (temp
+                      ? "border " + newTabTone(active)
+                      : active
                       ? "bg-pink-200 text-white shadow-soft"
                       : "bg-white text-pink-800 border border-pink-100 hover:border-pink-200")
                   }
                 >
-                  {item.label}
+                  {temp ? "what’s new ✦" : item.label}
                 </Link>
               </li>
             );

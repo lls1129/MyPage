@@ -1,7 +1,7 @@
 import { DEFAULT_LOCATION } from "@/lib/astronomy/location";
 
 // Greeting by the time of day where the site lives (Santa Clara).
-function greeting(now: Date): string {
+export function greeting(now: Date): string {
   const h = Number(
     new Intl.DateTimeFormat("en-US", { timeZone: DEFAULT_LOCATION.timezone, hour: "numeric", hourCycle: "h23" }).format(now)
   );
