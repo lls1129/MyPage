@@ -1,5 +1,6 @@
 "use client";
 
+import localFont from "next/font/local";
 import { useEffect, useMemo, useState } from "react";
 import {
   TAROT_MAJOR,
@@ -41,6 +42,15 @@ import {
   type AscendantResult,
   type PairReading,
 } from "@/lib/divination/zodiac";
+
+// Only the numerals toChineseNumeral can return: 3 KB. The whole typeface
+// would add 75 KB of rules alone (see fortune-stick.LICENSE.txt).
+const stickFont = localFont({
+  src: "./fortune-stick.woff2",
+  weight: "700",
+  preload: false,
+  adjustFontFallback: false,
+});
 
 function pickDifferentIndex(length: number, current: number | null): number {
   if (length <= 1) return 0;
@@ -707,7 +717,7 @@ function FortuneStick({ number }: { number: number }) {
         className="flex flex-col items-center text-lavender-800 leading-none"
         style={{
           fontFamily:
-            'var(--font-noto-serif-tc), "Noto Serif TC", "Songti TC", "STSongti-TC-Regular", "STKaiti", "Kaiti TC", serif',
+            `${stickFont.style.fontFamily}, "Noto Serif TC", "Songti TC", "STSongti-TC-Regular", "STKaiti", "Kaiti TC", serif`,
           fontSize: 22,
           fontWeight: 700,
           gap: 6,

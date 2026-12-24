@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Location } from "@/lib/astronomy/location";
 import { BORTLE, SKY_STORAGE_KEY } from "@/lib/astronomy/bortle";
+import type { SkyBrightness } from "@/lib/astronomy/sky-brightness";
 
 type GeocodeHit = {
   id: number;
@@ -26,17 +27,38 @@ function readSavedSky(): string | null {
   }
 }
 
-// Location params + the saved sky class (so picking a new city keeps
-// the visitor's Bortle setting).
-function locationToParams(loc: Location, sky?: string | null): URLSearchParams {
+function saveSky(sky: string | null) {
+  try {
+    if (sky) window.localStorage.setItem(SKY_STORAGE_KEY, sky);
+    else window.localStorage.removeItem(SKY_STORAGE_KEY);
+  } catch {
+    // storage blocked — the URL still carries it
+  }
+}
+
+function readSavedLocation(): Location | null {
+  try {
+    const loc = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as Location | null;
+    return loc &&
+      typeof loc.lat === "number" &&
+      typeof loc.lon === "number" &&
+      typeof loc.name === "string" &&
+      typeof loc.timezone === "string"
+      ? loc
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function locationToParams(loc: Location, sky: string | null): URLSearchParams {
   const p = new URLSearchParams({
     lat: loc.lat.toFixed(4),
     lon: loc.lon.toFixed(4),
     tz: loc.timezone,
     name: loc.name,
   });
-  const s = sky === undefined ? readSavedSky() : sky;
-  if (s) p.set("sky", s);
+  if (sky) p.set("sky", sky);
   return p;
 }
 
@@ -48,9 +70,13 @@ function describeHit(hit: GeocodeHit): string {
 export function LocationPicker({
   current,
   bortle,
+  sky,
 }: {
   current: Location;
+  /** The visitor's own estimate, if they picked one. */
   bortle: number | null;
+  /** What the light pollution atlas says about this place. */
+  sky: SkyBrightness | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -61,26 +87,13 @@ export function LocationPicker({
   const [geoState, setGeoState] = useState<"idle" | "loading" | "denied" | "unsupported">("idle");
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // First-load restore: if the URL has no location params and we have one
-  // saved from a previous session, swap to it silently.
+  // First-load restore: if the URL says nothing about the place or sky and
+  // something is saved from a previous session, swap to it silently.
   useEffect(() => {
-    if (params?.get("lat")) return;
-    if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) return;
-    try {
-      const loc = JSON.parse(saved) as Location;
-      if (
-        typeof loc.lat === "number" &&
-        typeof loc.lon === "number" &&
-        typeof loc.name === "string" &&
-        typeof loc.timezone === "string"
-      ) {
-        router.replace(`/astronomy?${locationToParams(loc).toString()}`);
-      }
-    } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
+    if (params?.get("lat") || params?.get("sky")) return;
+    const loc = readSavedLocation();
+    const savedSky = readSavedSky();
+    if (loc || savedSky) router.replace(`/astronomy?${locationToParams(loc ?? current, savedSky).toString()}`);
     // Run only once on mount; the searchParams check above guards against loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -89,7 +102,9 @@ export function LocationPicker({
     if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
     }
-    router.push(`/astronomy?${locationToParams(loc).toString()}`);
+    // An own estimate was about the old place; look the new one up.
+    saveSky(null);
+    router.push(`/astronomy?${locationToParams(loc, null).toString()}`);
     setQuery("");
     setResults([]);
   }
@@ -126,14 +141,9 @@ export function LocationPicker({
   }
 
   function applySky(value: string) {
-    const sky = /^[1-9]$/.test(value) ? value : null;
-    try {
-      if (sky) window.localStorage.setItem(SKY_STORAGE_KEY, sky);
-      else window.localStorage.removeItem(SKY_STORAGE_KEY);
-    } catch {
-      // storage blocked — the URL still carries it
-    }
-    router.push(`/astronomy?${locationToParams(current, sky).toString()}`);
+    const own = /^[1-9]$/.test(value) ? value : null;
+    saveSky(own);
+    router.push(`/astronomy?${locationToParams(current, own).toString()}`);
   }
 
   // Debounced geocoding search.
@@ -184,7 +194,7 @@ export function LocationPicker({
             {geoState === "loading" ? "locating…" : "use my location"}
           </button>
           <label className="flex items-center gap-1.5 text-xs font-semibold text-pink-800">
-            <span title="how dark your sky is — sets how faint tonight's deep-sky targets can be">
+            <span title="how bright the night sky is here (higher = darker) — sets how faint tonight's deep-sky targets can be">
               sky
             </span>
             <select
@@ -192,12 +202,16 @@ export function LocationPicker({
               onChange={(e) => applySky(e.target.value)}
               className="rounded-pill bg-white border border-pink-100 hover:border-pink-200 px-2 py-1.5 text-xs text-pink-800 focus:outline-none"
             >
-              <option value="">not set</option>
-              {BORTLE.map((b) => (
-                <option key={b.bortle} value={b.bortle}>
-                  bortle {b.bortle} · {b.label}
-                </option>
-              ))}
+              <option value="">
+                {sky ? `looked up · ${sky.mag.toFixed(1)} mag/arcsec²` : "not known here"}
+              </option>
+              <optgroup label="your own estimate">
+                {BORTLE.map((b) => (
+                  <option key={b.bortle} value={b.bortle}>
+                    bortle {b.bortle} · {b.label}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <button

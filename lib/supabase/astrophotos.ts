@@ -1,6 +1,7 @@
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 import { createAdminClient, isAdminConfigured } from "./admin";
+import { isLive } from "@/lib/deleted";
 
 export type Astrophoto = {
   id: string;
@@ -39,6 +40,8 @@ export type Astrophoto = {
   rendered_key?: string | null;
   rendered_w?: number | null;
   rendered_h?: number | null;
+  // Set while it is in "recently deleted" (migration 0032).
+  removed_at?: string | null;
 };
 
 export type AstrophotosResult =
@@ -76,7 +79,7 @@ export async function listAstrophotos(): Promise<AstrophotosResult> {
       .order("taken_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
     if (error) return classify(error);
-    return { kind: "ok", astrophotos: (data ?? []) as Astrophoto[] };
+    return { kind: "ok", astrophotos: ((data ?? []) as Astrophoto[]).filter(isLive) };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
   }
@@ -92,7 +95,7 @@ export async function listAllAstrophotosAsAdmin(): Promise<AstrophotosResult> {
       .order("taken_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
     if (error) return classify(error);
-    return { kind: "ok", astrophotos: (data ?? []) as Astrophoto[] };
+    return { kind: "ok", astrophotos: ((data ?? []) as Astrophoto[]).filter(isLive) };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
   }
@@ -116,7 +119,7 @@ export async function getAstrophoto(
       .eq("id", id)
       .maybeSingle();
     if (error) return classify(error);
-    if (!data) return { kind: "not-found" };
+    if (!data || !isLive(data)) return { kind: "not-found" };
     return { kind: "ok", astrophoto: data as Astrophoto };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
@@ -129,4 +132,20 @@ export function storageKeyFromAstrophotoUrl(url: string): string | null {
   if (i === -1) return null;
   const tail = url.slice(i + marker.length);
   return tail.split("?")[0] || null;
+}
+
+/** This astrophoto and every other version of it (rows that show the same
+ *  original file), newest first. Visitors get the visible ones only. */
+export async function listAstrophotoVersions(photo: Astrophoto, asAdmin: boolean): Promise<Astrophoto[]> {
+  try {
+    const client = asAdmin && isAdminConfigured() ? createAdminClient() : await createClient();
+    const { data } = await client
+      .from("astrophotos")
+      .select("*")
+      .eq("image_url", photo.image_url)
+      .order("created_at", { ascending: false });
+    return ((data ?? []) as Astrophoto[]).filter(isLive);
+  } catch {
+    return [];
+  }
 }

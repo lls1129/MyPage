@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import type { Photo } from "@/lib/supabase/photos";
 import type { Album } from "@/lib/supabase/albums";
 import { updatePhotoMeta } from "./admin-actions";
-import { Composer } from "../components/composer/Composer";
+import { Composer } from "../components/composer/LazyComposer";
+import { DateField } from "../components/DateField";
 import { photoEditsFromRow } from "@/lib/compose/spec";
 import { refreshFinishedPicture } from "@/lib/compose/jobs";
 import { lockBodyScroll } from "@/lib/scroll-lock";
@@ -121,6 +122,8 @@ export function PhotoEditModal({
             />
             <p className="text-[11px] text-lavender-600">comma-separated.</p>
           </div>
+
+          <DateField takenAt={photo.taken_at} />
 
           <div className="flex flex-col gap-2">
             <label htmlFor="album_id" className="label text-pink-600">

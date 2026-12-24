@@ -1,0 +1,40 @@
+# Runs every automatic check (npm test) on each push.
+#
+# Vercel can wait for this before a push to main goes live: in the project's
+# settings, "Deployment Checks" → Add Checks → GitHub → "checks". That is the
+# name of the job below; when it is renamed it has to be picked again there.
+
+name: checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: what-the-pages-looked-like
+          path: tests/output
+          retention-days: 7

@@ -1,0 +1,9 @@
+{
+  "name": "my-world-tests",
+  "private": true,
+  "type": "module",
+  "description": "Test-only tools. Kept apart from the site's own packages so the live site never installs them.",
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}

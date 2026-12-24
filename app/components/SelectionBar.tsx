@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { Album } from "@/lib/supabase/albums";
+import { useClearDeletedNotice } from "./DeletedNotice";
 
 // Sticky mass-action bar shown when admin has selected one or more
-// photos. Hosts delete / hide / unhide / move-to-album / select-all
-// / clear, plus a count of how many photos are currently selected.
+// photos. Hosts delete / hide / unhide / move-to-album / date /
+// select-all / clear, plus a count of how many photos are selected.
 export function SelectionBar({
   selectedCount,
   albums,
@@ -16,6 +17,7 @@ export function SelectionBar({
   onDelete,
   onHide,
   onMove,
+  onDate,
 }: {
   selectedCount: number;
   albums: Album[];
@@ -26,11 +28,19 @@ export function SelectionBar({
   onDelete: () => void;
   onHide: (hide: boolean) => void;
   onMove: (albumId: string | null) => void;
+  /** Set "taken on" for all of them: a day (2026-12-20), or null for none. */
+  onDate: (day: string | null) => void;
 }) {
   const [moveOpen, setMoveOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [day, setDay] = useState("");
+  // Both sit at the bottom of the screen.
+  useClearDeletedNotice();
   return (
     <div className="fixed inset-x-0 bottom-3 z-[90] flex justify-center px-3 pointer-events-none">
-      <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
+      {/* On a phone the two small windows hang above the bar: next to their
+          button they would stick out of the screen. */}
+      <div className="pointer-events-auto relative flex flex-wrap items-center gap-2 rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
         <span className="text-[12px] font-semibold pr-1">
           {selectedCount} selected
         </span>
@@ -47,16 +57,19 @@ export function SelectionBar({
         <BarBtn onClick={() => onHide(false)} disabled={busy}>
           ○ unhide
         </BarBtn>
-        <div className="relative">
+        <div className="sm:relative">
           <BarBtn
-            onClick={() => setMoveOpen((v) => !v)}
+            onClick={() => {
+              setMoveOpen((v) => !v);
+              setDateOpen(false);
+            }}
             disabled={busy}
             active={moveOpen}
           >
             ✿ move to…
           </BarBtn>
           {moveOpen ? (
-            <div className="absolute bottom-full mb-2 right-0 min-w-[180px] max-h-[240px] overflow-y-auto rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft py-1">
+            <div className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 min-w-[180px] max-h-[240px] overflow-y-auto rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft py-1">
               <button
                 type="button"
                 onClick={() => {
@@ -82,6 +95,57 @@ export function SelectionBar({
                   {a.name}
                 </button>
               ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="sm:relative">
+          <BarBtn
+            onClick={() => {
+              setDateOpen((v) => !v);
+              setMoveOpen(false);
+            }}
+            disabled={busy}
+            active={dateOpen}
+          >
+            📅 date…
+          </BarBtn>
+          {dateOpen ? (
+            <div className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[220px] rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2">
+              <label htmlFor="selection-date" className="text-[11px] font-semibold">
+                taken on
+              </label>
+              <input
+                id="selection-date"
+                type="date"
+                max="9999-12-31"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+                className="bg-pink-50 border border-pink-100 rounded-sm px-2 py-1.5 text-sm text-ink focus:outline-none focus:border-pink-200"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !day}
+                  onClick={() => {
+                    setDateOpen(false);
+                    onDate(day);
+                  }}
+                  className="rounded-pill bg-pink-300 text-white border border-pink-300 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  set for all {selectedCount}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setDateOpen(false);
+                    onDate(null);
+                  }}
+                  className="rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  no date
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

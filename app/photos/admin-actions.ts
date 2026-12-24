@@ -4,10 +4,9 @@ import { revalidatePath } from "next/cache";
 import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
-import { slugify } from "@/lib/supabase/albums";
-
-const BUCKET = "photos";
+import { removePictures } from "@/lib/supabase/pictures";
+import { dateChangeFromForm, storedDateFromInput } from "@/lib/photo-date";
+import { slugify } from "@/lib/slug";
 
 function parseTagsCsv(raw: string): string[] {
   return raw
@@ -28,6 +27,8 @@ export async function updatePhotoMeta(formData: FormData) {
       ? albumIdRaw
       : null;
   if (!id) return { ok: false, error: "Missing id." };
+  const taken = dateChangeFromForm(formData.get("taken_at"), formData.get("taken_at_was"));
+  if (!taken.ok) return { ok: false, error: taken.error };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -36,6 +37,7 @@ export async function updatePhotoMeta(formData: FormData) {
       caption,
       tags: parseTagsCsv(tagsRaw),
       album_id: albumId,
+      ...(taken.date !== undefined ? { taken_at: taken.date } : {}),
     })
     .eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -65,148 +67,21 @@ export async function togglePhotoHidden(id: string, nextHidden: boolean) {
 
 
 
+// Delete = move to "recently deleted" (/admin/deleted), where photos can
+// be put back. See lib/supabase/pictures.ts for the rules.
 export async function deletePhoto(id: string) {
   await requireAdmin();
   if (!id) return { ok: false as const, error: "Missing id." };
-
-  const admin = createAdminClient();
-
-  // Look up the storage path + album link so we can detect cover
-  // impact (pinned, auto-picked, in history) without touching the
-  // file yet — we keep the storage file around when the URL is
-  // still referenced anywhere so pinned covers + history entries
-  // keep working after the row is deleted.
-  const { data: row, error: fetchError } = await admin
-    .from("photos")
-    .select("image_url, album_id, hidden")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchError)
-    return { ok: false as const, error: fetchError.message };
-
-  // Two distinct cover-impact lists for the notice:
-  //   stillCoverFor — albums where this URL is the pinned cover.
-  //     Storage file is preserved so the pinned cover keeps
-  //     rendering even after the row is gone; admin can change it
-  //     manually on the album page.
-  //   autoShiftedFor — albums where this photo was the auto-picked
-  //     cover (no pin, latest non-hidden member). After the row is
-  //     deleted, auto-pick falls back to the next photo so the
-  //     visible cover changes.
-  let stillCoverFor: string[] = [];
-  let autoShiftedFor: string[] = [];
-
-  if (row?.image_url) {
-    // Detect pinned cover usage.
-    const { data: pinned } = await admin
-      .from("albums")
-      .select("name")
-      .eq("cover_image_url", row.image_url);
-    if (Array.isArray(pinned)) {
-      for (const a of pinned) stillCoverFor.push(a.name as string);
-    }
-
-    // Detect cover_history usage (any album row whose history
-    // includes this URL). Fetch all rows + filter client-side —
-    // small table on this site and reliable across jsonb shapes.
-    const { data: allAlbums } = await admin
-      .from("albums")
-      .select("cover_history");
-    const inHistory = Array.isArray(allAlbums)
-      ? allAlbums.some((r) => {
-          const h = Array.isArray(r.cover_history)
-            ? (r.cover_history as { url: string }[])
-            : [];
-          return h.some((e) => e?.url === row.image_url);
-        })
-      : false;
-
-    // Detect auto-pick: photo's album has no pin and this is the
-    // latest non-hidden member.
-    if (row.album_id && !row.hidden) {
-      const autoName = await detectAutoPickImpact(
-        admin,
-        row.album_id as string,
-        id,
-        "photos"
-      );
-      if (autoName) autoShiftedFor.push(autoName);
-    }
-
-    // Storage policy: keep the file around as long as anything
-    // references the URL — preserves pinned covers and history
-    // re-pin clicks. Otherwise delete normally to avoid orphans.
-    const referenced = stillCoverFor.length > 0 || inHistory;
-    if (!referenced) {
-      const ref = storageRefFromUrl(row.image_url);
-      if (ref) {
-        await admin.storage.from(ref.bucket).remove([ref.key]);
-      }
-    }
-  }
-
-  await purgeRenderedFor(admin, "photo", id);
-  const { error: deleteError } = await admin
-    .from("photos")
-    .delete()
-    .eq("id", id);
-  if (deleteError)
-    return { ok: false as const, error: deleteError.message };
-
-  revalidatePath("/photos");
-  revalidatePath(`/photos/album/[slug]`, "page");
-  return {
-    ok: true as const,
-    stillCoverFor,
-    autoShiftedFor,
-  };
+  return deletePhotos([id]);
 }
 
-// Bulk delete — iterates over the ids and reuses the single-photo
-// delete path, so cover-impact notices (stillCoverFor /
-// autoShiftedFor) still get computed correctly per photo. Aggregates
-// the affected-album names across the batch and reports how many
-// failed if any.
 export async function deletePhotos(ids: string[]) {
   await requireAdmin();
   if (!Array.isArray(ids) || ids.length === 0)
-    return {
-      ok: false as const,
-      error: "no photos selected",
-      deleted: 0,
-      failed: 0,
-      stillCoverFor: [],
-      autoShiftedFor: [],
-    };
-  let stillCoverFor: string[] = [];
-  let autoShiftedFor: string[] = [];
-  let deleted = 0;
-  let failed = 0;
-  let firstError: string | null = null;
-  for (const id of ids) {
-    const r = await deletePhoto(id);
-    if (r.ok) {
-      stillCoverFor.push(...r.stillCoverFor);
-      autoShiftedFor.push(...r.autoShiftedFor);
-      deleted += 1;
-    } else {
-      failed += 1;
-      if (!firstError) firstError = r.error;
-    }
-  }
-  return {
-    ok: failed === 0,
-    error:
-      failed > 0
-        ? `${failed} of ${ids.length} couldn't be deleted${
-            firstError ? `: ${firstError}` : ""
-          }`
-        : undefined,
-    deleted,
-    failed,
-    stillCoverFor: Array.from(new Set(stillCoverFor)),
-    autoShiftedFor: Array.from(new Set(autoShiftedFor)),
-  };
+    return { ok: false as const, error: "no photos selected" };
+  const r = await removePictures(createAdminClient(), "photo", ids);
+  if (r.ok) revalidatePath("/", "layout");
+  return r;
 }
 
 // Re-number a batch of photos by their position in the given list.
@@ -305,6 +180,23 @@ export async function setPhotosHidden(ids: string[], hidden: boolean) {
   return { ok: true as const };
 }
 
+// Bulk "taken on": a day typed as 2026-12-20, or null to remove the date.
+export async function setPhotosDate(ids: string[], day: string | null) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no photos selected" };
+  const taken_at = day === null ? null : storedDateFromInput(String(day));
+  if (day !== null && !taken_at)
+    return { ok: false as const, error: "that isn't a date" };
+  const { error } = await createAdminClient()
+    .from("photos")
+    .update({ taken_at })
+    .in("id", ids);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
 // Bulk move to an album (or to uncategorized when albumId === null).
 export async function setPhotosAlbum(
   ids: string[],
@@ -322,45 +214,6 @@ export async function setPhotosAlbum(
   revalidatePath("/photos");
   revalidatePath(`/photos/album/[slug]`, "page");
   return { ok: true as const };
-}
-
-// Returns the album's name if the about-to-be-deleted photo is its
-// current auto-picked cover (album has no pinned cover_image_url AND
-// this photo is the latest non-hidden member). Used by the delete
-// flow to notify admin when the visual cover will change even
-// though no DB cleanup was needed. table is "photos" or
-// "astrophotos" depending on the caller.
-async function detectAutoPickImpact(
-  admin: ReturnType<typeof createAdminClient>,
-  albumId: string,
-  photoId: string,
-  table: "photos" | "astrophotos"
-): Promise<string | null> {
-  try {
-    // Only matters when the album has no pinned cover; otherwise
-    // the auto-pick isn't what visitors are seeing anyway.
-    const { data: album } = await admin
-      .from("albums")
-      .select("name, cover_image_url")
-      .eq("id", albumId)
-      .maybeSingle();
-    if (!album || album.cover_image_url) return null;
-
-    const { data: latest } = await admin
-      .from(table)
-      .select("id")
-      .eq("album_id", albumId)
-      .eq("hidden", false)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (latest?.id === photoId) {
-      return album.name as string;
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 // Create a new album in the "photos" library. Returns the new row so

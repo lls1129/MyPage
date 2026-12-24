@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminEmail, readSupabaseEnv } from "@/lib/supabase/env";
+import { pathOnThisSite } from "@/lib/site-url";
 
 // Step 1: user submits email; we ask Supabase to email them an OTP code.
 // We deliberately omit `emailRedirectTo` so the email focuses on the code
@@ -93,5 +94,5 @@ export async function verifyOtp(formData: FormData) {
     redirect(`/login?${params.toString()}`);
   }
 
-  redirect(next || "/admin");
+  redirect(pathOnThisSite(next));
 }

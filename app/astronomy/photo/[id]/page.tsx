@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../../../components/PageShell";
-import { getAstrophoto, type Astrophoto } from "@/lib/supabase/astrophotos";
-import { listAlbums, getAlbumById } from "@/lib/supabase/albums";
+import { getAstrophoto, listAstrophotoVersions, type Astrophoto } from "@/lib/supabase/astrophotos";
+import { photoDateLabel } from "@/lib/photo-date";
+import { versionsOf } from "@/lib/versions";
+import { listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { AdminBar } from "./AdminBar";
 import { PhotoComposition } from "../../../components/PhotoComposition";
+import { VersionStrip } from "../../../components/VersionStrip";
 
 export const dynamic = "force-dynamic";
 
@@ -23,17 +26,6 @@ export async function generateMetadata(
   };
 }
 
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 const TECH_FIELDS: { key: keyof Astrophoto; label: string }[] = [
   { key: "telescope", label: "telescope" },
   { key: "mount", label: "mount" },
@@ -48,7 +40,10 @@ export default async function AstrophotoDetailPage(
 ) {
   const { id } = await props.params;
   const admin = await getCurrentAdmin();
-  const result = await getAstrophoto(id, Boolean(admin));
+  const [result, albums] = await Promise.all([
+    getAstrophoto(id, Boolean(admin)),
+    listAlbums("astrophotos", Boolean(admin)),
+  ]);
 
   if (result.kind === "not-found") notFound();
   if (result.kind === "schema-missing" || result.kind === "unconfigured") {
@@ -71,13 +66,9 @@ export default async function AstrophotoDetailPage(
   }
 
   const photo = result.astrophoto;
-  const date = formatDate(photo.taken_at) ?? formatDate(photo.created_at);
+  const date = photoDateLabel(photo.taken_at) ?? photoDateLabel(photo.created_at);
   const techRows = TECH_FIELDS.filter((f) => Boolean(photo[f.key]));
-  const albums = admin ? await listAlbums("astrophotos") : [];
-  // The photo's own album supplies inherited frame / filter defaults.
-  const photoAlbum = photo.album_id
-    ? await getAlbumById(photo.album_id, Boolean(admin))
-    : null;
+  const versions = await listAstrophotoVersions(photo, Boolean(admin));
 
   return (
     <PageShell>
@@ -101,7 +92,8 @@ export default async function AstrophotoDetailPage(
         <div className="rounded-lg overflow-hidden border border-skynavy-500 shadow-soft mt-3 bg-skynavy-900">
           <PhotoComposition
             item={photo}
-            album={photoAlbum}
+            // Supplies the frame and filter the photo doesn't set itself.
+            album={albums.find((a) => a.id === photo.album_id) ?? null}
             fit="natural"
             alt={photo.object_name || photo.caption || "astrophoto"}
             eager
@@ -124,6 +116,10 @@ export default async function AstrophotoDetailPage(
                 {photo.caption}
               </p>
             ) : null}
+            <VersionStrip
+              versions={versionsOf("astrophoto", [photo], versions, albums)[photo.image_url]}
+              currentId={photo.id}
+            />
           </header>
 
           {techRows.length > 0 ? (

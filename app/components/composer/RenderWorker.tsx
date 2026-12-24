@@ -46,7 +46,7 @@ export function RenderWorker() {
           again.current = false;
           const jobs = await listRenderJobs(force);
           if (jobs.length > 0) {
-            await enqueueRenderJobs(jobs);
+            await enqueueRenderJobs(jobs, { repair: true });
             router.refresh();
           }
         } while (again.current);

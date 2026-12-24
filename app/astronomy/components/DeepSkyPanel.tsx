@@ -49,9 +49,9 @@ export function DeepSkyPanel({
   topTargets: DSOObservability[];
   photographicCount: number;
   moonNote: string | null;
-  /** Sky-darkness note when the visitor has picked a Bortle class. */
+  /** How dark the sky is: looked up, or the visitor's own estimate. */
   skyNote?: string | null;
-  /** Faintest magnitude counted as workable (from the sky class). */
+  /** Faintest magnitude counted as workable under that sky. */
   magCutoff?: number;
   location: Location;
 }) {

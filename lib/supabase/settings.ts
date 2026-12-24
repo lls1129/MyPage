@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { BIO_KEY, readBio, type Bio } from "../bio";
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 
@@ -69,6 +70,9 @@ export async function getGridSort(library: SortableLibrary): Promise<GridSortMod
   const value = await getSetting<string>(`${library}_sort`);
   return isGridSortMode(value) ? value : "uploaded";
 }
+
+/** What the bio page and its tile on the home page say. */
+export const getBio = cache(async (): Promise<Bio> => readBio(await getSetting(BIO_KEY)));
 
 // ---- settings every page needs ------------------------------------------
 

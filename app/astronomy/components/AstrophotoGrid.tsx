@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
-import { applyQuickEdit, requestRenderRepair } from "@/lib/compose/jobs";
+import { applyQuickEdit, makeCopy, requestRenderRepair } from "@/lib/compose/jobs";
+import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
+import { photoDateLabel } from "@/lib/photo-date";
+import { announceDeleted, RecentlyDeletedLink } from "../../components/DeletedNotice";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
@@ -11,10 +14,10 @@ import { AstrophotoEditModal } from "./AstrophotoEditModal";
 import { PhotoComposition } from "../../components/PhotoComposition";
 import {
   toggleAstrophotoHidden,
-  deleteAstrophoto,
   deleteAstrophotos,
   setAstrophotosHidden,
   setAstrophotosAlbum,
+  setAstrophotosDate,
   reorderAstrophotos,
 } from "../admin-actions";
 import { setGridSort } from "../../admin/sort-actions";
@@ -43,17 +46,6 @@ function sortAstrophotos(list: Astrophoto[], mode: GridSortMode): Astrophoto[] {
 }
 import { SelectionBar } from "../../components/SelectionBar";
 
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 function quickDetail(p: Astrophoto): string {
   const parts: string[] = [];
   if (p.exposure_stack) parts.push(p.exposure_stack);
@@ -67,7 +59,10 @@ export function AstrophotoGrid({
   albums = [],
   albumId,
   initialSort = "uploaded",
+  deletedCount = 0,
 }: {
+  /** Admin: how many are waiting in "recently deleted". */
+  deletedCount?: number;
   /** Site-wide order (app_settings astrophotos_sort). */
   initialSort?: GridSortMode;
   astrophotos: Astrophoto[];
@@ -162,12 +157,12 @@ export function AstrophotoGrid({
     [astrophotos]
   );
 
-  function runAction(fn: () => Promise<{ ok: boolean; error?: string }>) {
+  function runAction(fn: () => Promise<{ ok: true } | { ok: boolean; error?: string }>) {
     startTransition(async () => {
       setActionError(null);
       const result = await fn();
       if (!result.ok) {
-        setActionError(result.error ?? "Action failed.");
+        setActionError(("error" in result && result.error) || "Action failed.");
         return;
       }
       requestRenderRepair();
@@ -184,9 +179,31 @@ export function AstrophotoGrid({
   function onRotateRight(p: Astrophoto) {
     runAction(() => applyQuickEdit("astrophoto", p.id, { rotate: "right" }));
   }
+  function remove(ids: string[], what: string, after?: () => void) {
+    runAction(async () => {
+      const r = await deleteAstrophotos(ids);
+      if (!r.ok) return r;
+      announceDeleted(r.undoable ? { kind: "astrophoto", ids, what } : null);
+      after?.();
+      return r;
+    });
+  }
   function onDelete(p: Astrophoto) {
-    if (!confirm(`Delete this astrophoto? "${p.object_name || "untitled"}"`)) return;
-    runAction(() => deleteAstrophoto(p.id));
+    if (!confirm(deleteQuestion(`“${p.object_name || "untitled"}”`, canUndoDelete(p)))) return;
+    remove([p.id], "1 astrophoto");
+  }
+  // Another version of the same astrophoto, opened in the editor right away.
+  function onCopy(p: Astrophoto) {
+    startTransition(async () => {
+      setActionError(null);
+      try {
+        const copy = await makeCopy("astrophoto", p.id);
+        router.refresh();
+        setEditing(copy);
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : "couldn’t make a copy.");
+      }
+    });
   }
 
   if (astrophotos.length === 0) {
@@ -282,6 +299,7 @@ export function AstrophotoGrid({
               ))}
             </select>
           </label>
+          <RecentlyDeletedLink count={deletedCount} />
           {manual ? (
             <span className="text-[11px] text-lavender-600">drag cards (or use ← →) to arrange</span>
           ) : null}
@@ -293,7 +311,7 @@ export function AstrophotoGrid({
 
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {sorted.map((p, idx) => {
-          const date = formatDate(p.taken_at) ?? formatDate(p.created_at);
+          const date = photoDateLabel(p.taken_at) ?? photoDateLabel(p.created_at);
           const detail = quickDetail(p);
           const selected = selectedIds.has(p.id);
           return (
@@ -403,6 +421,9 @@ export function AstrophotoGrid({
                     <IconBtn label="edit" onClick={() => setEditing(p)} disabled={pending}>
                       ✎
                     </IconBtn>
+                    <IconBtn label="make a copy to edit" onClick={() => onCopy(p)} disabled={pending}>
+                      ⧉
+                    </IconBtn>
                     <IconBtn
                       label={p.hidden ? "show" : "hide"}
                       onClick={() => onToggleHidden(p)}
@@ -447,20 +468,10 @@ export function AstrophotoGrid({
           }}
           onClear={exitSelectMode}
           onDelete={() => {
-            if (
-              !window.confirm(
-                `Delete ${selectedIds.size} astrophoto${
-                  selectedIds.size === 1 ? "" : "s"
-                }? This can't be undone.`
-              )
-            )
-              return;
             const ids = Array.from(selectedIds);
-            runAction(async () => {
-              const r = await deleteAstrophotos(ids);
-              if (r.ok) exitSelectMode();
-              return r;
-            });
+            const what = `${ids.length} astrophoto${ids.length === 1 ? "" : "s"}`;
+            if (!window.confirm(deleteQuestion(what, astrophotos.some(canUndoDelete)))) return;
+            remove(ids, what, exitSelectMode);
           }}
           onHide={(hide) => {
             const ids = Array.from(selectedIds);
@@ -478,11 +489,20 @@ export function AstrophotoGrid({
               return r;
             });
           }}
+          onDate={(day) => {
+            const ids = Array.from(selectedIds);
+            runAction(async () => {
+              const r = await setAstrophotosDate(ids, day);
+              if (r.ok) exitSelectMode();
+              return r;
+            });
+          }}
         />
       ) : null}
 
       {editing ? (
         <AstrophotoEditModal
+          key={editing.id}
           photo={editing}
           albums={albums}
           onClose={() => setEditing(null)}

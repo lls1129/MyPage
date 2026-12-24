@@ -4,6 +4,9 @@ import createMDX from "@next/mdx";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 const nextConfig: NextConfig = {
+  // `npm test` builds into its own folder: that build talks to a stand-in
+  // backend and must never be started as the real site.
+  distDir: process.env.TEST_BUILD ? ".next-test" : ".next",
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   // Thumbnails / grid tiles go through the built-in optimizer
   // (lib/image-url.ts) instead of shipping multi-MB originals to every

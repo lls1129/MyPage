@@ -2,7 +2,8 @@
 
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
-import { applyQuickEdit, requestRenderRepair } from "@/lib/compose/jobs";
+import { applyQuickEdit, makeCopy, requestRenderRepair } from "@/lib/compose/jobs";
+import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
 import Link from "next/link";
 import {
   useEffect,
@@ -25,15 +26,17 @@ import {
 } from "../components/cover-decorations";
 import { Lightbox } from "./Lightbox";
 import { SelectionBar } from "../components/SelectionBar";
+import { announceDeleted, RecentlyDeletedLink } from "../components/DeletedNotice";
+import type { PhotoVersion } from "@/lib/versions";
 import { setGridSort } from "../admin/sort-actions";
 import { PhotoEditModal } from "./PhotoEditModal";
 import { finishedOf } from "@/lib/compose/finished";
 import {
   togglePhotoHidden,
-  deletePhoto,
   deletePhotos,
   setPhotosHidden,
   setPhotosAlbum,
+  setPhotosDate,
   swapPhotoOrder,
   reorderPhotos,
   convertPhotoToAstrophoto,
@@ -62,6 +65,8 @@ export function PhotoGrid({
   albums = [],
   albumId,
   initialSort = "uploaded",
+  deletedCount = 0,
+  versions = {},
 }: {
   /** Site-wide order (app_settings photos_sort) — visitors see it too. */
   initialSort?: SortMode;
@@ -71,10 +76,17 @@ export function PhotoGrid({
   /** When set, the "+ upload" pill pre-selects this album so uploads
    *  from inside an album default to that album, not uncategorized. */
   albumId?: string;
+  /** Admin: how many photos are waiting in "recently deleted". */
+  deletedCount?: number;
+  /** Photos with more than one version (lib/versions.ts). */
+  versions?: Record<string, PhotoVersion[]>;
 }) {
   const router = useRouter();
   const [tag, setTag] = useState<string>("all");
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  // The photo in the viewer. It is remembered by its id, because the list
+  // can change underneath it (a copy comes in, another photo is deleted);
+  // `at` is its place, for when the photo itself is gone from the list.
+  const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
   const [editing, setEditing] = useState<Photo | null>(null);
   // Default-on when ?show=all is in the URL — used by the upload
   // editor's "view in album" deep link so admin lands on a page
@@ -181,6 +193,17 @@ export function PhotoGrid({
     return list;
   }, [tagFiltered, sortMode]);
 
+  const openIdx = useMemo(() => {
+    if (!open || filtered.length === 0) return null;
+    const i = filtered.findIndex((p) => p.id === open.id);
+    return i >= 0 ? i : Math.min(open.at, filtered.length - 1);
+  }, [open, filtered]);
+
+  // Nothing left to show (the album's only photo was hidden): closed for good.
+  useEffect(() => {
+    if (open && filtered.length === 0) setOpen(null);
+  }, [open, filtered]);
+
   // Deep link: /photos?photo=<id> (and album pages) opens the lightbox
   // on that photo — used by the lightbox "share" button. Read once on
   // mount, then mirror the open photo back into the URL with
@@ -192,7 +215,7 @@ export function PhotoGrid({
     const id = new URLSearchParams(window.location.search).get("photo");
     if (!id) return;
     const i = filtered.findIndex((p) => p.id === id);
-    if (i >= 0) setOpenIdx(i);
+    if (i >= 0) setOpen({ id, at: i });
   }, [filtered]);
   useEffect(() => {
     if (!deepLinkRead.current) return;
@@ -203,6 +226,20 @@ export function PhotoGrid({
     if (url.href !== window.location.href)
       window.history.replaceState(window.history.state, "", url.href);
   }, [openIdx, filtered]);
+
+  function openVersion(id: string) {
+    const here = photos.find((p) => p.id === id);
+    if (!here) {
+      // It lives in another album; /photos forwards there.
+      router.push(`/photos?photo=${encodeURIComponent(id)}`);
+      return;
+    }
+    if (!filtered.includes(here)) {
+      setTag("all");
+      if (here.hidden) setShowHidden(true);
+    }
+    setOpen({ id, at: openIdx ?? 0 });
+  }
 
   // Lookup map for resolving per-photo decoration fallback to the
   // photo's album. Computed once per `albums` change.
@@ -218,15 +255,15 @@ export function PhotoGrid({
 
   function chooseTag(next: string) {
     setTag(next);
-    setOpenIdx(null);
+    setOpen(null);
   }
 
-  function runAction(fn: () => Promise<{ ok: boolean; error?: string }>) {
+  function runAction(fn: () => Promise<{ ok: true } | { ok: boolean; error?: string }>) {
     startTransition(async () => {
       setActionError(null);
       const result = await fn();
       if (!result.ok) {
-        setActionError(result.error ?? "Action failed.");
+        setActionError(("error" in result && result.error) || "Action failed.");
         return;
       }
       // Hiding / moving / deleting can change an album's auto-picked
@@ -248,10 +285,37 @@ export function PhotoGrid({
     runAction(() => applyQuickEdit("photo", photo.id, { rotate: "right" }));
   }
 
+  function remove(ids: string[], what: string, after?: () => void) {
+    runAction(async () => {
+      const r = await deletePhotos(ids);
+      if (!r.ok) return r;
+      announceDeleted(r.undoable ? { kind: "photo", ids, what } : null);
+      after?.();
+      return r;
+    });
+  }
+
   function onDelete(photo: Photo) {
-    if (!confirm(`Delete this photo? "${photo.caption || "untitled"}"`)) return;
-    runAction(() => deletePhoto(photo.id));
-    if (openIdx !== null) setOpenIdx(null);
+    if (!confirm(deleteQuestion(`“${photo.caption || "untitled"}”`, canUndoDelete(photo)))) return;
+    remove([photo.id], "1 photo");
+    setOpen(null);
+  }
+
+  // Another version of the same photo, opened in the editor right away.
+  function onCopy(photo: Photo) {
+    startTransition(async () => {
+      setActionError(null);
+      try {
+        const copy = await makeCopy("photo", photo.id);
+        router.refresh();
+        setEditing(copy);
+        // Copied from the open viewer: it moves on to the copy as soon as
+        // that is in the list.
+        if (openIdx !== null) setOpen({ id: copy.id, at: openIdx });
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : "couldn’t make a copy.");
+      }
+    });
   }
 
   function onConvertToAstro(photo: Photo) {
@@ -344,6 +408,7 @@ export function PhotoGrid({
               ))}
             </select>
           </label>
+          <RecentlyDeletedLink count={deletedCount} />
           {actionError ? (
             <span className="text-xs text-pink-600 font-semibold">
               {actionError}
@@ -431,11 +496,12 @@ export function PhotoGrid({
             ];
             runAction(() => reorderPhotos(orderedIds));
           }}
-          onOpen={(i) => setOpenIdx(i)}
+          onOpen={(i) => setOpen({ id: filtered[i].id, at: i })}
           onEdit={onEdit}
           onToggleHidden={onToggleHidden}
           onRotateLeft={onRotateLeft}
           onRotateRight={onRotateRight}
+          onCopy={onCopy}
           onDelete={onDelete}
           busy={pending}
         />
@@ -472,20 +538,10 @@ export function PhotoGrid({
           }}
           onClear={exitSelectMode}
           onDelete={() => {
-            if (
-              !window.confirm(
-                `Delete ${selectedIds.size} photo${
-                  selectedIds.size === 1 ? "" : "s"
-                }? This can't be undone.`
-              )
-            )
-              return;
             const ids = Array.from(selectedIds);
-            runAction(async () => {
-              const r = await deletePhotos(ids);
-              if (r.ok) exitSelectMode();
-              return { ok: r.ok, error: r.error };
-            });
+            const what = `${ids.length} photo${ids.length === 1 ? "" : "s"}`;
+            if (!window.confirm(deleteQuestion(what, photos.some(canUndoDelete)))) return;
+            remove(ids, what, exitSelectMode);
           }}
           onHide={(hide) => {
             const ids = Array.from(selectedIds);
@@ -503,6 +559,14 @@ export function PhotoGrid({
               return { ok: r.ok, error: r.error };
             });
           }}
+          onDate={(day) => {
+            const ids = Array.from(selectedIds);
+            runAction(async () => {
+              const r = await setPhotosDate(ids, day);
+              if (r.ok) exitSelectMode();
+              return r;
+            });
+          }}
         />
       ) : null}
 
@@ -512,20 +576,25 @@ export function PhotoGrid({
           albums={albums}
           index={openIdx}
           isAdmin={isAdmin}
-          onClose={() => setOpenIdx(null)}
-          onChange={setOpenIdx}
+          onClose={() => setOpen(null)}
+          onChange={(i) => setOpen({ id: filtered[i].id, at: i })}
           onEdit={onEdit}
           onToggleHidden={onToggleHidden}
           onRotateLeft={onRotateLeft}
           onRotateRight={onRotateRight}
+          onCopy={onCopy}
           onConvertToAstro={onConvertToAstro}
           onDelete={onDelete}
           busy={pending}
+          paused={editing !== null}
+          versions={versions}
+          onOpenVersion={openVersion}
         />
       ) : null}
 
       {editing ? (
         <PhotoEditModal
+          key={editing.id}
           photo={editing}
           albums={albums}
           onClose={() => setEditing(null)}
@@ -582,6 +651,7 @@ function MasonryGrid({
   onToggleHidden,
   onRotateLeft,
   onRotateRight,
+  onCopy,
   onDelete,
   busy,
 }: {
@@ -605,6 +675,7 @@ function MasonryGrid({
   onToggleHidden: (p: Photo) => void;
   onRotateLeft: (p: Photo) => void;
   onRotateRight: (p: Photo) => void;
+  onCopy: (p: Photo) => void;
   onDelete: (p: Photo) => void;
   busy: boolean;
 }) {
@@ -659,6 +730,7 @@ function MasonryGrid({
                 onToggleHidden={() => onToggleHidden(photo)}
                 onRotateLeft={() => onRotateLeft(photo)}
                 onRotateRight={() => onRotateRight(photo)}
+                onCopy={() => onCopy(photo)}
                 onDelete={() => onDelete(photo)}
                 busy={busy}
               />
@@ -695,6 +767,7 @@ function PhotoTile({
   onToggleHidden,
   onRotateLeft,
   onRotateRight,
+  onCopy,
   onDelete,
   busy,
 }: {
@@ -722,6 +795,7 @@ function PhotoTile({
   onToggleHidden: () => void;
   onRotateLeft: () => void;
   onRotateRight: () => void;
+  onCopy: () => void;
   onDelete: () => void;
   busy: boolean;
 }) {
@@ -769,6 +843,7 @@ function PhotoTile({
         (draggable ? " cursor-grab active:cursor-grabbing" : "")
       }
       style={{ aspectRatio: effectiveAspect }}
+      data-photo-id={photo.id}
       draggable={draggable}
       onDragStart={
         draggable
@@ -914,6 +989,9 @@ function PhotoTile({
           </IconBtn>
           <IconBtn label="edit" onClick={onEdit} disabled={busy}>
             ✎
+          </IconBtn>
+          <IconBtn label="make a copy to edit" onClick={onCopy} disabled={busy}>
+            ⧉
           </IconBtn>
           <IconBtn
             label={photo.hidden ? "show" : "hide"}

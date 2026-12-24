@@ -3,7 +3,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { slugify } from "@/lib/supabase/albums";
+import { slugify } from "@/lib/slug";
 
 // Create a new pet row. Returns the new id so the client can
 // optimistically focus the just-created card / open it for editing.
@@ -102,8 +102,7 @@ export async function setPetHidden(id: string, hidden: boolean) {
   return { ok: true as const };
 }
 
-// Soft-delete by stamping removed_at. Keeps the row recoverable for
-// a follow-up trash / undo UI if we ever want one.
+// Moves the pet to "recently deleted" (/admin/deleted).
 export async function deletePet(id: string) {
   await requireAdmin();
   if (!id) return { ok: false as const, error: "missing pet id" };

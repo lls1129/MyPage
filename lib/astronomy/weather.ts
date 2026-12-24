@@ -40,9 +40,10 @@ export async function fetchTonightWeather(
 }
 
 /**
- * Pull the next ~24 hours of forecast for the parameters that matter to
- * astronomy: cloud cover, humidity (proxy for transparency), wind (proxy for
- * seeing), precipitation probability, and temperature.
+ * Hour-by-hour forecast from the running hour until `endISO`, for the
+ * parameters that matter to astronomy: cloud cover, humidity (proxy for
+ * transparency), wind (proxy for seeing), precipitation probability, and
+ * temperature.
  */
 export async function fetchHourlyForecast(
   location: Location,
@@ -58,11 +59,14 @@ export async function fetchHourlyForecast(
       // 3 days so we always have at least the next 48 hours available
       // regardless of what time of day the page was loaded.
       `&forecast_days=3` +
-      `&timezone=${encodeURIComponent(location.timezone)}`;
+      `&timezone=${encodeURIComponent(location.timezone)}` +
+      // Plain moments. The default is clock times without a zone, which
+      // the server would read in its own zone (hours off on Vercel).
+      `&timeformat=unixtime`;
     const res = await fetch(url, { next: { revalidate: 600 } });
     if (!res.ok) return [];
     const data = await res.json();
-    const times: string[] = data?.hourly?.time ?? [];
+    const times: number[] = data?.hourly?.time ?? [];
     const cloud: number[] = data?.hourly?.cloud_cover ?? [];
     const hum: number[] = data?.hourly?.relative_humidity_2m ?? [];
     const wind: number[] = data?.hourly?.wind_speed_10m ?? [];
@@ -74,11 +78,10 @@ export async function fetchHourlyForecast(
 
     const out: HourlyForecast[] = [];
     for (let i = 0; i < times.length; i++) {
-      // Open-Meteo returns local-ISO without offset; treat as the location's tz.
-      const t = new Date(times[i]).getTime();
+      const t = times[i] * 1000;
       if (Number.isNaN(t)) continue;
-      if (t < start || t > end) continue;
-      const date = new Date(times[i]);
+      if (t + 60 * 60_000 <= start || t > end) continue;
+      const date = new Date(t);
       out.push({
         iso: date.toISOString(),
         hourLabel: date.toLocaleTimeString("en-US", {

@@ -1,6 +1,7 @@
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 import { createAdminClient, isAdminConfigured } from "./admin";
+import { isLive } from "@/lib/deleted";
 
 export type Photo = {
   id: string;
@@ -46,6 +47,8 @@ export type Photo = {
   rendered_key?: string | null;
   rendered_w?: number | null;
   rendered_h?: number | null;
+  // Set while the photo is in "recently deleted" (migration 0032).
+  removed_at?: string | null;
 };
 
 // resolveDecoration lives in app/components/cover-decorations.ts —
@@ -86,7 +89,8 @@ function classifyError(error: { code?: string; message: string }): PhotosResult 
   return { kind: "error", message: error.message };
 }
 
-// Public listing — RLS hides hidden rows.
+// Public listing — RLS hides hidden and deleted rows. (Lists select * and
+// drop deleted rows here, which also works before the column exists.)
 export async function listPhotos(): Promise<PhotosResult> {
   const { configured } = readSupabaseEnv();
   if (!configured) return { kind: "unconfigured" };
@@ -98,13 +102,14 @@ export async function listPhotos(): Promise<PhotosResult> {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) return classifyError(error);
-    return { kind: "ok", photos: (data ?? []) as Photo[] };
+    return { kind: "ok", photos: ((data ?? []) as Photo[]).filter(isLive) };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
   }
 }
 
-// Admin listing — bypasses RLS via service role, returns hidden rows too.
+// Admin listing — bypasses RLS via service role, returns hidden rows too
+// (not the recently deleted ones: lib/supabase/deleted.ts lists those).
 // Caller is responsible for verifying the user is actually admin.
 export async function listAllPhotosAsAdmin(): Promise<PhotosResult> {
   if (!isAdminConfigured()) return { kind: "unconfigured" };
@@ -115,7 +120,7 @@ export async function listAllPhotosAsAdmin(): Promise<PhotosResult> {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) return classifyError(error);
-    return { kind: "ok", photos: (data ?? []) as Photo[] };
+    return { kind: "ok", photos: ((data ?? []) as Photo[]).filter(isLive) };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
   }
@@ -178,6 +183,7 @@ export async function fetchPhotosByIds(
       .in("id", ids);
     if (error || !data) return map;
     for (const row of data) {
+      if (!isLive(row)) continue;
       map.set(row.id, {
         ...row,
         photo_ids: row.photo_ids ?? [],

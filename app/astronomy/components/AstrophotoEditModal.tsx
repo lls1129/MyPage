@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
 import { updateAstrophotoMeta } from "../admin-actions";
-import { Composer } from "../../components/composer/Composer";
+import { Composer } from "../../components/composer/LazyComposer";
+import { DateField } from "../../components/DateField";
 import { photoEditsFromRow } from "@/lib/compose/spec";
 import { refreshFinishedPicture } from "@/lib/compose/jobs";
 import { lockBodyScroll } from "@/lib/scroll-lock";
@@ -55,10 +56,6 @@ export function AstrophotoEditModal({
 
   if (!mounted) return null;
 
-  const initialDate = photo.taken_at
-    ? new Date(photo.taken_at).toISOString().slice(0, 10)
-    : "";
-
   return createPortal(
     <div
       className="fixed inset-0 z-[110] bg-skynavy-900/85 backdrop-blur-sm flex items-center justify-center p-4"
@@ -103,7 +100,7 @@ export function AstrophotoEditModal({
 
           <Field name="object_name" label="object" defaultValue={photo.object_name} required />
           <Field name="caption" label="caption" defaultValue={photo.caption} />
-          <Field name="taken_at" label="taken on" defaultValue={initialDate} placeholder="2026-04-15" />
+          <DateField takenAt={photo.taken_at} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {FIELDS.map((f) => (

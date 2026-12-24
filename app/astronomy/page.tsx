@@ -17,9 +17,10 @@ import SunCalc from "suncalc";
 import { fetchTonightWeather, fetchHourlyForecast } from "@/lib/astronomy/weather";
 import { pickRecommendation } from "@/lib/astronomy/recommendation";
 import { listAstrophotos, listAllAstrophotosAsAdmin } from "@/lib/supabase/astrophotos";
-import { listAlbumsWithCovers, listAlbums } from "@/lib/supabase/albums";
+import { listAlbums, withCovers } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
+import { countDeleted } from "@/lib/supabase/deleted";
 import { LocationPicker } from "./LocationPicker";
 import { TimeSlider } from "./components/TimeSlider";
 import { WeatherGrid } from "./components/WeatherGrid";
@@ -28,6 +29,7 @@ import { DeepSkyPanel } from "./components/DeepSkyPanel";
 import { AstrophotoGrid } from "./components/AstrophotoGrid";
 import { IssPanel } from "./components/IssPanel";
 import { parseBortle } from "@/lib/astronomy/bortle";
+import { ATLAS_YEAR, fetchSkyBrightness } from "@/lib/astronomy/sky-brightness";
 import { issPassesFor } from "@/lib/astronomy/iss";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AstrophotoAlbumAdmin } from "./components/AstrophotoAlbumAdmin";
@@ -52,8 +54,32 @@ export default async function AstronomyPage(
     name: pickFirst(sp?.name),
   });
 
-  const bortle = parseBortle(pickFirst(sp?.sky));
   const now = new Date();
+  // Everything that has to be fetched starts now and runs side by side. The
+  // forecast always spans 48 hours from now, whenever the page is loaded.
+  const fetched = Promise.all([
+    fetchSkyBrightness(location),
+    fetchTonightWeather(location),
+    fetchHourlyForecast(
+      location,
+      now.toISOString(),
+      new Date(now.getTime() + 48 * 60 * 60_000).toISOString()
+    ),
+    getGridSort("astrophotos"),
+    getCurrentAdmin().then(async (admin) => {
+      const isAdmin = Boolean(admin);
+      return Promise.all([
+        isAdmin,
+        isAdmin ? listAllAstrophotosAsAdmin() : listAstrophotos(),
+        listAlbums("astrophotos", isAdmin),
+        isAdmin ? countDeleted("astrophoto") : 0,
+      ]);
+    }),
+    // ISS prediction: network + ~13k SGP4 steps.
+    issPassesFor(location.lat, location.lon, now),
+  ]);
+
+  const bortle = parseBortle(pickFirst(sp?.sky));
   const sky = tonightSky(now, location);
 
   // Snapshot range: 30 min before sunset → next sunrise + 30 min, every 30 min.
@@ -101,6 +127,10 @@ export default async function AstronomyPage(
   // the moon's illumination × the fraction of the dark window it's
   // above the horizon (a full moon that sets early is much less of a
   // problem than one that stays up all night).
+  const [atlasSky, weather, hourly, gridSort, pictures, iss] = await fetched;
+  const [isAdmin, astrophotosResult, astrophotoAlbums, deletedCount] = pictures;
+  // How faint a target can be: the visitor's own word first, then the atlas.
+  const maxMag = bortle?.dsoMaxMag ?? atlasSky?.faintest ?? 10;
   const dark = darkWindowTonight(now, location);
   let topTargets: ReturnType<typeof computeTonightDSOs> = [];
   let photographicCount = 0;
@@ -131,8 +161,7 @@ export default async function AstronomyPage(
     }
     const ranked = computeTonightDSOs(now, location, dark, {
       minPeakAlt: 25,
-      // Sky class (if set) decides how faint a target can be.
-      maxMag: bortle ? bortle.dsoMaxMag : 10,
+      maxMag,
       moonIllumination: ill,
       moonAboveHorizonFraction: moonAboveFrac,
     });
@@ -141,38 +170,15 @@ export default async function AstronomyPage(
       (r) =>
         r.peakAltDeg >= 35 &&
         r.dso.mag !== null &&
-        r.dso.mag < (bortle ? bortle.dsoMaxMag : 10)
+        r.dso.mag < maxMag
     ).length;
   }
 
-  // Kick off the ISS prediction (network + ~13k SGP4 steps) in
-  // parallel with the weather fetches below.
-  const issPromise = issPassesFor(location.lat, location.lon, now);
-  const weather = await fetchTonightWeather(location);
-  // Forecast spans a fixed 48 hours from "now" at the user's location,
-  // regardless of when the page was loaded — so the table looks the
-  // same size at 8pm or at midnight, not shrinking as the next sunrise
-  // approaches.
-  const forecastStart = now;
-  const forecastEnd = new Date(now.getTime() + 48 * 60 * 60_000);
-  const hourly = await fetchHourlyForecast(
-    location,
-    forecastStart.toISOString(),
-    forecastEnd.toISOString()
-  );
-  const admin = await getCurrentAdmin();
-  const isAdmin = Boolean(admin);
-  const [astrophotosResult, astrophotoAlbumsWithCovers, astrophotoAlbums] =
-    await Promise.all([
-      isAdmin ? listAllAstrophotosAsAdmin() : listAstrophotos(),
-      listAlbumsWithCovers("astrophotos", isAdmin),
-      listAlbums("astrophotos", isAdmin),
-    ]);
   const allAstrophotos =
     astrophotosResult.kind === "ok" ? astrophotosResult.astrophotos : [];
   const astrophotos = allAstrophotos.filter((a) => !a.album_id);
+  const astrophotoAlbumsWithCovers = withCovers(astrophotoAlbums, allAstrophotos);
   const rec = pickRecommendation(sky, weather);
-  const iss = await issPromise;
 
   const cloudLabel =
     weather.cloudCoverPct === null
@@ -188,12 +194,21 @@ export default async function AstronomyPage(
         </h1>
         <p className="text-ink/80 text-sm mt-3 max-w-prose">
           live snapshot — sun/moon via SunCalc, planets via astronomy-engine,
-          weather via Open-Meteo. drag the slider to walk through tonight, or
-          hit refresh in the picker for fresh data.
+          weather via Open-Meteo, sky brightness via the{" "}
+          <a
+            href="https://djlorenz.github.io/astronomy/lp/"
+            target="_blank"
+            rel="noreferrer"
+            className="text-pink-600 underline decoration-pink-200 underline-offset-2 hover:decoration-pink-400"
+          >
+            light pollution atlas {ATLAS_YEAR}
+          </a>{" "}
+          by David Lorenz. drag the slider to walk through tonight, or hit
+          refresh in the picker for fresh data.
         </p>
       </header>
 
-      <LocationPicker current={location} bortle={bortle?.bortle ?? null} />
+      <LocationPicker current={location} bortle={bortle?.bortle ?? null} sky={atlasSky} />
 
       {/* Dark navy panel */}
       <section className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-6 md:p-8 flex flex-col gap-8">
@@ -252,9 +267,11 @@ export default async function AstronomyPage(
         skyNote={
           bortle
             ? `bortle ${bortle.bortle} · ${bortle.label} — naked eye to ~mag ${bortle.nelm}, targets brighter than mag ${bortle.dsoMaxMag}`
-            : null
+            : atlasSky
+              ? `${describeSky(atlasSky.times)} — naked eye to ~mag ${atlasSky.nakedEye.toFixed(1)}, targets brighter than mag ${atlasSky.faintest}`
+              : null
         }
-        magCutoff={bortle ? bortle.dsoMaxMag : 10}
+        magCutoff={maxMag}
         location={location}
       />
 
@@ -308,16 +325,22 @@ export default async function AstronomyPage(
               <p className="label text-lavender-600">uncategorized</p>
             ) : null}
             <AstrophotoGrid
-          initialSort={await getGridSort("astrophotos")}
+              initialSort={gridSort}
               astrophotos={astrophotos}
               isAdmin={isAdmin}
               albums={astrophotoAlbums}
+              deletedCount={deletedCount}
             />
           </div>
         ) : null}
       </section>
     </PageShell>
   );
+}
+
+function describeSky(times: number): string {
+  if (times < 1.1) return "the sky here is as dark as it gets";
+  return `city lights make the sky here ${times < 10 ? times.toFixed(1) : Math.round(times)}× as bright as a natural night`;
 }
 
 function Metric({

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { applyQuickEdit } from "@/lib/compose/jobs";
+import { applyQuickEdit, makeCopy } from "@/lib/compose/jobs";
+import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
+import { announceDeleted } from "../../../components/DeletedNotice";
 import { useRouter } from "next/navigation";
 import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import type { Album } from "@/lib/supabase/albums";
@@ -21,7 +23,8 @@ export function AdminBar({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [editing, setEditing] = useState(false);
+  // This astrophoto, or a copy that was just made of it.
+  const [editing, setEditing] = useState<Astrophoto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
@@ -37,14 +40,27 @@ export function AdminBar({
   }
 
   function onDelete() {
-    if (!confirm(`Delete "${photo.object_name || "untitled"}"?`)) return;
+    if (!confirm(deleteQuestion(`“${photo.object_name || "untitled"}”`, canUndoDelete(photo)))) return;
     start(async () => {
+      setError(null);
       const result = await deleteAstrophoto(photo.id);
       if (!result.ok) {
-        setError(result.error ?? "Delete failed.");
+        setError(result.error);
         return;
       }
+      if (result.undoable) announceDeleted({ kind: "astrophoto", ids: [photo.id], what: "1 astrophoto" });
       router.push("/astronomy");
+    });
+  }
+
+  function onCopy() {
+    start(async () => {
+      setError(null);
+      try {
+        setEditing(await makeCopy("astrophoto", photo.id));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "couldn’t make a copy.");
+      }
     });
   }
 
@@ -76,8 +92,11 @@ export function AdminBar({
         <Btn onClick={() => run(() => applyQuickEdit("astrophoto", photo.id, { rotate: "right" }))} disabled={pending}>
           ↷ rotate
         </Btn>
-        <Btn onClick={() => setEditing(true)} disabled={pending}>
+        <Btn onClick={() => setEditing(photo)} disabled={pending}>
           ✎ edit
+        </Btn>
+        <Btn onClick={onCopy} disabled={pending}>
+          ⧉ make a copy
         </Btn>
         <Btn
           onClick={() => run(() => toggleAstrophotoHidden(photo.id, !photo.hidden))}
@@ -98,9 +117,14 @@ export function AdminBar({
 
       {editing ? (
         <AstrophotoEditModal
-          photo={photo}
+          key={editing.id}
+          photo={editing}
           albums={albums}
-          onClose={() => setEditing(false)}
+          onClose={() => {
+            setEditing(null);
+            // After editing a copy, look at the copy.
+            if (editing.id !== photo.id) router.push(`/astronomy/photo/${editing.id}`);
+          }}
         />
       ) : null}
     </>

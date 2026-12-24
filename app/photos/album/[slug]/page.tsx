@@ -6,9 +6,11 @@ import {
   listPhotos,
   listAllPhotosAsAdmin,
 } from "@/lib/supabase/photos";
-import { getAlbumBySlug, listAlbums } from "@/lib/supabase/albums";
+import { listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
+import { countDeleted } from "@/lib/supabase/deleted";
+import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "../../PhotoGrid";
 import { PhotoAlbumPageAdminWrapper } from "./PhotoAlbumPageAdminWrapper";
 
@@ -25,18 +27,17 @@ export default async function PhotoAlbumPage(
   const slug = params.slug;
   const admin = await getCurrentAdmin();
   const isAdmin = Boolean(admin);
-  // Admin still needs to load hidden albums so they can unhide them.
-  const album = await getAlbumBySlug("photos", slug, isAdmin);
-  if (!album) notFound();
-
-  const [result, allAlbums] = await Promise.all([
+  const [result, allAlbums, sort, deletedCount] = await Promise.all([
     isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
+    // With the hidden ones for the admin, who has to be able to unhide them.
     listAlbums("photos", isAdmin),
+    getGridSort("photos"),
+    isAdmin ? countDeleted("photo") : 0,
   ]);
-  const photos =
-    result.kind === "ok"
-      ? result.photos.filter((p) => p.album_id === album.id)
-      : [];
+  const album = allAlbums.find((a) => a.slug === slug);
+  if (!album) notFound();
+  const allPhotos = result.kind === "ok" ? result.photos : [];
+  const photos = allPhotos.filter((p) => p.album_id === album.id);
 
   return (
     <PageShell>
@@ -68,11 +69,13 @@ export default async function PhotoAlbumPage(
 
       {photos.length > 0 ? (
         <PhotoGrid
-          initialSort={await getGridSort("photos")}
+          initialSort={sort}
           photos={photos}
           isAdmin={isAdmin}
           albums={allAlbums}
           albumId={album.id}
+          deletedCount={deletedCount}
+          versions={versionsOf("photo", photos, allPhotos, allAlbums)}
         />
       ) : (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">

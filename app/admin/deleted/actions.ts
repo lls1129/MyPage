@@ -1,0 +1,111 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/auth";
+import { picturesIn } from "@/lib/blog";
+import type { DeletedKind } from "@/lib/deleted";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  destroyDeletedPictures,
+  filesStillInUse,
+  removeUploadedFile,
+  restorePictures,
+} from "@/lib/supabase/pictures";
+import { freeSlug } from "@/lib/supabase/posts";
+
+type Result = { ok: true } | { ok: false; error: string };
+type Admin = ReturnType<typeof createAdminClient>;
+
+function readIds(ids: unknown): string[] {
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && x !== "") : [];
+}
+
+/** Put deleted things back where they were. */
+export async function restoreDeleted(kind: DeletedKind, rawIds: string[]): Promise<Result> {
+  await requireAdmin();
+  const ids = readIds(rawIds);
+  if (ids.length === 0) return { ok: false, error: "nothing selected" };
+  const admin = createAdminClient();
+  let r: Result;
+  if (kind === "photo" || kind === "astrophoto") {
+    r = await restorePictures(admin, kind, ids);
+  } else if (kind === "pet") {
+    const { error } = await admin.from("pets").update({ removed_at: null }).in("id", ids);
+    r = error ? { ok: false, error: error.message } : { ok: true };
+  } else if (kind === "post") {
+    r = await restorePosts(admin, ids);
+  } else {
+    return { ok: false, error: "unknown kind" };
+  }
+  if (r.ok) revalidatePath("/", "layout");
+  return r;
+}
+
+/** Really delete things that are already in "recently deleted". */
+export async function deleteForever(kind: DeletedKind, rawIds: string[]): Promise<Result> {
+  await requireAdmin();
+  const ids = readIds(rawIds);
+  if (ids.length === 0) return { ok: false, error: "nothing selected" };
+  const admin = createAdminClient();
+  let r: Result;
+  if (kind === "photo" || kind === "astrophoto") {
+    r = await destroyDeletedPictures(admin, kind, ids);
+  } else if (kind === "pet") {
+    r = await destroyDeletedPets(admin, ids);
+  } else if (kind === "post") {
+    r = await destroyDeletedPosts(admin, ids);
+  } else {
+    return { ok: false, error: "unknown kind" };
+  }
+  if (r.ok) revalidatePath("/admin/deleted");
+  return r;
+}
+
+async function restorePosts(admin: Admin, ids: string[]): Promise<Result> {
+  const { data, error } = await admin.from("blog_posts").select("id,slug").in("id", ids);
+  if (error) return { ok: false, error: error.message };
+  for (const post of data ?? []) {
+    // Its address may have gone to another post in the meantime.
+    const slug = await freeSlug(admin, post.slug as string, post.id as string);
+    const { error: e } = await admin.from("blog_posts").update({ removed_at: null, slug }).eq("id", post.id as string);
+    if (e) return { ok: false, error: e.message };
+  }
+  return { ok: true };
+}
+
+async function destroyDeletedPosts(admin: Admin, ids: string[]): Promise<Result> {
+  const { data, error } = await admin
+    .from("blog_posts")
+    .select("id,body")
+    .in("id", ids)
+    .not("removed_at", "is", null);
+  if (error) return { ok: false, error: error.message };
+  const posts = data ?? [];
+  const urls = posts.flatMap((p) => picturesIn((p.body as string) ?? ""));
+  const keep = await filesStillInUse(admin, urls, { table: "blog_posts", ids: posts.map((p) => p.id as string) });
+  for (const post of posts) {
+    const { error: e } = await admin.from("blog_posts").delete().eq("id", post.id as string);
+    if (e) return { ok: false, error: e.message };
+  }
+  // Only pictures that were uploaded for a post; the library is its own thing.
+  for (const url of urls) if (!keep.has(url) && /\/photos\/blog\//.test(url)) await removeUploadedFile(admin, url);
+  return { ok: true };
+}
+
+async function destroyDeletedPets(admin: Admin, ids: string[]): Promise<Result> {
+  const { data: pets, error } = await admin
+    .from("pets")
+    .select("id,image_url")
+    .in("id", ids)
+    .not("removed_at", "is", null);
+  if (error) return { ok: false, error: error.message };
+  const urls = (pets ?? []).map((p) => p.image_url as string | null).filter((u): u is string => !!u);
+  const keep = await filesStillInUse(admin, urls, { table: "pets", ids: (pets ?? []).map((p) => p.id as string) });
+  for (const pet of pets ?? []) {
+    const { error: e } = await admin.from("pets").delete().eq("id", pet.id as string);
+    if (e) return { ok: false, error: e.message };
+    // The pet's photo album is an ordinary album and stays.
+    if (pet.image_url && !keep.has(pet.image_url as string)) await removeUploadedFile(admin, pet.image_url as string);
+  }
+  return { ok: true };
+}

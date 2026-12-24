@@ -1,14 +1,16 @@
-import { posts } from "@/content/blog/posts";
+import { listPosts } from "@/lib/supabase/posts";
 import { siteUrl } from "@/lib/site-url";
 
 // RSS 2.0 feed of the blog (newest first).
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function GET() {
+export async function GET() {
+  const posts = await listPosts();
+  // Better no answer than an empty feed: readers simply ask again later.
+  if (!posts) return new Response("try again later", { status: 503, headers: { "Retry-After": "600" } });
   const base = siteUrl();
-  const items = [...posts]
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
+  const items = posts
     .map(
       (p) => `    <item>
       <title>${esc(p.title)}</title>

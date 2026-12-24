@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Album, CoverHistoryEntry } from "@/lib/supabase/albums";
-import { Composer } from "./composer/Composer";
+import { slugify } from "@/lib/slug";
+import { Composer } from "./composer/LazyComposer";
 import { RenderWorker } from "./composer/RenderWorker";
 import { albumEditsFromRow } from "@/lib/compose/spec";
 import { applyQuickEdit } from "@/lib/compose/jobs";
@@ -225,7 +226,7 @@ export function AlbumPageAdmin({
           setError(res.error);
         } else {
           // slug regenerated — navigate to the new URL.
-          const newSlug = slugifyForRedirect(trimmed);
+          const newSlug = slugify(trimmed);
           router.replace(`${parentHref}/album/${newSlug}`);
         }
       } catch (e) {
@@ -917,16 +918,4 @@ function SizeRow({
       })}
     </div>
   );
-}
-
-// Local copy of the slug helper so we can predict the new URL after a
-// rename and navigate to it. Mirrors lib/supabase/albums slugify().
-function slugifyForRedirect(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
 }

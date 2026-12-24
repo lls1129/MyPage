@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { pathOnThisSite } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
 // Magic-link redirect lands here. We exchange the code for a session cookie,
@@ -6,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") || "/admin";
+  const next = pathOnThisSite(url.searchParams.get("next"));
 
   if (!code) {
     return NextResponse.redirect(

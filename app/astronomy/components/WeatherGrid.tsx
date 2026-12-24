@@ -68,9 +68,11 @@ export function WeatherGrid({
   if (hours.length === 0) return null;
 
   const nowTs = new Date(nowISO).getTime();
-  const nowIdx = hours.findIndex(
-    (h) => Math.abs(new Date(h.iso).getTime() - nowTs) < 30 * 60_000
-  );
+  // The running hour.
+  const nowIdx = hours.findIndex((h) => {
+    const start = new Date(h.iso).getTime();
+    return start <= nowTs && nowTs < start + 60 * 60_000;
+  });
 
   return (
     <div className="rounded-md bg-skynavy-900/40 border border-skynavy-500 p-3 md:p-4">

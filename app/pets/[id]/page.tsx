@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../../components/PageShell";
 import { getPet } from "@/lib/supabase/pets";
-import { getAlbumById, listAlbums } from "@/lib/supabase/albums";
+import { listAlbums } from "@/lib/supabase/albums";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
@@ -25,18 +25,17 @@ export async function generateMetadata(
 export default async function PetPage(props: PageProps<"/pets/[id]">) {
   const { id } = await props.params;
   const isAdmin = Boolean(await getCurrentAdmin());
-  const pet = await getPet(id, isAdmin);
+  const [pet, result, allAlbums, sort] = await Promise.all([
+    getPet(id, isAdmin),
+    isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
+    listAlbums("photos", isAdmin),
+    getGridSort("photos"),
+  ]);
   if (!pet) notFound();
 
-  const album = pet.album_id ? await getAlbumById(pet.album_id, isAdmin) : null;
-  const [result, allAlbums] = album
-    ? await Promise.all([
-        isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
-        listAlbums("photos", isAdmin),
-      ])
-    : [null, []];
+  const album = allAlbums.find((a) => a.id === pet.album_id) ?? null;
   const photos =
-    album && result?.kind === "ok"
+    album && result.kind === "ok"
       ? result.photos.filter((p) => p.album_id === album.id)
       : [];
 
@@ -93,7 +92,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
         </div>
       ) : photos.length > 0 ? (
         <PhotoGrid
-          initialSort={await getGridSort("photos")}
+          initialSort={sort}
           photos={photos}
           isAdmin={isAdmin}
           albums={allAlbums}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
 import Link from "next/link";
 import { PageShell } from "../../../components/PageShell";
+import { requireAdminPage } from "@/lib/auth";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { listAlbums } from "@/lib/supabase/albums";
 import { UploadForm } from "./UploadForm";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function UploadAstrophotoPage(
   props: PageProps<"/admin/astrophotos/upload">
 ) {
+  await requireAdminPage();
   const params = await props.searchParams;
   const error = typeof params?.error === "string" ? params.error : undefined;
   const status = typeof params?.status === "string" ? params.status : undefined;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listPhotos, type Photo } from "@/lib/supabase/photos";
 import { DEFAULT_LOCATION } from "@/lib/astronomy/location";
 import { finishedOf } from "@/lib/compose/finished";
+import { dayInZone, photoDateLabel, photoDay } from "@/lib/photo-date";
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 
 // "On this day": a photo taken (or, without EXIF, uploaded) on today's
@@ -10,23 +11,9 @@ import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 // older than a month, picked by the date so it stays put all day and
 // changes tomorrow. Renders nothing when there's nothing to show.
 
-const TZ = DEFAULT_LOCATION.timezone;
 const MIN_AGE_DAYS = 30;
 
-function ymd(d: Date): { y: number; m: number; d: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(d);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  return { y: get("year"), m: get("month"), d: get("day") };
-}
-
-function photoDate(p: Photo): Date {
-  return new Date(p.taken_at ?? p.created_at);
-}
+const dateOf = (p: Photo) => p.taken_at ?? p.created_at;
 
 // Small stable hash so the pick is the same all day.
 function hash(s: string): number {
@@ -38,32 +25,27 @@ function hash(s: string): number {
 export type Memory = { photo: Photo; kind: "this-day" | "memory"; yearsAgo: number };
 
 export function pickMemory(photos: Photo[], now: Date): Memory | null {
-  const today = ymd(now);
+  const today = dayInZone(now, DEFAULT_LOCATION.timezone);
   const seed = `${today.y}-${today.m}-${today.d}`;
   const visible = photos.filter((p) => !p.hidden);
 
-  const sameDay = visible.filter((p) => {
-    const t = ymd(photoDate(p));
-    return t.m === today.m && t.d === today.d && t.y < today.y;
+  const sameDay = visible.flatMap((photo) => {
+    const day = photoDay(dateOf(photo));
+    return day && day.m === today.m && day.d === today.d && day.y < today.y
+      ? [{ photo, yearsAgo: today.y - day.y }]
+      : [];
   });
   if (sameDay.length > 0) {
-    const photo = sameDay[hash(seed) % sameDay.length];
-    return { photo, kind: "this-day", yearsAgo: today.y - ymd(photoDate(photo)).y };
+    return { ...sameDay[hash(seed) % sameDay.length], kind: "this-day" };
   }
 
   const cutoff = now.getTime() - MIN_AGE_DAYS * 86_400_000;
   const older = visible
-    .filter((p) => photoDate(p).getTime() < cutoff)
+    .filter((p) => Date.parse(dateOf(p)) < cutoff)
     .sort((a, b) => (a.id < b.id ? -1 : 1));
   if (older.length === 0) return null;
   const photo = older[hash(seed) % older.length];
   return { photo, kind: "memory", yearsAgo: 0 };
-}
-
-function longDate(d: Date): string {
-  return d
-    .toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" })
-    .toLowerCase();
 }
 
 export async function MemoryStrip() {
@@ -74,7 +56,7 @@ export async function MemoryStrip() {
   const { photo, kind, yearsAgo } = memory;
   const pic = finishedOf(photo);
   if (!pic) return null;
-  const when = longDate(photoDate(photo));
+  const when = photoDateLabel(dateOf(photo), "short")?.toLowerCase();
 
   return (
     <Link

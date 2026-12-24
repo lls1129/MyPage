@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageShell } from "../components/PageShell";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
-import { listAlbumsWithCovers, listAlbums } from "@/lib/supabase/albums";
+import { listAlbums, withCovers } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
+import { countDeleted } from "@/lib/supabase/deleted";
+import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "./PhotoGrid";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AlbumAdmin } from "./AlbumAdmin";
@@ -22,11 +24,13 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
   const deepLinkId = typeof sp.photo === "string" ? sp.photo : null;
   const admin = await getCurrentAdmin();
   const isAdmin = Boolean(admin);
-  const [result, albumsWithCovers, allAlbums] = await Promise.all([
+  const [result, allAlbums, sort, deletedCount] = await Promise.all([
     isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
-    listAlbumsWithCovers("photos", isAdmin),
     listAlbums("photos", isAdmin),
+    getGridSort("photos"),
+    isAdmin ? countDeleted("photo") : 0,
   ]);
+  const albumsWithCovers = withCovers(allAlbums, result.kind === "ok" ? result.photos : []);
   // Uncategorized = photos with no album_id. Album-assigned photos
   // render on their own /photos/album/[slug] pages.
   const uncategorized =
@@ -87,10 +91,12 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
             <p className="label text-lavender-600">uncategorized</p>
           ) : null}
           <PhotoGrid
-          initialSort={await getGridSort("photos")}
+            initialSort={sort}
             photos={uncategorized}
             isAdmin={isAdmin}
             albums={allAlbums}
+            deletedCount={deletedCount}
+            versions={versionsOf("photo", uncategorized, result.photos, allAlbums)}
           />
         </section>
       ) : null}

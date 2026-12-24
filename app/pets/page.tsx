@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/PageShell";
 import { listPets, listAllPetsAsAdmin } from "@/lib/supabase/pets";
+import { countDeleted } from "@/lib/supabase/deleted";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { PetsGrid } from "./PetsGrid";
 
@@ -14,7 +15,10 @@ export const dynamic = "force-dynamic";
 export default async function PetsPage() {
   const admin = await getCurrentAdmin();
   const isAdmin = admin !== null;
-  const result = isAdmin ? await listAllPetsAsAdmin() : await listPets();
+  const [result, deletedCount] = await Promise.all([
+    isAdmin ? listAllPetsAsAdmin() : listPets(),
+    isAdmin ? countDeleted("pet") : 0,
+  ]);
   const pets = result.kind === "ok" ? result.pets : [];
 
   return (
@@ -40,7 +44,7 @@ export default async function PetsPage() {
           {result.message}
         </p>
       ) : (
-        <PetsGrid pets={pets} isAdmin={isAdmin} />
+        <PetsGrid pets={pets} isAdmin={isAdmin} deletedCount={deletedCount} />
       )}
     </PageShell>
   );

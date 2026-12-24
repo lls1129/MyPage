@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "pretest": "npm install --prefix tests --no-audit --no-fund --loglevel=error",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.1.1",
@@ -22,6 +24,8 @@
     "next": "16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "satellite.js": "7.1.0",
     "suncalc": "^1.9.0",
     "three": "^0.184.0",

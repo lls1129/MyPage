@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Album } from "@/lib/supabase/albums";
-import { createClient } from "@/lib/supabase/browser";
+import { sendToStorage } from "@/lib/supabase/browser";
 import {
   extension,
   isImageFile,
@@ -83,13 +83,7 @@ export function CoverUploader({
       if (!sign.ok) throw new Error(sign.error);
 
       setStatus("uploading…");
-      const supabase = createClient();
-      const { error: upErr } = await supabase.storage
-        .from(astro ? "astrophotos" : "photos")
-        .uploadToSignedUrl(sign.path, sign.token, upFile, {
-          contentType: upFile.type,
-        });
-      if (upErr) throw new Error(upErr.message);
+      await sendToStorage(astro ? "astrophotos" : "photos", sign, upFile);
 
       if (alsoSave) {
         setStatus("saving metadata…");

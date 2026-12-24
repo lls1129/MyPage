@@ -1,33 +1,30 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { BioPicture } from "../components/BioPicture";
+import { Markdown } from "../components/Markdown";
 import { PageShell } from "../components/PageShell";
+import { getCurrentAdmin } from "@/lib/supabase/server";
+import { getBio } from "@/lib/supabase/settings";
 
 export const metadata: Metadata = {
   title: "bio · my world",
   description: "a little about who's behind this corner of the internet",
 };
 
-const HIGHLIGHTS = [
-  { label: "writes about", text: "soft systems & quiet skies" },
-  { label: "currently", text: "santa clara, pacific time" },
-  { label: "loving", text: "milk-tea afternoons & long walks" },
-];
+export const dynamic = "force-dynamic";
 
-const LINKS = [
-  { label: "github", href: "#" },
-  { label: "letterboxd", href: "#" },
-  { label: "email", href: "#" },
-];
+export default async function BioPage() {
+  const [bio, admin] = await Promise.all([getBio(), getCurrentAdmin()]);
+  const links = bio.links.filter((l) => l.href);
+  const unfinished = bio.links.filter((l) => !l.href).map((l) => l.label);
 
-export default function BioPage() {
   return (
     <PageShell>
       <article className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-10 lg:gap-14 mt-4">
-        {/* Side column — avatar, highlights, links */}
+        {/* Side column — picture, facts, links */}
         <aside className="flex flex-col items-center lg:items-start gap-6 lg:sticky lg:top-8 self-start">
           <div className="relative">
-            <div className="w-32 h-32 rounded-full bg-pink-100 border-2 border-white shadow-soft flex items-center justify-center font-script text-pink-800 text-5xl">
-              ✿
-            </div>
+            <BioPicture url={bio.picture} className="w-32 h-32 border-2 border-white shadow-soft text-5xl" />
             <span
               aria-hidden
               className="absolute -top-2 -right-1 font-script text-pink-400 text-2xl"
@@ -42,66 +39,60 @@ export default function BioPage() {
             </span>
           </div>
 
-          <dl className="flex flex-col gap-4 w-full max-w-[240px] lg:max-w-none">
-            {HIGHLIGHTS.map((h) => (
-              <div key={h.label}>
-                <dt className="label text-pink-600">{h.label}</dt>
-                <dd className="text-ink/90 text-sm font-medium mt-1">{h.text}</dd>
-              </div>
-            ))}
-          </dl>
+          {bio.facts.length > 0 ? (
+            <dl className="flex flex-col gap-4 w-full max-w-[240px] lg:max-w-none">
+              {bio.facts.map((f, i) => (
+                <div key={i}>
+                  <dt className="label text-pink-600">{f.label}</dt>
+                  <dd className="text-ink/90 text-sm font-medium mt-1 break-words">{f.text}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
 
-          <ul className="flex flex-wrap gap-2 w-full">
-            {LINKS.map((l) => (
-              <li key={l.label}>
-                <a
-                  href={l.href}
-                  className="lift inline-flex items-center rounded-pill px-3 py-1.5 text-xs font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
-                >
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          {links.length > 0 ? (
+            <ul className="flex flex-wrap justify-center lg:justify-start gap-2 w-full">
+              {links.map((l, i) => (
+                <li key={i}>
+                  <a
+                    href={l.href}
+                    {...(l.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "me noreferrer" })}
+                    className="lift inline-flex items-center rounded-pill px-3 py-1.5 text-xs font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {admin ? (
+            <div className="flex flex-col items-center lg:items-start gap-2">
+              <Link
+                href="/admin/bio"
+                className="lift rounded-pill bg-pink-200 text-white border border-pink-200 hover:border-pink-400 px-4 py-1.5 text-sm font-semibold"
+              >
+                ✎ edit this page
+              </Link>
+              {unfinished.length > 0 ? (
+                <p className="text-[11px] text-lavender-600 max-w-[240px] text-center lg:text-left">
+                  {unfinished.join(", ")} {unfinished.length === 1 ? "has" : "have"} no address yet, so visitors
+                  don’t see {unfinished.length === 1 ? "it" : "them"}.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </aside>
 
         {/* Main editorial column */}
-        <section className="max-w-[640px]">
+        <section className="max-w-[640px] min-w-0">
           <p className="label text-lavender-600 mb-2">about ✦</p>
-          <h1 className="font-script text-pink-600 text-[40px] md:text-[56px] leading-none">
-            hi, i&apos;m here
+          <h1 className="font-script text-pink-600 text-[40px] md:text-[56px] leading-none break-words">
+            {bio.greeting}
           </h1>
 
-          <div className="mt-8">
-            <p className="font-serif text-ink/90 text-[17px] leading-[1.8] mb-5">
-              this is a small corner of the internet that i made for myself —
-              part scrapbook, part observatory, part kitchen. i grew up
-              somewhere between long bus rides and the kind of skies that make
-              you want to keep looking up.
-            </p>
-
-            <p className="font-serif text-ink/90 text-[17px] leading-[1.8] mb-5">
-              by day i write code. by evening i collect things: receipts from
-              tiny restaurants, the names of constellations i can&apos;t quite
-              remember, photos of the same flowers in different lights. this
-              site is where those collections live.
-            </p>
-
-            <blockquote className="font-serif italic text-pink-800 border-l-2 border-pink-200 pl-5 my-8 text-[18px] leading-relaxed">
-              if a place is worth remembering, it&apos;s worth a pin and a
-              sentence.
-            </blockquote>
-
-            <p className="font-serif text-ink/90 text-[17px] leading-[1.8] mb-5">
-              you&apos;ll find a 3d earth and moon you can drop pins on, an
-              album of photos that keeps getting longer, a tiny astronomy hub
-              for figuring out what to look for tonight, and a meal picker for
-              the days when deciding feels like work.
-            </p>
-
-            <p className="font-serif text-ink/90 text-[17px] leading-[1.8]">
-              thanks for visiting ✿ stay as long as you like.
-            </p>
+          <div className="mt-8 break-words">
+            <Markdown>{bio.text}</Markdown>
           </div>
 
           <div

@@ -21,7 +21,7 @@ import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getShellSettings } from "@/lib/supabase/settings";
 import { listPhotos } from "@/lib/supabase/photos";
 import { listAlbums } from "@/lib/supabase/albums";
-import { posts } from "@/content/blog/posts";
+import { listPosts } from "@/lib/supabase/posts";
 import { EditorSandbox, PhotoDemo, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 
@@ -54,7 +54,7 @@ export default async function WhatsNewPage() {
   const clean = visible.filter((p) => (p.cover_overlays?.length ?? 0) === 0);
   const sandboxPhoto =
     clean.find((p) => (p.width ?? 0) >= (p.height ?? 0) && (p.width ?? 0) > 0) ?? clean[0] ?? visible[0] ?? null;
-  const latest = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1))[0] ?? null;
+  const latest = (await listPosts())?.[0] ?? null;
 
   const jumps: [string, string][] = [
     ["#styles", "styles"],

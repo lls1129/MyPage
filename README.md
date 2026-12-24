@@ -44,12 +44,18 @@ instead of crashing. Optional seed data: `supabase/seed_*.sql`.
 mail scanners pre-open links and burn them). The Supabase email
 template must include `{{ .Token }}`.
 
-Checks before pushing:
+Checks before pushing (Google Chrome has to be installed):
 
 ```bash
-npx tsc --noEmit -p .   # types
-npm run build           # production build
+npm test                          # everything, one or two minutes
+npm test -- --only=photos --list  # one part, with every single check
 ```
+
+`npm test` builds the site and uses it like a person would, in a real
+browser, against a made-up database in memory (`tests/`). It can't reach
+the real Supabase project. Pictures of failures land in `tests/output`.
+On a computer that is busy with other things it takes longer, but the
+result is the same.
 
 ---
 
@@ -69,7 +75,8 @@ lib/
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
 supabase/migrations/        numbered SQL, applied by hand
-content/blog/               MDX posts + posts.ts manifest
+content/blog/               the first post, for when there is no posts table
+tests/                      automatic checks (`npm test`)
 ```
 
 Conventions worth keeping:
@@ -83,6 +90,10 @@ Conventions worth keeping:
 - **Writes** are server actions that call `await requireAdmin()` first,
   write with the service-role client, then `revalidatePath(...)`.
   Return `{ ok: true } | { ok: false, error }` rather than throwing.
+- **Admin pages** (`app/admin/**`) start with `await requireAdminPage()`:
+  a page can't count on the layout around it or on `proxy.ts`.
+  (`tests/unit/admin-only.test.mjs` fails when a page or an action
+  forgets its check.)
 - **Uploads** never stream through the server (Vercel caps bodies at
   ~4.5 MB): a server action signs an upload URL, the browser uploads
   straight to Storage (after `toWebSafeImage`, which turns HEIC/TIFF into
@@ -94,6 +105,28 @@ Conventions worth keeping:
   with `lockBodyScroll()` (ref-counted) in a mount-only effect.
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
   visibility…) live in the `app_settings` table (`lib/supabase/settings.ts`).
+  So does everything on the bio page (`lib/bio.ts`, edited at `/admin/bio`).
+- **Deleting** a photo, astrophoto, pet or post only stamps it with
+  `removed_at`. `/admin/deleted` brings it back or deletes it for good;
+  files are removed only then, and only when nothing else uses them
+  (`filesStillInUse` in `lib/supabase/pictures.ts`). Tell the admin with
+  `announceDeleted(…)`, which shows the note with “undo”.
+- **Versions of a photo** are simply several photos with the same
+  `image_url` (`lib/versions.ts`); “make a copy” adds one. Uploading the
+  same file twice is fine too: that gives two separate originals.
+- **Dates** of photos are days in the site's own time zone, whoever looks:
+  use `lib/photo-date.ts`, never `toLocaleDateString`.
+- **Blog posts** are Markdown in the `blog_posts` table, written at
+  `/admin/blog`. Text is rendered by `app/components/Markdown.tsx`, which
+  lets no HTML through.
+- **How dark the sky is** comes from David Lorenz's light pollution atlas
+  (`lib/astronomy/sky-brightness.ts`). He asks sites to show his numbers
+  (mag/arcsec²) and not to turn them into Bortle classes; the Bortle menu
+  is the visitor's own estimate.
+- **Speed**: ask the database for everything a page needs at once
+  (`Promise.all`), and load what only the admin needs on demand (such as
+  `composer/LazyComposer.tsx`, `sendToStorage`). `tests/site/rounds.mjs`
+  and `weight.mjs` fail when a page gets slower or heavier.
 - **Styles / themes** (`lib/theme.ts`, `app/components/theme/`): the 🎨
   picker in the nav sets a colour theme, handwriting + body font, corners
   and an ambient effect. Visitors' picks live in `mw_*` cookies (so the
@@ -135,7 +168,10 @@ Say you want a **/music** page.
    drop policy if exists music_public_read on music;
    create policy music_public_read on music
      for select to anon, authenticated using (hidden = false);
-   -- writes go through the service-role client (bypasses RLS)
+   -- Supabase doesn't open new tables by itself (since October 2026).
+   -- Writes go through the service-role client, which bypasses RLS.
+   grant select on music to anon, authenticated;
+   grant all on music to service_role;
    ```
 
    Run it in the SQL editor.
@@ -184,8 +220,9 @@ Say you want a **/music** page.
      match with `m(...)`, render a `Group`).
    - Images: render with `optimizedSrc(url, width)`.
 
-7. **Check**: `npx tsc --noEmit -p .`, `npm run build`, try it at phone
-   width (375 px) — no sideways scrolling, tap targets ≥ 24 px.
+7. **Check**: add the page to `PAGES` in `tests/site/pages.mjs` and to the
+   limits in `weight.mjs` and `rounds.mjs`, run `npm test`, and try it at
+   phone width (375 px) — no sideways scrolling, tap targets ≥ 24 px.
 
 ---
 
@@ -195,9 +232,15 @@ Vercel builds every push to `main`.
 
 1. Vercel → Project → Settings → **Environment Variables**: add the four
    values from the table above (Production + Preview).
-2. Run any new migrations in Supabase **before** pushing code that uses
-   them.
-3. Image optimization runs on Vercel automatically (thumbnails are cached
+2. Run any new migrations in Supabase, best **before** pushing code that
+   uses them, and raise `LAST_RUN` in `tests/before-sql/before.mjs`. (Until
+   they have been run, that suite checks that the site works without them.)
+3. Every push runs `npm test` on GitHub (`.github/workflows/checks.yml`).
+   To have Vercel wait for it: Project → Settings → Build and Deployment →
+   **Deployment Checks** → Add Checks → GitHub → `checks`. A push to `main`
+   is then built as always, but the old version stays online until the
+   checks have passed. (“Force Promote” on the deployment skips them.)
+4. Image optimization runs on Vercel automatically (thumbnails are cached
    for 31 days; storage file names never change).
 
 ### Connecting your own domain

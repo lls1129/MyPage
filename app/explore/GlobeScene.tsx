@@ -4,29 +4,19 @@
 // chunk (next/dynamic, no SSR) so the page shell, pin list and controls
 // render and respond before ~1 MB of 3D code has downloaded and parsed.
 
-import { Suspense, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, OrbitControls, Stars, useTexture } from "@react-three/drei";
+import { Html, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import type { Pin, PinBody } from "@/lib/supabase/pins";
 import type { PinDisplayMode } from "@/lib/supabase/settings";
 import { optimizedSrc } from "@/lib/image-url";
 import { TYPE_COLORS, TYPE_GLYPHS } from "./pin-style";
+import { SURFACES } from "./surfaces";
 
 export type GlobePin = { pin: Pin; selected: boolean; isDraft: boolean; thumbUrl: string | null };
 
-export default function GlobeScene({
-  body,
-  onBodyClick,
-  pins,
-  display,
-  onSelectPin,
-  popup,
-  controlsRef,
-  autoRotate,
-  dragSpeed,
-  focusPin,
-}: {
+export type GlobeProps = {
   body: PinBody;
   onBodyClick: (point: [number, number, number]) => void;
   pins: GlobePin[];
@@ -39,7 +29,20 @@ export default function GlobeScene({
   autoRotate: boolean;
   dragSpeed: number;
   focusPin: Pin | null;
-}) {
+};
+
+export default function GlobeScene({
+  body,
+  onBodyClick,
+  pins,
+  display,
+  onSelectPin,
+  popup,
+  controlsRef,
+  autoRotate,
+  dragSpeed,
+  focusPin,
+}: GlobeProps) {
   return (
     <Canvas
       flat
@@ -53,10 +56,8 @@ export default function GlobeScene({
       <ambientLight intensity={1.0} />
       <directionalLight position={[5, 2, 5]} intensity={3.0} />
       <Stars radius={50} depth={20} count={1500} factor={3} saturation={0} fade speed={0.5} />
-      <Suspense fallback={null}>
-        <BodySphere textureUrl="/textures/earth.jpg" visible={body === "earth"} onSurfaceClick={onBodyClick} />
-        <BodySphere textureUrl="/textures/moon.jpg" visible={body === "moon"} onSurfaceClick={onBodyClick} />
-      </Suspense>
+      <BodySphere body="earth" visible={body === "earth"} onSurfaceClick={onBodyClick} />
+      <BodySphere body="moon" visible={body === "moon"} onSurfaceClick={onBodyClick} />
       {pins.map(({ pin, selected, isDraft, thumbUrl }) =>
         display === "card" ? (
           <PinCard
@@ -88,17 +89,59 @@ export default function GlobeScene({
   );
 }
 
+async function loadTexture(src: string): Promise<THREE.Texture> {
+  const image = new Image();
+  image.src = src;
+  await image.decode(); // off the main thread, so the page doesn't stutter
+  const texture = new THREE.Texture(image);
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** What a body looks like: its small built-in map at first, then the real
+ *  one. That is fetched when the body is first shown, and tried a few times
+ *  because a phone's connection comes and goes. */
+function useSurface(body: PinBody, visible: boolean): THREE.Texture | null {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const [complete, setComplete] = useState(false);
+  useEffect(() => {
+    if (!visible || complete) return;
+    let stopped = false;
+    (async () => {
+      const small = await loadTexture(SURFACES[body].small);
+      if (stopped) return;
+      setTexture(small);
+      for (const seconds of [0, 5, 30]) {
+        await new Promise((r) => setTimeout(r, seconds * 1000));
+        if (stopped) return;
+        const full = await loadTexture(SURFACES[body].full).catch(() => null);
+        if (stopped) return;
+        if (full) {
+          setTexture(full);
+          setComplete(true);
+          return;
+        }
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [body, visible, complete]);
+  return texture;
+}
+
 function BodySphere({
-  textureUrl,
+  body,
   visible,
   onSurfaceClick,
 }: {
-  textureUrl: string;
+  body: PinBody;
   visible: boolean;
   onSurfaceClick: (point: [number, number, number]) => void;
 }) {
-  const texture = useTexture(textureUrl);
-  texture.anisotropy = 8;
+  const texture = useSurface(body, visible);
+  if (!texture) return null;
   return (
     <mesh
       visible={visible}

@@ -3,12 +3,12 @@
 // Live "try it" pieces for the temporary what's-new tour (page.tsx).
 // Each one drives the real feature, not a mock-up.
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Photo } from "@/lib/supabase/photos";
 import type { Album } from "@/lib/supabase/albums";
 import { Lightbox } from "@/app/photos/Lightbox";
+import { Composer } from "@/app/components/composer/LazyComposer";
 import { finishedOf } from "@/lib/compose/finished";
 import { photoEditsFromRow } from "@/lib/compose/spec";
 import { useFavorites } from "@/lib/favorites";
@@ -103,12 +103,6 @@ export function QuickJump() {
     </div>
   );
 }
-
-// The editor is admin-only and fairly large: load it on demand.
-const Composer = dynamic(() => import("@/app/components/composer/Composer").then((m) => m.Composer), {
-  ssr: false,
-  loading: () => <p className="text-sm text-ink/60">loading the editor…</p>,
-});
 
 /** Admin: the real photo editor on a real photo, in sandbox mode —
  *  every tool works, nothing can be saved. Opened on request because the

@@ -4,7 +4,7 @@ import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/browser";
+import { sendToStorage } from "@/lib/supabase/browser";
 import {
   extension,
   isImageFile,
@@ -12,6 +12,8 @@ import {
 } from "@/lib/upload-utils";
 import { signPhotoUpload } from "@/app/admin/photos/upload/actions";
 import type { Pet } from "@/lib/supabase/pets";
+import { deleteQuestion } from "@/lib/deleted";
+import { announceDeleted, RecentlyDeletedLink } from "../components/DeletedNotice";
 import {
   createPet,
   updatePet,
@@ -28,9 +30,12 @@ import {
 export function PetsGrid({
   pets,
   isAdmin,
+  deletedCount = 0,
 }: {
   pets: Pet[];
   isAdmin: boolean;
+  /** Admin: how many are waiting in "recently deleted". */
+  deletedCount?: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -62,6 +67,7 @@ export function PetsGrid({
           >
             {addingOpen ? "× close" : "+ add a pet"}
           </button>
+          <RecentlyDeletedLink count={deletedCount} />
           {error ? (
             <span className="text-xs text-pink-600 font-semibold">
               {error}
@@ -99,9 +105,12 @@ export function PetsGrid({
               runAction(() => setPetHidden(pet.id, !pet.hidden))
             }
             onDelete={() => {
-              if (!window.confirm(`Delete ${pet.name}? This can be undone in the database.`))
-                return;
-              runAction(() => deletePet(pet.id));
+              if (!window.confirm(deleteQuestion(pet.name, true))) return;
+              runAction(async () => {
+                const r = await deletePet(pet.id);
+                if (r.ok) announceDeleted({ kind: "pet", ids: [pet.id], what: pet.name });
+                return r;
+              });
             }}
             onUpdate={(patch) => runAction(() => updatePet({ id: pet.id, ...patch }))}
             onImage={(url) =>
@@ -436,13 +445,7 @@ function PetImageButton({
       const upFile = await toWebSafeImage(file);
       const sign = await signPhotoUpload(extension(upFile.name));
       if (!sign.ok) throw new Error(sign.error);
-      const supabase = createClient();
-      const { error: upErr } = await supabase.storage
-        .from("photos")
-        .uploadToSignedUrl(sign.path, sign.token, upFile, {
-          contentType: upFile.type,
-        });
-      if (upErr) throw new Error(upErr.message);
+      await sendToStorage("photos", sign, upFile);
       onUploaded(sign.publicUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

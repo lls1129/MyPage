@@ -28,6 +28,10 @@ import { applyQuickEdit } from "@/lib/compose/jobs";
 import { useRouter } from "next/navigation";
 import { finishedOf } from "@/lib/compose/finished";
 import { toggleFavorite, useFavorites } from "@/lib/favorites";
+import { photoDateLabel } from "@/lib/photo-date";
+import { lockBodyScroll } from "@/lib/scroll-lock";
+import type { PhotoVersion } from "@/lib/versions";
+import { VersionStrip } from "../components/VersionStrip";
 
 const SLIDE_MS = 4500;
 
@@ -42,9 +46,13 @@ export function Lightbox({
   onToggleHidden,
   onRotateLeft,
   onRotateRight,
+  onCopy,
   onConvertToAstro,
   onDelete,
   busy,
+  paused = false,
+  versions,
+  onOpenVersion,
   albumLink,
   autoPlay = false,
 }: {
@@ -61,9 +69,15 @@ export function Lightbox({
   onToggleHidden?: (photo: Photo) => void;
   onRotateLeft?: (photo: Photo) => void;
   onRotateRight?: (photo: Photo) => void;
+  onCopy?: (photo: Photo) => void;
   onConvertToAstro?: (photo: Photo) => void;
   onDelete?: (photo: Photo) => void;
   busy?: boolean;
+  /** An editor is open on top: leave the keyboard to it and hold still. */
+  paused?: boolean;
+  /** Photos with more than one version, by original file. */
+  versions?: Record<string, PhotoVersion[]>;
+  onOpenVersion?: (id: string) => void;
   albumLink?: { href: string; label: string };
   /** Start the slideshow as soon as the viewer opens. */
   autoPlay?: boolean;
@@ -128,10 +142,10 @@ export function Lightbox({
   // navigation restarts the countdown (the effect re-runs on index).
   const [playing, setPlaying] = useState(autoPlay);
   useEffect(() => {
-    if (!playing || photos.length < 2) return;
+    if (!playing || paused || photos.length < 2) return;
     const t = window.setTimeout(goNext, SLIDE_MS);
     return () => window.clearTimeout(t);
-  }, [playing, index, photos.length, goNext]);
+  }, [playing, paused, index, photos.length, goNext]);
   // Warm the next picture so the slide change doesn't flash.
   useEffect(() => {
     const next = photos[(index + 1) % photos.length];
@@ -143,6 +157,7 @@ export function Lightbox({
   }, [index, photos]);
 
   useEffect(() => {
+    if (paused) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft") goPrev();
@@ -153,13 +168,10 @@ export function Lightbox({
       }
     }
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose, goPrev, goNext]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose, goPrev, goNext, paused]);
+  // Shared, counted lock: the editor on top takes its own.
+  useEffect(() => lockBodyScroll(), []);
 
   if (!photo || !mounted) return null;
 
@@ -176,14 +188,7 @@ export function Lightbox({
     : "";
   const matBgClass = isSolidFrame ? frameMatBgFor(decor.frame) : "";
 
-  const date = photo.taken_at ?? photo.created_at;
-  const dateLabel = date
-    ? new Date(date).toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
+  const dateLabel = photoDateLabel(photo.taken_at ?? photo.created_at);
 
   return createPortal(
     <div
@@ -346,9 +351,16 @@ export function Lightbox({
             </div>
           ) : null}
 
+          <VersionStrip
+            versions={versions?.[photo.image_url]}
+            currentId={photo.id}
+            onOpen={onOpenVersion}
+            dark
+          />
+
           <ShareSaveRow photo={photo} />
 
-          {isAdmin && (onEdit || onToggleHidden || onRotateLeft || onRotateRight || onConvertToAstro || onDelete) ? (
+          {isAdmin && (onEdit || onToggleHidden || onRotateLeft || onRotateRight || onCopy || onConvertToAstro || onDelete) ? (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-cream/10">
               {onRotateLeft ? (
                 <ActionBtn onClick={() => onRotateLeft(photo)} disabled={busy}>
@@ -363,6 +375,11 @@ export function Lightbox({
               {onEdit ? (
                 <ActionBtn onClick={() => onEdit(photo)} disabled={busy}>
                   ✎ edit
+                </ActionBtn>
+              ) : null}
+              {onCopy ? (
+                <ActionBtn onClick={() => onCopy(photo)} disabled={busy}>
+                  ⧉ make a copy
                 </ActionBtn>
               ) : null}
               {onToggleHidden ? (

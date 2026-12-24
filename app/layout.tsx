@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Quicksand, Caveat, Noto_Serif_TC, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
+import { Quicksand, Caveat, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
 import { cookies } from "next/headers";
 import { getShellSettings } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
+import { PageFade } from "./components/PageFade";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -17,15 +18,6 @@ const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
   weight: ["500", "700"],
-});
-
-// Traditional Chinese serif for the divination stick / formal labels.
-// CJK fonts are large so we skip preload — they'll load on demand.
-const notoSerifTC = Noto_Serif_TC({
-  variable: "--font-noto-serif-tc",
-  weight: ["500", "700"],
-  preload: false,
-  display: "swap",
 });
 
 // Optional fonts from the style picker. Not preloaded: the browser only
@@ -87,7 +79,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${quicksand.variable} ${caveat.variable} ${notoSerifTC.variable} ${dancing.variable} ${shadows.variable} ${nunito.variable} ${lora.variable}`}
+      className={`${quicksand.variable} ${caveat.variable} ${dancing.variable} ${shadows.variable} ${nunito.variable} ${lora.variable}`}
       data-theme={style.theme}
       data-script-font={style.script}
       data-body-font={style.body}
@@ -104,6 +96,7 @@ export default async function RootLayout({
       <body className="min-h-screen">
         {children}
         <EffectsLayer />
+        <PageFade />
       </body>
     </html>
   );

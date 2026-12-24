@@ -1,10 +1,9 @@
-// Sky darkness (Bortle scale) for the astronomy page.
-//
-// There is no free, keyless light-pollution API (lightpollutionmap.info
-// and the World Atlas tiles need keys or heavy raster lookups), so the
-// sky class is a per-device setting the visitor picks, carried in the
-// URL as ?sky=1..9. It tunes how faint a deep-sky object can be and
-// still make tonight's target list.
+// Sky darkness as the visitor judges it (Bortle scale), for the astronomy
+// page. Normally the sky is looked up for the chosen place
+// (lib/astronomy/sky-brightness.ts); somebody who knows their sky better can
+// pick a class instead. It's kept on their device and carried in the URL as
+// ?sky=1..9, and sets how faint a deep-sky object can be and still make
+// tonight's target list.
 //
 // nelm = naked-eye limiting magnitude (typical, from Bortle 2001).
 // dsoMaxMag = rough integrated-magnitude cutoff for a small telescope /

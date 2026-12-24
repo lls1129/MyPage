@@ -7,7 +7,8 @@ import { listAstrophotos, type Astrophoto } from "@/lib/supabase/astrophotos";
 import { listMeals, listExternalMeals, type Meal } from "@/lib/supabase/meals";
 import { listPins, type Pin } from "@/lib/supabase/pins";
 import { listPets, type Pet } from "@/lib/supabase/pets";
-import { posts, formatDate, type PostMeta } from "@/content/blog/posts";
+import { formatDate, type PostMeta } from "@/content/blog/posts";
+import { searchablePosts } from "@/lib/supabase/posts";
 
 export const metadata: Metadata = {
   title: "search · my world",
@@ -52,13 +53,14 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
   if (q) {
     const m = matcher(q);
-    const [pr, ar, mr, ext, pinr, petr] = await Promise.all([
+    const [pr, ar, mr, ext, pinr, petr, posts] = await Promise.all([
       listPhotos(),
       listAstrophotos(),
       listMeals(),
       listExternalMeals().catch(() => [] as Meal[]),
       listPins(),
       listPets(),
+      searchablePosts(),
     ]);
     photos = (pr.kind === "ok" ? pr.photos : []).filter((p) => m(p.caption, p.tags));
     astro = (ar.kind === "ok" ? ar.astrophotos : []).filter((a) =>
@@ -72,9 +74,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
       );
     pins = (pinr.kind === "ok" ? pinr.pins : []).filter((p) => p.note && m(p.note, p.type, p.body));
     pets = (petr.kind === "ok" ? petr.pets : []).filter((p) => m(p.name, p.breed, p.notes));
-    blog = posts
-      .filter((p) => m(p.title, p.excerpt, p.tags))
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
+    blog = posts.filter((p) => m(p.title, p.excerpt, p.tags, p.body));
   }
 
   const total = photos.length + astro.length + meals.length + pins.length + pets.length + blog.length;

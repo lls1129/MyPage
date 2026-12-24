@@ -41,6 +41,7 @@ create index if not exists external_meal_snapshots_removed_idx
 alter table external_meal_snapshots enable row level security;
 
 drop policy if exists "public can read external snapshots" on external_meal_snapshots;
+drop policy if exists "public can read active external snapshots" on external_meal_snapshots;
 create policy "public can read active external snapshots" on external_meal_snapshots
   for select using (removed_at is null);
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { posts } from "@/content/blog/posts";
+import { listPosts } from "@/lib/supabase/posts";
 
 function shortDate(iso: string): string {
   return new Date(iso + "T00:00:00")
@@ -7,10 +7,9 @@ function shortDate(iso: string): string {
     .toLowerCase();
 }
 
-// Latest post from the blog manifest (newest date first), so new posts
-// show up here automatically.
-export function BlogTile() {
-  const latest = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+// The latest post.
+export async function BlogTile() {
+  const latest = (await listPosts())?.[0];
   return (
     <Link
       href={latest ? `/blog/${latest.slug}` : "/blog"}

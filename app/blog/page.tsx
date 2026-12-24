@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "../components/PageShell";
-import { posts, formatDate } from "@/content/blog/posts";
+import { formatDate } from "@/content/blog/posts";
+import { getCurrentAdmin } from "@/lib/supabase/server";
+import { canWritePosts, listPosts } from "@/lib/supabase/posts";
 
 export const metadata: Metadata = {
   title: "blog · my world",
   description: "soft notes, kept here",
 };
+
+export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 8;
 
@@ -24,10 +28,12 @@ export default async function BlogIndex({
   searchParams: Promise<{ page?: string; tag?: string }>;
 }) {
   const sp = await searchParams;
+  const isAdmin = Boolean(await getCurrentAdmin());
+  const [loaded, canWrite] = await Promise.all([listPosts(isAdmin), isAdmin ? canWritePosts() : false]);
+  const posts = loaded ?? [];
   const allTags = Array.from(new Set(posts.flatMap((p) => p.tags))).sort();
   const tag = sp.tag && allTags.includes(sp.tag) ? sp.tag : null;
-  const sortedAll = [...posts].sort((a, b) => (a.date < b.date ? 1 : -1));
-  const matching = tag ? sortedAll.filter((p) => p.tags.includes(tag)) : sortedAll;
+  const matching = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const requested = Number.parseInt(sp.page ?? "1", 10);
   const page = Number.isFinite(requested)
@@ -52,6 +58,22 @@ export default async function BlogIndex({
         >
           <span aria-hidden>◉</span> subscribe via rss
         </a>
+        {canWrite ? (
+          <div className="flex flex-wrap gap-2 mt-4">
+            <Link
+              href="/admin/blog/edit"
+              className="lift rounded-pill bg-pink-200 text-white border border-pink-200 hover:border-pink-400 px-4 py-1.5 text-sm font-semibold"
+            >
+              ✎ write a post
+            </Link>
+            <Link
+              href="/admin/blog"
+              className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-4 py-1.5 text-sm font-semibold"
+            >
+              all posts &amp; drafts
+            </Link>
+          </div>
+        ) : null}
       </header>
 
       {allTags.length > 1 ? (
@@ -77,6 +99,12 @@ export default async function BlogIndex({
         </nav>
       ) : null}
 
+      {posts.length === 0 ? (
+        <p className="mt-6 text-sm text-ink/75">
+          {loaded ? "nothing here yet ✿" : "the posts couldn’t be loaded just now — please try again in a moment."}
+        </p>
+      ) : null}
+
       <ul className="flex flex-col gap-4 mt-4">
         {sorted.map((post) => (
           <li key={post.slug}>
@@ -86,10 +114,14 @@ export default async function BlogIndex({
             >
               <div className="flex items-baseline justify-between gap-4 flex-wrap">
                 <h2 className="font-serif text-pink-800 text-xl leading-snug">
-                  {post.title}
+                  {post.title || "untitled"}
                 </h2>
                 <span className="text-xs text-lavender-600 font-semibold whitespace-nowrap">
-                  {formatDate(post.date)} · {post.readMinutes} min read
+                  {post.published ? null : (
+                    <span className="rounded-pill bg-amber-100 text-amber-900 px-2 py-[2px] mr-1.5">draft</span>
+                  )}
+                  {post.date ? `${formatDate(post.date)} · ` : ""}
+                  {post.readMinutes} min read
                 </span>
               </div>
               <p className="font-serif text-ink/85 text-[15px] leading-[1.7] mt-2">

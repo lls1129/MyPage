@@ -1,10 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { readSupabaseEnv, getAdminEmail } from "./env";
 
 // Read the current admin user (or null) without throwing when Supabase isn't
-// configured. Use this from layouts that render on every page.
-export async function getCurrentAdmin() {
+// configured. Supabase is asked once per page, however many parts want to know.
+export const getCurrentAdmin = cache(async () => {
   const { configured } = readSupabaseEnv();
   if (!configured) return null;
   const supabase = await createClient();
@@ -15,7 +16,7 @@ export async function getCurrentAdmin() {
   if (!user || !adminEmail) return null;
   if (user.email?.toLowerCase() !== adminEmail) return null;
   return { id: user.id, email: user.email! };
-}
+});
 
 // Server-side Supabase client. v16's `cookies()` is async, so this wrapper is too.
 // Throws if Supabase env vars aren't set — call `readSupabaseEnv().configured`

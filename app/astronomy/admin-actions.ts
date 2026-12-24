@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
-import { slugify } from "@/lib/supabase/albums";
+import { removePictures } from "@/lib/supabase/pictures";
+import { dateChangeFromForm, storedDateFromInput } from "@/lib/photo-date";
+import { slugify } from "@/lib/slug";
 
 // Create a new album in the "astrophotos" library.
 export async function createAstrophotoAlbum(name: string) {
@@ -300,12 +301,8 @@ export async function updateAstrophotoMeta(formData: FormData) {
   const objectName = String(formData.get("object_name") ?? "").trim();
   if (!objectName) return { ok: false, error: "Object name is required." };
 
-  const takenAtRaw = trimOrNull(formData.get("taken_at"));
-  let takenAt: string | null | undefined = undefined;
-  if (takenAtRaw !== null) {
-    const parsed = new Date(takenAtRaw);
-    takenAt = Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-  }
+  const taken = dateChangeFromForm(formData.get("taken_at"), formData.get("taken_at_was"));
+  if (!taken.ok) return { ok: false, error: taken.error };
 
   const albumIdRaw = formData.get("album_id");
   const albumId =
@@ -324,7 +321,7 @@ export async function updateAstrophotoMeta(formData: FormData) {
     location: trimOrNull(formData.get("location")),
     album_id: albumId,
   };
-  if (takenAt !== undefined) update.taken_at = takenAt;
+  if (taken.date !== undefined) update.taken_at = taken.date;
 
   const admin = createAdminClient();
   const { error } = await admin.from("astrophotos").update(update).eq("id", id);
@@ -353,104 +350,11 @@ export async function toggleAstrophotoHidden(id: string, nextHidden: boolean) {
   return { ok: true };
 }
 
-
-
-
-
+// Delete = move to "recently deleted" (/admin/deleted), as for photos.
 export async function deleteAstrophoto(id: string) {
   await requireAdmin();
   if (!id) return { ok: false as const, error: "Missing id." };
-
-  const admin = createAdminClient();
-  const { data: row, error: fetchErr } = await admin
-    .from("astrophotos")
-    .select("image_url, album_id, hidden")
-    .eq("id", id)
-    .maybeSingle();
-  if (fetchErr) return { ok: false as const, error: fetchErr.message };
-
-  let stillCoverFor: string[] = [];
-  let autoShiftedFor: string[] = [];
-
-  if (row?.image_url) {
-    // Pinned cover detection. We preserve cover_image_url so the
-    // pinned cover keeps rendering after the row is gone.
-    try {
-      const { data: pinned } = await admin
-        .from("albums")
-        .select("name")
-        .eq("cover_image_url", row.image_url);
-      if (Array.isArray(pinned)) {
-        for (const a of pinned) stillCoverFor.push(a.name as string);
-      }
-    } catch {
-      // Best-effort.
-    }
-
-    // cover_history detection — preserved as-is, just informs the
-    // storage-keep decision.
-    let inHistory = false;
-    try {
-      const { data: allAlbums } = await admin
-        .from("albums")
-        .select("cover_history");
-      inHistory = Array.isArray(allAlbums)
-        ? allAlbums.some((r) => {
-            const h = Array.isArray(r.cover_history)
-              ? (r.cover_history as { url: string }[])
-              : [];
-            return h.some((e) => e?.url === row.image_url);
-          })
-        : false;
-    } catch {
-      // Best-effort.
-    }
-
-    // Auto-pick impact: only matters for notice text — the row is
-    // about to be deleted anyway, so auto-pick naturally shifts.
-    if (row.album_id && !row.hidden) {
-      try {
-        const { data: album } = await admin
-          .from("albums")
-          .select("name, cover_image_url")
-          .eq("id", row.album_id)
-          .maybeSingle();
-        if (album && !album.cover_image_url) {
-          const { data: latest } = await admin
-            .from("astrophotos")
-            .select("id")
-            .eq("album_id", row.album_id)
-            .eq("hidden", false)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (latest?.id === id) {
-            autoShiftedFor.push(album.name as string);
-          }
-        }
-      } catch {
-        // Best-effort.
-      }
-    }
-
-    // Storage policy mirrors deletePhoto: only purge the file when
-    // nothing references the URL.
-    const referenced = stillCoverFor.length > 0 || inHistory;
-    if (!referenced) {
-      const ref = storageRefFromUrl(row.image_url);
-      if (ref) {
-        await admin.storage.from(ref.bucket).remove([ref.key]);
-      }
-    }
-  }
-
-  await purgeRenderedFor(admin, "astrophoto", id);
-  const { error } = await admin.from("astrophotos").delete().eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
-
-  revalidatePath("/astronomy");
-  revalidatePath(`/astronomy/album/[slug]`, "page");
-  return { ok: true as const, stillCoverFor, autoShiftedFor };
+  return deleteAstrophotos([id]);
 }
 
 // Move an astrophoto row from `astrophotos` into `photos`. The file in
@@ -509,25 +413,26 @@ export async function deleteAstrophotos(ids: string[]) {
   await requireAdmin();
   if (!Array.isArray(ids) || ids.length === 0)
     return { ok: false as const, error: "no astrophotos selected" };
-  let failed = 0;
-  let firstError: string | null = null;
-  for (const id of ids) {
-    // Reuse the single-delete path so storage cleanup + cover
-    // handling stay identical.
-    const r = await deleteAstrophoto(id);
-    if (!r.ok) {
-      failed += 1;
-      if (!firstError) firstError = r.error ?? null;
-    }
-  }
-  return failed === 0
-    ? { ok: true as const }
-    : {
-        ok: false as const,
-        error: `${failed} of ${ids.length} couldn't be deleted${
-          firstError ? `: ${firstError}` : ""
-        }`,
-      };
+  const r = await removePictures(createAdminClient(), "astrophoto", ids);
+  if (r.ok) revalidatePath("/", "layout");
+  return r;
+}
+
+// Bulk "taken on" — see setPhotosDate.
+export async function setAstrophotosDate(ids: string[], day: string | null) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no astrophotos selected" };
+  const taken_at = day === null ? null : storedDateFromInput(String(day));
+  if (day !== null && !taken_at)
+    return { ok: false as const, error: "that isn't a date" };
+  const { error } = await createAdminClient()
+    .from("astrophotos")
+    .update({ taken_at })
+    .in("id", ids);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true as const };
 }
 
 export async function setAstrophotosHidden(ids: string[], hidden: boolean) {

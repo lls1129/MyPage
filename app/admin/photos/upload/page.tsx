@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
 import Link from "next/link";
 import { PageShell } from "../../../components/PageShell";
+import { requireAdminPage } from "@/lib/auth";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { listAlbums } from "@/lib/supabase/albums";
 import { listAllTags } from "@/lib/supabase/photos";
+import { photosCanBeRestored } from "@/lib/supabase/deleted";
 import { UploadForm } from "./UploadForm";
 
 export const metadata: Metadata = {
@@ -16,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function UploadPhotoPage(
   props: PageProps<"/admin/photos/upload">
 ) {
+  await requireAdminPage();
   const params = await props.searchParams;
   const error = typeof params?.error === "string" ? params.error : undefined;
   const status = typeof params?.status === "string" ? params.status : undefined;
@@ -23,9 +26,9 @@ export default async function UploadPhotoPage(
     typeof params?.album === "string" ? params.album : undefined;
 
   const adminReady = isAdminConfigured();
-  const [albums, existingTags] = adminReady
-    ? await Promise.all([listAlbums("photos"), listAllTags()])
-    : [[], []];
+  const [albums, existingTags, undoable] = adminReady
+    ? await Promise.all([listAlbums("photos"), listAllTags(), photosCanBeRestored()])
+    : [[], [], false];
   // Only honor ?album= if it matches a real album id; otherwise default
   // to uncategorized so we don't silently land in nowhere.
   const albumForReturn = albums.find((a) => a.id === albumParam);
@@ -69,6 +72,7 @@ export default async function UploadPhotoPage(
               initialAlbumId={initialAlbumId}
               existingTags={existingTags}
               cancelHref={cancelHref}
+              undoable={undoable}
             />
             </>
           )

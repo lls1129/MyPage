@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/browser";
+import { sendToStorage } from "@/lib/supabase/browser";
 import {
   parseExifInBrowser,
   readImageDimensions,
@@ -15,6 +15,8 @@ import {
 } from "@/lib/upload-utils";
 import { signAstrophotoUpload, insertAstrophotoRow } from "./actions";
 import type { Album } from "@/lib/supabase/albums";
+import { storedDateFromInput } from "@/lib/photo-date";
+import { DateField } from "@/app/components/DateField";
 
 const BUCKET = "astrophotos";
 
@@ -97,13 +99,8 @@ export function UploadForm({
           ? exif
           : await readImageDimensions(upFile);
 
-      // Allow caller to override taken_at via form.
-      const takenAtOverride = trimOrNull(formData.get("taken_at"));
-      let takenAt: string | null = exif.takenAt;
-      if (takenAtOverride) {
-        const parsed = new Date(takenAtOverride);
-        if (!Number.isNaN(parsed.getTime())) takenAt = parsed.toISOString();
-      }
+      // A date typed in the form wins over the one the camera saved.
+      const takenAt = storedDateFromInput(String(formData.get("taken_at") ?? "")) ?? exif.takenAt;
 
       // 2. Get signed upload URL.
       setStageNote("getting upload slot…");
@@ -112,13 +109,7 @@ export function UploadForm({
 
       // 3. Upload directly to Supabase Storage.
       setStageNote("uploading…");
-      const supabase = createClient();
-      const { error: upErr } = await supabase.storage
-        .from(BUCKET)
-        .uploadToSignedUrl(sign.path, sign.token, upFile, {
-          contentType: upFile.type,
-        });
-      if (upErr) throw new Error(upErr.message);
+      await sendToStorage(BUCKET, sign, upFile);
 
       // 4. Insert metadata row.
       setStageNote("saving metadata…");
@@ -211,7 +202,7 @@ export function UploadForm({
 
       <Field name="object_name" label="object" placeholder="m31 — andromeda galaxy" required />
       <Field name="caption" label="caption" placeholder="a sentence about this image" />
-      <Field name="taken_at" label="taken on" placeholder="2026-04-15 (or leave blank — read from EXIF)" />
+      <DateField hint="optional. left empty, the photo keeps the date its camera saved." />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field name="telescope" label="telescope" placeholder="askar 71f" />

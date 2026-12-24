@@ -15,7 +15,7 @@ import {
   saveEdits,
   type VersionInfo,
 } from "@/app/compose-actions";
-import { enqueueRenderJobs } from "@/lib/compose/jobs";
+import { enqueueRenderJobs, makeCopy } from "@/lib/compose/jobs";
 import { loadSource, readyFonts } from "@/lib/compose/load";
 import { renderToCanvas } from "@/lib/compose/render";
 import type { Fonts } from "@/lib/compose/geometry";
@@ -207,7 +207,7 @@ export function Composer({
   const [stickerInput, setStickerInput] = useState("");
   const [captionInput, setCaptionInput] = useState("");
 
-  const [status, setStatus] = useState<{ kind: "idle" | "saving" | "rendering" | "saved" | "error"; msg?: string }>({ kind: "idle" });
+  const [status, setStatus] = useState<{ kind: "idle" | "saving" | "rendering" | "saved" | "copied" | "error"; msg?: string }>({ kind: "idle" });
   const [showHistory, setShowHistory] = useState(false);
 
   const dirty = !same(draft, baseline);
@@ -397,6 +397,20 @@ export function Composer({
     setStatus({ kind: "saved" });
     router.refresh();
     onSaved?.(v.edits);
+  }
+
+  // Another version of this photo with these edits. This one stays the
+  // way it was last saved.
+  async function saveAsCopy(edits: PhotoEdits) {
+    if (target.kind === "album") return;
+    setStatus({ kind: "saving" });
+    try {
+      await makeCopy(target.kind, target.id, edits);
+      setStatus({ kind: "copied" });
+      router.refresh();
+    } catch (e) {
+      setStatus({ kind: "error", msg: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   const selected = draft.overlays.find((o) => o.id === selectedId) ?? null;
@@ -716,6 +730,18 @@ export function Composer({
           <span className="flex-1" />
           <ToolPill label={showHistory ? "hide history" : "🕘 history"} active={showHistory} onClick={() => setShowHistory((v) => !v)} />
           <ToolPill label="discard" disabled={!dirty || busy} onClick={discard} />
+          {!isAlbum ? (
+            <ToolPill
+              label="⧉ save as a copy"
+              disabled={busy}
+              onClick={() => {
+                const edits = editsFrom(target, draft) as PhotoEdits;
+                // The edits move to the copy (undo still has them).
+                discard();
+                void saveAsCopy(edits);
+              }}
+            />
+          ) : null}
           <button
             type="button"
             onClick={() => void save()}
@@ -735,6 +761,7 @@ export function Composer({
           refreshKey={JSON.stringify(baseline)}
           busy={busy}
           onRestore={restore}
+          onCopy={isAlbum ? undefined : (v) => void saveAsCopy(v.edits as PhotoEdits)}
         />
       ) : null}
     </div>
@@ -763,12 +790,15 @@ function HistoryPanel({
   refreshKey,
   busy,
   onRestore,
+  onCopy,
 }: {
   kind: RenderKind;
   id: string;
   refreshKey: string;
   busy: boolean;
   onRestore: (v: VersionInfo) => void;
+  /** Start another version of the photo from an old save. */
+  onCopy?: (v: VersionInfo) => void;
 }) {
   const [versions, setVersions] = useState<VersionInfo[] | null>(null);
   useEffect(() => {
@@ -789,29 +819,41 @@ function HistoryPanel({
       </p>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {versions.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            disabled={busy || v.current}
-            onClick={() => onRestore(v)}
-            className={
-              "flex flex-col gap-1 rounded-md border p-1 text-left transition " +
-              (v.current ? "border-pink-400 bg-pink-50" : "border-pink-100 bg-white hover:border-pink-300")
-            }
-            title={v.current ? "current version" : "restore this version"}
-          >
-            <span className="block aspect-square w-full overflow-hidden rounded bg-pink-50">
-              {v.rendered_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={optimizedSrc(v.rendered_url, 256)} alt="" className="w-full h-full object-cover" loading="lazy" />
-              ) : null}
-            </span>
-            <span className="text-[9px] text-ink/70 leading-tight">
-              {new Date(v.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-              <br />
-              {v.current ? "● current" : v.source === "edit" ? "restore" : v.source}
-            </span>
-          </button>
+          <div key={v.id} className="flex flex-col gap-1">
+            <button
+              type="button"
+              disabled={busy || v.current}
+              onClick={() => onRestore(v)}
+              className={
+                "flex flex-col gap-1 rounded-md border p-1 text-left transition " +
+                (v.current ? "border-pink-400 bg-pink-50" : "border-pink-100 bg-white hover:border-pink-300")
+              }
+              title={v.current ? "current version" : "restore this version"}
+            >
+              <span className="block aspect-square w-full overflow-hidden rounded bg-pink-50">
+                {v.rendered_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={optimizedSrc(v.rendered_url, 256)} alt="" className="w-full h-full object-cover" loading="lazy" />
+                ) : null}
+              </span>
+              <span className="text-[9px] text-ink/70 leading-tight">
+                {new Date(v.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                <br />
+                {v.current ? "● current" : v.source === "edit" ? "restore" : v.source}
+              </span>
+            </button>
+            {onCopy ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onCopy(v)}
+                title="make a copy of the photo that looks like this"
+                className="self-start text-[9px] font-semibold text-pink-600 hover:text-pink-800 disabled:opacity-40"
+              >
+                ⧉ copy
+              </button>
+            ) : null}
+          </div>
         ))}
       </div>
     </div>
@@ -823,6 +865,8 @@ function StatusText({ status, dirty }: { status: { kind: string; msg?: string };
   if (status.kind === "rendering") return <span className="text-[11px] text-ink/60">making the finished picture…</span>;
   if (dirty) return <span className="text-[11px] text-amber-800 font-semibold">unsaved changes</span>;
   if (status.kind === "saved") return <span className="text-[11px] text-lavender-600">✓ saved</span>;
+  if (status.kind === "copied")
+    return <span className="text-[11px] text-lavender-600">✓ saved as a new photo — this one didn’t change</span>;
   return <span className="text-[11px] text-ink/50">no changes</span>;
 }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageShell } from "../components/PageShell";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/auth";
+import { getCurrentAdmin } from "@/lib/supabase/server";
 import { signOut } from "./actions";
 import { getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
@@ -20,14 +21,29 @@ const TOOLS = [
     desc: "for the slow album under /astronomy — with telescope/exposure metadata.",
     glyph: "✦",
   },
+  {
+    href: "/admin/blog",
+    label: "write",
+    desc: "blog posts and drafts — write here, publish when it’s ready.",
+    glyph: "✎",
+  },
+  {
+    href: "/admin/bio",
+    label: "about you",
+    desc: "the bio page: your picture, your words, your links.",
+    glyph: "❀",
+  },
+  {
+    href: "/admin/deleted",
+    label: "recently deleted",
+    desc: "photos, astrophotos, posts and pets you deleted. bring them back, or delete them for good.",
+    glyph: "↺",
+  },
 ];
 
 export default async function AdminHome() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const settings = await getShellSettings();
+  await requireAdminPage();
+  const [user, settings] = await Promise.all([getCurrentAdmin(), getShellSettings()]);
 
   return (
     <PageShell>

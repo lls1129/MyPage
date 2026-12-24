@@ -1,7 +1,5 @@
 // Browser-side helpers for the direct-to-Storage upload flow.
 
-import exifr from "exifr";
-
 export async function readImageDimensions(
   file: File
 ): Promise<{ width: number; height: number } | null> {
@@ -31,7 +29,7 @@ export type ParsedExif = {
 
 export async function parseExifInBrowser(file: File): Promise<ParsedExif> {
   try {
-    const buffer = await file.arrayBuffer();
+    const [{ default: exifr }, buffer] = await Promise.all([import("exifr"), file.arrayBuffer()]);
     const exif = await exifr.parse(buffer, {
       pick: [
         "DateTimeOriginal",
@@ -194,10 +192,31 @@ export function placeTagsFor(lat: number, lon: number): Promise<string[]> {
   return p;
 }
 
-/** Unit-sphere position for an Earth pin at lat/lon — the inverse of
- *  the explorer's pointToLatLon (lon 0 at +X, east toward -Z). */
-export function latLonToPinPosition(lat: number, lon: number): [number, number, number] {
-  const la = (lat * Math.PI) / 180;
-  const lo = (lon * Math.PI) / 180;
-  return [Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)];
+// ---- pictures inside a page (blog posts, the bio) ---------------------
+
+/** At most `maxSide` pixels, and without the notes a camera leaves in the
+ *  file (which can say where it was taken). Only photos are redrawn;
+ *  drawings and animations (PNG, GIF, WebP) stay as they are. */
+export async function toPagePicture(
+  file: File,
+  maxSide: number
+): Promise<{ file: File; width: number; height: number }> {
+  const web = await toWebSafeImage(file);
+  const bitmap = await createImageBitmap(web);
+  try {
+    if (web.type !== "image/jpeg") return { file: web, width: bitmap.width, height: bitmap.height };
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.88)
+    );
+    return { file: new File([blob], "picture.jpg", { type: "image/jpeg" }), width: canvas.width, height: canvas.height };
+  } finally {
+    bitmap.close();
+  }
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Composer } from "@/app/components/composer/Composer";
+import { Composer } from "@/app/components/composer/LazyComposer";
 import type { PhotoEdits } from "@/lib/compose/spec";
 import { refreshFinishedPicture, requestRenderRepair } from "@/lib/compose/jobs";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/browser";
+import { sendToStorage } from "@/lib/supabase/browser";
 import {
   parseExifInBrowser,
   readImageDimensions,
@@ -16,18 +16,22 @@ import {
   isTiffFile,
   placeTagsFor,
   placeKey,
-  latLonToPinPosition,
   isImageFile,
   toWebSafeImage,
 } from "@/lib/upload-utils";
+import { pinPositionAt } from "@/lib/pin-position";
 import { signPhotoUpload, insertPhotoRow } from "./actions";
 import { createPin, linkPinPhotos } from "@/app/explore/admin-actions";
 import {
   deletePhoto,
+  deletePhotos,
   togglePhotoHidden,
   updatePhotoMeta,
 } from "@/app/photos/admin-actions";
 import { lockBodyScroll } from "@/lib/scroll-lock";
+import { storedDateFromInput } from "@/lib/photo-date";
+import { DateField } from "@/app/components/DateField";
+import { announceDeleted } from "@/app/components/DeletedNotice";
 import { normalizeOverlays } from "@/app/components/cover-overlays";
 import type { Album } from "@/lib/supabase/albums";
 
@@ -62,7 +66,10 @@ export function UploadForm({
   initialAlbumId = "",
   existingTags = [],
   cancelHref = "/photos",
+  undoable = false,
 }: {
+  /** Deleting goes to "recently deleted" (migration 0032 is in place). */
+  undoable?: boolean;
   initialError?: string;
   albums: Album[];
   initialAlbumId?: string;
@@ -150,6 +157,7 @@ export function UploadForm({
         : null;
     const sharedHidden = formData.get("hidden") === "on";
     const sharedCaption = String(formData.get("caption") ?? "").trim();
+    const sharedDate = storedDateFromInput(String(formData.get("taken_at") ?? ""));
     const sharedTags = parseTagsCsv(String(formData.get("tags") ?? ""));
     const autoPlaceTags = formData.get("auto_place") === "on";
     const dropPins = formData.get("drop_pin") === "on";
@@ -160,7 +168,6 @@ export function UploadForm({
     const uploaded: SuccessItem[] = [];
     let failed = 0;
     try {
-      const supabase = createClient();
       for (let i = 0; i < selectedFiles.length; i++) {
         const { file, previewUrl } = selectedFiles[i];
         const labelN =
@@ -184,12 +191,7 @@ export function UploadForm({
           if (!sign.ok) throw new Error(sign.error);
 
           setStageNote(`uploading…${labelN}`);
-          const { error: upErr } = await supabase.storage
-            .from(BUCKET)
-            .uploadToSignedUrl(sign.path, sign.token, upFile, {
-              contentType: upFile.type,
-            });
-          if (upErr) throw new Error(upErr.message);
+          await sendToStorage(BUCKET, sign, upFile);
 
           setStageNote(`saving metadata…${labelN}`);
           // Shared caption only applies to the first file when
@@ -211,7 +213,7 @@ export function UploadForm({
             imageUrl: sign.publicUrl,
             caption,
             tags,
-            takenAt: exif.takenAt,
+            takenAt: sharedDate ?? exif.takenAt,
             width: dims?.width ?? null,
             height: dims?.height ?? null,
             albumId: sharedAlbumId,
@@ -222,7 +224,7 @@ export function UploadForm({
           if (hasGps && dropPins) {
             const k = placeKey(exif.lat as number, exif.lon as number);
             const spot = pinsBySpot.get(k) ?? {
-              position: latLonToPinPosition(exif.lat as number, exif.lon as number),
+              position: pinPositionAt(exif.lat as number, exif.lon as number),
               photoIds: [],
             };
             spot.photoIds.push(result.id);
@@ -326,6 +328,7 @@ export function UploadForm({
           resetForAnother();
         }}
         onResetForAnother={resetForAnother}
+        undoable={undoable}
       />
     );
   }
@@ -340,6 +343,7 @@ export function UploadForm({
         onSetNotice={(info) => setDeleteNotice(info)}
         onUpdate={(next) => setJustUploadedList(next)}
         onResetForAnother={resetForAnother}
+        undoable={undoable}
       />
     );
   }
@@ -518,6 +522,8 @@ export function UploadForm({
           </p>
         ) : null}
       </div>
+
+      <DateField hint="optional. left empty, each photo keeps the date its camera saved." />
 
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-2 text-sm text-ink/85 font-semibold cursor-pointer select-none">
@@ -808,7 +814,9 @@ function UploadSuccessCard({
   onDismissNotice,
   onDeleted,
   onResetForAnother,
+  undoable,
 }: {
+  undoable: boolean;
   item: SuccessItem;
   albums: Album[];
   existingTags: string[];
@@ -878,6 +886,7 @@ function UploadSuccessCard({
           setSaveError(res.error ?? "couldn’t delete.");
           return;
         }
+        if (res.undoable) announceDeleted({ kind: "photo", ids: [item.id], what: "1 photo" });
         onDeleted({
           photoCaption: item.caption || "untitled",
           stillCoverFor: res.stillCoverFor,
@@ -1135,7 +1144,7 @@ function UploadSuccessCard({
           {confirmingDelete ? (
             <div className="flex items-center gap-2 flex-wrap justify-between rounded-md bg-pink-100/70 border border-pink-200 px-3 py-2 text-[12px] text-pink-800">
               <span className="font-semibold">
-                delete this photo? this can’t be undone.
+                delete this photo?{undoable ? "" : " this can’t be undone."}
               </span>
               {/* Buttons grouped so they wrap together on narrow
                   widths instead of "yes, delete" snapping to the
@@ -1497,7 +1506,9 @@ function UploadSuccessGrid({
   onDismissNotice,
   onSetNotice,
   onResetForAnother,
+  undoable,
 }: {
+  undoable: boolean;
   items: SuccessItem[];
   albums: Album[];
   existingTags: string[];
@@ -1565,46 +1576,35 @@ function UploadSuccessGrid({
     : null;
 
   // Batch-level "cancel" — discards every photo in the just-
-  // completed upload. Runs deletePhoto for each in turn so cover
-  // cleanup + storage policy stays consistent with the per-item
-  // delete flow. Aggregated cover impact is surfaced in one
-  // notice after the form resets.
+  // completed upload, like a normal delete. What it does to album
+  // covers is surfaced in one notice after the form resets.
   const [cancelPending, startCancel] = useTransition();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
   function doCancel() {
     setCancelErr(null);
     startCancel(async () => {
-      const stillCoverFor: string[] = [];
-      const autoShiftedFor: string[] = [];
-      for (const it of items) {
-        try {
-          const res = await deletePhoto(it.id);
-          if (!res.ok) {
-            setCancelErr(res.error ?? "couldn’t cancel.");
-            return;
-          }
-          for (const n of res.stillCoverFor) {
-            if (!stillCoverFor.includes(n)) stillCoverFor.push(n);
-          }
-          for (const n of res.autoShiftedFor) {
-            if (!autoShiftedFor.includes(n)) autoShiftedFor.push(n);
-          }
-        } catch (e) {
-          setCancelErr(
-            e instanceof Error ? e.message : "couldn’t reach the server."
-          );
+      const ids = items.map((it) => it.id);
+      const what = `${ids.length} photo${ids.length === 1 ? "" : "s"}`;
+      try {
+        const res = await deletePhotos(ids);
+        if (!res.ok) {
+          setCancelErr(res.error);
           return;
         }
+        if (res.undoable) announceDeleted({ kind: "photo", ids, what });
+        onSetNotice({
+          kind: "batch",
+          photoCaption: what,
+          stillCoverFor: res.stillCoverFor,
+          autoShiftedFor: res.autoShiftedFor,
+        });
+        onResetForAnother();
+      } catch (e) {
+        setCancelErr(
+          e instanceof Error ? e.message : "couldn’t reach the server."
+        );
       }
-      const count = items.length;
-      onSetNotice({
-        kind: "batch",
-        photoCaption: `${count} photo${count === 1 ? "" : "s"}`,
-        stillCoverFor,
-        autoShiftedFor,
-      });
-      onResetForAnother();
     });
   }
 
@@ -1659,8 +1659,8 @@ function UploadSuccessGrid({
         <div className="flex items-center gap-2 flex-wrap rounded-md bg-pink-100/70 border border-pink-200 px-3 py-2 text-[12px] text-pink-800">
           <span className="font-semibold">
             discard all {items.length} photo
-            {items.length === 1 ? "" : "s"} in this upload? this can’t be
-            undone.
+            {items.length === 1 ? "" : "s"} in this upload?
+            {undoable ? "" : " this can’t be undone."}
           </span>
           <span className="flex-1" />
           <button
@@ -1728,6 +1728,7 @@ function UploadSuccessGrid({
           total={items.length}
           albums={albums}
           existingTags={existingTags}
+          undoable={undoable}
           onClose={() => setEditingIndex(null)}
           onSaved={(next) => updateAt(editingIndex, next)}
           onRemove={(info) => removeAt(editingIndex, info)}
@@ -1753,11 +1754,13 @@ function BatchItemEditor({
   total,
   albums,
   existingTags,
+  undoable,
   onClose,
   onSaved,
   onRemove,
   onNavigate,
 }: {
+  undoable: boolean;
   item: SuccessItem;
   /** Position of this item in the batch (0-based). */
   index: number;
@@ -1848,6 +1851,7 @@ function BatchItemEditor({
           setErr(res.error ?? "couldn’t delete.");
           return;
         }
+        if (res.undoable) announceDeleted({ kind: "photo", ids: [item.id], what: "1 photo" });
         // Parent will close or advance based on remaining items
         // and show a notice listing any albums whose pinned cover
         // got cleared during the cleanup.
@@ -2133,7 +2137,7 @@ function BatchItemEditor({
             {confirmingDelete ? (
               <div className="flex items-center gap-2 flex-wrap justify-between rounded-md bg-pink-400/15 border border-pink-300/50 px-3 py-2 text-[12px] text-cream">
                 <span className="font-semibold">
-                  delete this photo? this can’t be undone.
+                  delete this photo?{undoable ? "" : " this can’t be undone."}
                 </span>
                 {/* Buttons grouped so they wrap together. */}
                 <div className="flex items-center gap-2">

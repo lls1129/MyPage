@@ -1,9 +1,10 @@
 import type { MDXComponents } from "mdx/types";
 
-// Map MDX-rendered HTML elements onto the my-world palette.
+// Map MDX-rendered HTML elements onto the my-world palette. Posts and pages
+// written on the site (app/components/Markdown.tsx) look the same way.
 // Body text leans editorial/serif here so blog posts read like prose;
 // the homepage and section UIs stay in Quicksand.
-const components: MDXComponents = {
+export const prose = {
   h1: ({ children }) => (
     <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-tight mt-8 mb-4">
       {children}
@@ -65,8 +66,8 @@ const components: MDXComponents = {
     <strong className="font-semibold text-pink-800">{children}</strong>
   ),
   em: ({ children }) => <em className="italic">{children}</em>,
-};
+} satisfies MDXComponents;
 
 export function useMDXComponents(): MDXComponents {
-  return components;
+  return prose;
 }

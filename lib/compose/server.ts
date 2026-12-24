@@ -5,6 +5,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
+import { withoutDeleted } from "@/lib/supabase/missing";
+import { isLive } from "@/lib/deleted";
 import {
   albumEditsFromRow,
   albumSpec,
@@ -61,13 +63,16 @@ async function albumSource(admin: Admin, album: Row): Promise<string | null> {
     return album.cover_image_url;
   }
   const table = album.kind === "astrophotos" ? "astrophotos" : "photos";
-  const { data } = await admin
-    .from(table)
-    .select("image_url")
-    .eq("album_id", album.id as string)
-    .eq("hidden", false)
-    .order("created_at", { ascending: false })
-    .limit(1);
+  const { data } = await withoutDeleted((skipDeleted) => {
+    const q = admin
+      .from(table)
+      .select("image_url")
+      .eq("album_id", album.id as string)
+      .eq("hidden", false)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    return skipDeleted ? q.is("removed_at", null) : q;
+  });
   return (data?.[0]?.image_url as string | undefined) ?? null;
 }
 
@@ -120,17 +125,20 @@ export async function loadTarget(admin: Admin, kind: RenderKind, id: string): Pr
 
 /** Every target, with its expected spec — for stale detection. */
 export async function loadAllTargets(admin: Admin): Promise<TargetState[]> {
-  const [{ data: photos }, { data: astros }, { data: albums }] = await Promise.all([
+  const [{ data: allPhotos }, { data: allAstros }, { data: albums }] = await Promise.all([
     admin.from("photos").select("*"),
     admin.from("astrophotos").select("*"),
     admin.from("albums").select("*"),
   ]);
+  // Deleted pictures need no rendering, and can't be an album's cover.
+  const photos = allPhotos?.filter(isLive);
+  const astros = allAstros?.filter(isLive);
   const albumById = new Map<string, Row>((albums ?? []).map((a) => [a.id as string, a]));
   const out: TargetState[] = [];
   for (const r of photos ?? []) out.push(photoState("photo", r, albumById.get(r.album_id as string) ?? null));
   for (const r of astros ?? []) out.push(photoState("astrophoto", r, albumById.get(r.album_id as string) ?? null));
   // Auto-picked covers: newest non-hidden row per album, from the lists
-  // we already have (same rule as listAlbumsWithCovers).
+  // we already have (same rule as withCovers).
   const newest = new Map<string, { url: string; at: string }>();
   for (const r of [...(photos ?? []), ...(astros ?? [])]) {
     if (!r.album_id || r.hidden) continue;
@@ -179,18 +187,24 @@ export async function removeRenderedFiles(admin: Admin, urls: string[]) {
 /**
  * Delete flows: drop a target's history and every finished-picture file
  * it owns (only files under rendered/ — never the original upload).
- * Call BEFORE deleting the row (it reads the row's current picture).
+ * Reads the row's current picture itself, so call it BEFORE deleting the
+ * row — or pass that picture as `current` when the row is already gone.
  */
-export async function purgeRenderedFor(admin: Admin, kind: RenderKind, id: string) {
-  const [{ data: versions }, { data: row }] = await Promise.all([
+export async function purgeRenderedFor(admin: Admin, kind: RenderKind, id: string, current?: string | null) {
+  const [{ data: versions }, picture] = await Promise.all([
     admin.from("edit_versions").select("rendered_url").eq("target_kind", kind).eq("target_id", id),
-    admin.from(TABLE[kind]).select("rendered_url").eq("id", id).maybeSingle(),
+    current !== undefined
+      ? current
+      : admin
+          .from(TABLE[kind])
+          .select("rendered_url")
+          .eq("id", id)
+          .maybeSingle()
+          .then(({ data }) => (data?.rendered_url as string | null) ?? null),
   ]);
   await admin.from("edit_versions").delete().eq("target_kind", kind).eq("target_id", id);
   await removeRenderedFiles(
     admin,
-    [...(versions ?? []).map((v) => v.rendered_url as string | null), (row?.rendered_url as string | null) ?? null].filter(
-      (u): u is string => !!u
-    )
+    [...(versions ?? []).map((v) => v.rendered_url as string | null), picture].filter((u): u is string => !!u)
   );
 }

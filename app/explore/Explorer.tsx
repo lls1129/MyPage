@@ -31,28 +31,27 @@ import { Lightbox } from "../photos/Lightbox";
 import { useWikiThumbs, wikiThumbKey } from "./useWikiThumbs";
 import { TYPE_LABELS, TYPE_GLYPHS } from "./pin-style";
 import type { GlobePin } from "./GlobeScene";
+import { FlatMap } from "./FlatMap";
+import { latLonOf } from "@/lib/pin-position";
 
 // three.js lives in its own chunk; the dark gradient behind it shows
-// while it loads.
-const GlobeScene = dynamic(() => import("./GlobeScene"), { ssr: false });
+// while it loads. A flat map takes over where that can't work.
+const GlobeScene = dynamic(
+  () => (canDraw3D() ? import("./GlobeScene").then((m) => m.default).catch(() => FlatMap) : Promise.resolve(FlatMap)),
+  { ssr: false }
+);
+
+/** Some browsers have 3D switched off, such as an iPhone in Lockdown Mode. */
+function canDraw3D(): boolean {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return Boolean(gl);
+}
 
 const TYPES: PinType[] = ["travel", "diary", "astronomy"];
 
 const DRAFT_PREFIX = "draft-";
 const isDraftId = (id: string) => id.startsWith(DRAFT_PREFIX);
-
-function pointToLatLon(p: [number, number, number]): { lat: number; lon: number } {
-  const len = Math.hypot(p[0], p[1], p[2]) || 1;
-  const v = { x: p[0] / len, y: p[1] / len, z: p[2] / len };
-  // Three.js SphereGeometry's default UV mapping puts +X at lon 0° (centered
-  // on Greenwich for an equirectangular Earth texture), +Z at lon -90° (the
-  // Americas), and -Z at lon +90° (Asia). The atan2 sign for Z is therefore
-  // negated relative to the naive math convention.
-  return {
-    lat: (Math.asin(v.y) * 180) / Math.PI,
-    lon: (Math.atan2(-v.z, v.x) * 180) / Math.PI,
-  };
-}
 
 function approxRegion(lat: number, lon: number, body: PinBody): string {
   if (body === "moon") {
@@ -212,7 +211,7 @@ export function Explorer({
       allForBody
         .filter((p) => p.body === "earth" && p.photo_ids.length === 0 && !isDraftId(p.id))
         .map((p) =>
-          pointToLatLon([p.position_x, p.position_y, p.position_z])
+          latLonOf([p.position_x, p.position_y, p.position_z])
         ),
     [allForBody]
   );
@@ -508,7 +507,7 @@ export function Explorer({
       pin.body === "earth" &&
       !isDraftId(pin.id)
     ) {
-      const { lat, lon } = pointToLatLon([
+      const { lat, lon } = latLonOf([
         pin.position_x,
         pin.position_y,
         pin.position_z,
@@ -853,7 +852,7 @@ function PinPanel({
     );
   }
 
-  const { lat, lon } = pointToLatLon([pin.position_x, pin.position_y, pin.position_z]);
+  const { lat, lon } = latLonOf([pin.position_x, pin.position_y, pin.position_z]);
   const region = approxRegion(lat, lon, body);
   const coords = formatCoords(lat, lon);
 

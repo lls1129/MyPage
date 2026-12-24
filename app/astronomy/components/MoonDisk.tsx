@@ -17,6 +17,8 @@ import { useId } from "react";
 // visible black border. (Source: Wikimedia Commons FullMoon2010,
 // PD-NASA; cropped to 446×446.)
 const MOON_IMAGE_URL = "/moon-cropped.jpg";
+/** The same at 200 px, a tenth of the download, for icon-sized disks. */
+const SMALL_MOON_IMAGE_URL = "/moon-small.webp";
 
 type Props = {
   /** SunCalc convention: 0 = new, 0.25 = first quarter, 0.5 = full,
@@ -148,7 +150,7 @@ export function MoonDisk({
           const offset = (imgSize - r * 2) / 2;
           return (
             <image
-              href={MOON_IMAGE_URL}
+              href={size <= 100 ? SMALL_MOON_IMAGE_URL : MOON_IMAGE_URL}
               x={cx - r - offset}
               y={cy - r - offset}
               width={imgSize}

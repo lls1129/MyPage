@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/browser";
+import { sendToStorage } from "@/lib/supabase/browser";
 import {
   extension,
   isImageFile,
@@ -71,13 +71,7 @@ export function MealUploader({
       if (!sign.ok) throw new Error(sign.error);
 
       setStatus("uploading…");
-      const supabase = createClient();
-      const { error: upErr } = await supabase.storage
-        .from("photos")
-        .uploadToSignedUrl(sign.path, sign.token, upFile, {
-          contentType: upFile.type,
-        });
-      if (upErr) throw new Error(upErr.message);
+      await sendToStorage("photos", sign, upFile);
 
       setStatus("saving…");
       const res = await setMealImage({

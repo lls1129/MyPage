@@ -7,6 +7,9 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isLive } from "@/lib/deleted";
+import type { Photo } from "@/lib/supabase/photos";
+import type { Astrophoto } from "@/lib/supabase/astrophotos";
 import { storageRefFromUrl } from "@/lib/supabase/storage-utils";
 import {
   albumEditsToColumns,
@@ -349,6 +352,91 @@ export async function restoreVersion(versionId: string): Promise<SaveResult> {
   const job = await settleOrJob(admin, t, v.id as string);
   revalidateAll();
   return { ok: true, job };
+}
+
+// ---- copies --------------------------------------------------------------
+
+export type PictureRow = { photo: Photo; astrophoto: Astrophoto };
+
+export type CopyResult<Row> = { ok: true; row: Row; job: RenderJob | null } | { ok: false; error: string };
+
+/** The copy needs a finished picture of its own (deleting one of the two
+ *  deletes its files). Copying the file on the server means the new photo
+ *  looks right from the first moment; null when that isn't possible, and
+ *  the browser renders it instead. */
+async function copyFinishedPicture(
+  admin: Admin,
+  kind: keyof PictureRow,
+  row: Record<string, unknown>,
+  newId: string
+): Promise<string | null> {
+  const url = row.rendered_url as string | null | undefined;
+  if (!url) return null;
+  if (url === row.image_url) return url; // no edits: the original itself
+  const ref = storageRefFromUrl(url);
+  if (!ref || !ref.key.startsWith("rendered/")) return null;
+  const to = `rendered/${kind}/${newId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await admin.storage.from(ref.bucket).copy(ref.key, to);
+  return error ? null : admin.storage.from(ref.bucket).getPublicUrl(to).data.publicUrl;
+}
+
+/**
+ * Another version of a photo: a new row that shows the same original
+ * file with its own edits, caption, album and visibility, so changing or
+ * deleting one never touches the other.
+ *
+ * `rawEdits` starts the copy from other edits than the photo's current
+ * ones (an unsaved draft, or an older version from its history).
+ */
+export async function copyPicture<K extends keyof PictureRow>(
+  kind: K,
+  id: string,
+  rawEdits?: unknown
+): Promise<CopyResult<PictureRow[K]>> {
+  await requireAdmin();
+  if ((kind !== "photo" && kind !== "astrophoto") || typeof id !== "string") return { ok: false, error: "bad target" };
+  const admin = createAdminClient();
+  const table = TABLE[kind];
+  const { data: row, error } = await admin.from(table).select("*").eq("id", id).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!row || !isLive(row)) return { ok: false, error: "that photo is no longer there" };
+
+  // Just after the versions it belongs with: lists are newest first, so
+  // that is a moment before the oldest of them. The copy then sits next to
+  // the photo, and never becomes an album's automatic (newest) cover.
+  const { data: family } = await admin
+    .from(table)
+    .select("created_at")
+    .eq("image_url", row.image_url)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  const oldest = Date.parse((family?.[0]?.created_at as string | undefined) ?? row.created_at);
+
+  const newId = crypto.randomUUID();
+  const copy: Record<string, unknown> = {
+    ...row,
+    ...(rawEdits === undefined ? {} : photoEditsToColumns(normalizePhotoEdits(rawEdits))),
+    id: newId,
+    created_at: new Date(oldest - 1).toISOString(),
+  };
+  // Other edits need their own render anyway, so only the plain copy
+  // starts from the finished picture that's already there.
+  const picture = rawEdits === undefined ? await copyFinishedPicture(admin, kind, row, newId) : null;
+  if ("rendered_url" in row) {
+    copy.rendered_url = picture;
+    copy.rendered_key = picture ? row.rendered_key : null;
+    copy.rendered_w = picture ? row.rendered_w : null;
+    copy.rendered_h = picture ? row.rendered_h : null;
+  }
+  const { data: inserted, error: insertError } = await admin.from(table).insert(copy).select("*").single();
+  if (insertError) {
+    if (picture) await removeRenderedFiles(admin, [picture]);
+    return { ok: false, error: insertError.message };
+  }
+  const t = await loadTarget(admin, kind, newId);
+  const job = t && isStale(t) ? await settleOrJob(admin, t, null) : null;
+  revalidateAll();
+  return { ok: true, row: inserted, job };
 }
 
 export type QuickPatch = {

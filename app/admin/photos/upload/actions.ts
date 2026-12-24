@@ -10,15 +10,18 @@ export type SignedUploadResult =
   | { ok: true; path: string; token: string; publicUrl: string }
   | { ok: false; error: string };
 
+/** `folder`: for pictures that belong to a page and not to the library. */
 export async function signPhotoUpload(
-  ext: string
+  ext: string,
+  folder?: "blog" | "bio"
 ): Promise<SignedUploadResult> {
   await requireAdmin();
   if (!isAdminConfigured()) {
     return { ok: false, error: "Server admin Supabase env not configured." };
   }
   const safeExt = /^[a-z0-9]+$/i.test(ext) ? ext.toLowerCase() : "jpg";
-  const path = `${crypto.randomUUID()}.${safeExt}`;
+  const inFolder = folder === "blog" || folder === "bio" ? `${folder}/` : "";
+  const path = `${inFolder}${crypto.randomUUID()}.${safeExt}`;
   const admin = createAdminClient();
   const { data, error } = await admin.storage
     .from(BUCKET)

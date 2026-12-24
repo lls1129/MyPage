@@ -1,11 +1,10 @@
-import { redirect } from "next/navigation";
 import { PageShell } from "../components/PageShell";
-import { createClient } from "@/lib/supabase/server";
-import { readSupabaseEnv, getAdminEmail } from "@/lib/supabase/env";
+import { requireAdminPage } from "@/lib/auth";
+import { readSupabaseEnv } from "@/lib/supabase/env";
 
 // Defense-in-depth: middleware (proxy.ts) already redirects unauthorized hits,
 // but checking again here means a misconfigured matcher can't accidentally
-// expose admin pages.
+// expose admin pages. Each page checks as well (see requireAdminPage).
 export default async function AdminLayout({
   children,
 }: {
@@ -31,15 +30,6 @@ export default async function AdminLayout({
     );
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const adminEmail = getAdminEmail();
-  const authorized = user && adminEmail && user.email?.toLowerCase() === adminEmail;
-  if (!authorized) {
-    redirect("/login?next=/admin");
-  }
-
+  await requireAdminPage();
   return <>{children}</>;
 }

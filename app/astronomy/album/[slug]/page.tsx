@@ -6,9 +6,10 @@ import {
   listAstrophotos,
   listAllAstrophotosAsAdmin,
 } from "@/lib/supabase/astrophotos";
-import { getAlbumBySlug, listAlbums } from "@/lib/supabase/albums";
+import { listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
+import { countDeleted } from "@/lib/supabase/deleted";
 import { AstrophotoGrid } from "../../components/AstrophotoGrid";
 import { AstrophotoAlbumPageAdminWrapper } from "./AstrophotoAlbumPageAdminWrapper";
 
@@ -25,14 +26,15 @@ export default async function AstrophotoAlbumPage(
   const slug = params.slug;
   const admin = await getCurrentAdmin();
   const isAdmin = Boolean(admin);
-  // Admin still needs to load hidden albums so they can unhide them.
-  const album = await getAlbumBySlug("astrophotos", slug, isAdmin);
-  if (!album) notFound();
-
-  const [result, allAlbums] = await Promise.all([
+  const [result, allAlbums, sort, deletedCount] = await Promise.all([
     isAdmin ? listAllAstrophotosAsAdmin() : listAstrophotos(),
+    // With the hidden ones for the admin, who has to be able to unhide them.
     listAlbums("astrophotos", isAdmin),
+    getGridSort("astrophotos"),
+    isAdmin ? countDeleted("astrophoto") : 0,
   ]);
+  const album = allAlbums.find((a) => a.slug === slug);
+  if (!album) notFound();
   const astrophotos =
     result.kind === "ok"
       ? result.astrophotos.filter((a) => a.album_id === album.id)
@@ -69,11 +71,12 @@ export default async function AstrophotoAlbumPage(
 
       {astrophotos.length > 0 ? (
         <AstrophotoGrid
-          initialSort={await getGridSort("astrophotos")}
+          initialSort={sort}
           astrophotos={astrophotos}
           isAdmin={isAdmin}
           albums={allAlbums}
           albumId={album.id}
+          deletedCount={deletedCount}
         />
       ) : (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">

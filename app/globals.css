@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../tests";
 
 /* Palette + radius + shadow tokens — design brief locks these */
 @theme {
@@ -96,18 +97,20 @@ body {
   display: none;
 }
 
-/* ---- Page transitions (PageShell .page-in) ---- */
+/* ---- Page transitions (PageShell .page-in) ----
+   Only when moving from page to page: PageFade sets data-moved, so the
+   first page of a visit is there at once. */
 @keyframes page-fade-lift-in {
   from { opacity: 0; transform: translateY(10px); }
 }
-.page-in {
+html[data-moved] .page-in {
   /* "backwards", not "both": once finished no transform remains, so
      position:fixed children (selection bar…) aren't trapped by a
      transformed ancestor. */
   animation: page-fade-lift-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-in { animation: none; }
+  html[data-moved] .page-in { animation: none; }
 }
 
 /* ===================================================================
