@@ -1,20 +1,27 @@
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   // Thumbnails / grid tiles go through the built-in optimizer
   // (lib/image-url.ts) instead of shipping multi-MB originals to every
-  // visitor. Only public Supabase Storage objects are allowed. Storage
-  // file names are random UUIDs that never change, so a long cache is
-  // safe.
+  // visitor. Only public objects from this site's own Supabase project
+  // are allowed: "*.supabase.co" would let anyone's project run its
+  // pictures through our optimizer (and our image quota). Storage file
+  // names are random UUIDs that never change, so a long cache is safe.
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-      },
+      ...(supabaseUrl
+        ? [
+            {
+              protocol: "https" as const,
+              hostname: new URL(supabaseUrl).hostname,
+              pathname: "/storage/v1/object/public/**",
+            },
+          ]
+        : []),
       // Meal + pin thumbnails from Wikipedia / TheMealDB: proxying them
       // also stops Wikimedia's third-party cookies reaching visitors.
       { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/**" },
