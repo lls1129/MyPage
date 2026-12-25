@@ -2,18 +2,28 @@
 
 // The 3D part of /explore: three.js + react-three-fiber. Loaded as its own
 // chunk (next/dynamic, no SSR) so the page shell, pin list and controls
-// render and respond before ~1 MB of 3D code has downloaded and parsed.
+// render and respond before the 3D code has downloaded and parsed.
+//
+// The picture itself is in globe/ (bodies, Sky, shaders). Pins, windows and
+// buttons are ordinary page elements above it; globe/stage.ts keeps them on
+// their spots.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import type { Pin, PinBody } from "@/lib/supabase/pins";
 import type { PinDisplayMode } from "@/lib/supabase/settings";
-import { optimizedSrc } from "@/lib/image-url";
-import { positionOf } from "@/lib/pin-position";
-import { TYPE_COLORS, TYPE_GLYPHS } from "./pin-style";
-import { SURFACES } from "./surfaces";
+import { sunOverEarth, sunOverMoon } from "@/lib/astronomy/overhead";
+import { latLonOf, pinPositionAt, positionOf, type PinPosition } from "@/lib/pin-position";
+import { Borders } from "./globe/Borders";
+import { Earth, Glow, Moon, Touch, type Light } from "./globe/bodies";
+import { Names, loadNames } from "./globe/names";
+import { approach } from "./globe/pictures";
+import { Beside, Pins } from "./globe/pins";
+import { Rig } from "./globe/Rig";
+import { Companion, Sky, starsOver, toward } from "./globe/Sky";
+import { Stage } from "./globe/stage";
+import { VIEW_ANGLE, ease, focal, middleOf, unit } from "./globe/view";
 
 export type GlobePin = { pin: Pin; selected: boolean; isDraft: boolean; thumbUrl: string | null };
 
@@ -26,373 +36,272 @@ export type GlobeProps = {
   onSelectPin: ((id: string) => void) | null;
   /** Panel floated over the selected pin (popup mode). */
   popup: { pin: Pin; content: ReactNode } | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  controlsRef: React.MutableRefObject<any>;
   autoRotate: boolean;
   dragSpeed: number;
   focusPin: Pin | null;
 };
 
-export default function GlobeScene({
-  body,
-  onBodyClick,
-  pins,
-  display,
-  onSelectPin,
-  popup,
-  controlsRef,
-  autoRotate,
-  dragSpeed,
-  focusPin,
-}: GlobeProps) {
-  return (
-    <Canvas
-      flat
-      camera={{ position: [0, 0, 2.8], fov: 45 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-    >
-      {/* `flat` disables R3F's ACES Filmic tone mapping which crushes
-          brightness for our LDR textures. Light intensities here are tuned
-          for Three's modern physically-correct defaults. */}
-      <ambientLight intensity={1.0} />
-      <directionalLight position={[5, 2, 5]} intensity={3.0} />
-      <Stars radius={50} depth={20} count={1500} factor={3} saturation={0} fade speed={0.5} />
-      <BodySphere body="earth" visible={body === "earth"} onSurfaceClick={onBodyClick} />
-      <BodySphere body="moon" visible={body === "moon"} onSurfaceClick={onBodyClick} />
-      {pins.map(({ pin, selected, isDraft, thumbUrl }) =>
-        display === "card" ? (
-          <PinCard
-            key={pin.id}
-            pin={pin}
-            selected={selected}
-            isDraft={isDraft}
-            photoThumbUrl={thumbUrl}
-            onClick={() => onSelectPin?.(pin.id)}
-          />
-        ) : (
-          <PinMesh
-            key={pin.id}
-            pin={pin}
-            selected={selected}
-            isDraft={isDraft}
-            onClick={onSelectPin ? () => onSelectPin(pin.id) : undefined}
-          />
-        )
-      )}
-      {popup ? <PinPopupAnchor pin={popup.pin}>{popup.content}</PinPopupAnchor> : null}
-      <OrbitControls
-        ref={controlsRef}
-        enablePan={false}
-        minDistance={1.3}
-        maxDistance={8}
-        autoRotate={autoRotate}
-        autoRotateSpeed={0.35}
-        rotateSpeed={dragSpeed}
-        zoomSpeed={0.7}
-      />
-      <DragSpeedDriver controlsRef={controlsRef} baseSpeed={dragSpeed} />
-      {focusPin ? <FocusPinOnce key={positionOf(focusPin).join()} pin={focusPin} controlsRef={controlsRef} /> : null}
-    </Canvas>
-  );
+/** Where to look at first: the Earth where the pins are, the Moon as we know it. */
+function homeOf(body: PinBody, pins: GlobePin[]): PinPosition {
+  if (body === "moon") return pinPositionAt(4, 0);
+  const spots = pins.filter((p) => p.pin.body === body && !p.isDraft).map((p) => unit(positionOf(p.pin)));
+  if (!spots.length) return pinPositionAt(22, -40);
+  const { lat, lon } = latLonOf(middleOf(spots));
+  return pinPositionAt(Math.max(-30, Math.min(35, lat)), lon);
 }
 
-async function loadTexture(src: string): Promise<THREE.Texture> {
-  const image = new Image();
-  image.src = src;
-  await image.decode(); // off the main thread, so the page doesn't stutter
-  const texture = new THREE.Texture(image);
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** What a body looks like: its small built-in map at first, then the real
- *  one. That is fetched when the body is first shown, and tried a few times
- *  because a phone's connection comes and goes. */
-function useSurface(body: PinBody, visible: boolean): THREE.Texture | null {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
-  const [complete, setComplete] = useState(false);
+export default function GlobeScene({ body, onBodyClick, pins, display, onSelectPin, popup, autoRotate, dragSpeed, focusPin }: GlobeProps) {
+  const [stage] = useState(() => new Stage());
+  const box = useRef<HTMLDivElement>(null);
+  const [gap, setGap] = useState(0);
+  const [start] = useState(() => homeOf(body, pins));
+  const calm = useCalm();
+  const onScreen = useOnScreen(box);
+  const [daylight, setDaylight] = useDaylight();
   useEffect(() => {
-    if (!visible || complete) return;
-    let stopped = false;
-    (async () => {
-      const small = await loadTexture(SURFACES[body].small);
-      if (stopped) return;
-      setTexture(small);
-      for (const seconds of [0, 5, 30]) {
-        await new Promise((r) => setTimeout(r, seconds * 1000));
-        if (stopped) return;
-        const full = await loadTexture(SURFACES[body].full).catch(() => null);
-        if (stopped) return;
-        if (full) {
-          setTexture(full);
-          setComplete(true);
-          return;
-        }
-      }
-    })();
-    return () => {
-      stopped = true;
-    };
-  }, [body, visible, complete]);
-  return texture;
-}
+    stage.calm = calm;
+    stage.onGap = setGap;
+  }, [stage, calm]);
 
-function BodySphere({
-  body,
-  visible,
-  onSurfaceClick,
-}: {
-  body: PinBody;
-  visible: boolean;
-  onSurfaceClick: (point: [number, number, number]) => void;
-}) {
-  const texture = useSurface(body, visible);
-  if (!texture) return null;
+  // A pin that was chosen comes to the front, high enough for its window.
+  const chosen = pins.find((p) => p.selected);
+  const target = chosen ? positionOf(chosen.pin).join() : "";
+  const popupRoom = () => stage.sizeOf("popup") + 16;
+  useEffect(() => {
+    if (chosen) stage.flyTo(positionOf(chosen.pin), { room: popup ? popupRoom() : 0, ifNeeded: chosen.isDraft });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, chosen?.pin.id, target]);
+  const focus = focusPin ? positionOf(focusPin).join() : "";
+  const first = useRef(true);
+  useEffect(() => {
+    if (focusPin) stage.flyTo(positionOf(focusPin), { room: popup ? popupRoom() : 0, nearer: first.current ? 0.8 : 1 });
+    first.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, focus]);
+
+  const shown = useRef(body);
+  useEffect(() => {
+    if (shown.current === body) return;
+    shown.current = body;
+    if (!chosen) stage.flyTo(homeOf(body, pins), { whole: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, body]);
+
   return (
-    <mesh
-      visible={visible}
-      onClick={(e) => {
-        if (!visible) return;
-        e.stopPropagation();
-        onSurfaceClick([e.point.x, e.point.y, e.point.z]);
+    <div
+      ref={box}
+      className="absolute inset-0"
+      onKeyDown={(e) => {
+        const turn = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, 0.2], ArrowDown: [0, -0.2] }[e.key];
+        if (!turn || e.target !== e.currentTarget.querySelector("[data-globe]")) return;
+        e.preventDefault();
+        stage.turnBy(turn[0], turn[1]);
       }}
     >
-      <sphereGeometry args={[1, 96, 96]} />
-      <meshPhongMaterial map={texture} shininess={6} specular={"#222233"} />
-    </mesh>
-  );
-}
-
-// Distance at which a pin renders at "natural" size. Past this (zoomed out),
-// dots/cards get smaller naturally (perspective for dots, computed for cards).
-// Closer than this (zoomed in), we shrink the mesh / clamp the card scale so
-// apparent size is capped — matters when two pins are close to each other.
-const REF_DISTANCE = 2.5;
-const SCALE_FLOOR = 0.5;
-
-function PinMesh({
-  pin,
-  selected,
-  isDraft,
-  onClick,
-}: {
-  pin: Pin;
-  selected: boolean;
-  isDraft: boolean;
-  onClick?: () => void;
-}) {
-  const pos = useMemo(
-    () =>
-      new THREE.Vector3(pin.position_x, pin.position_y, pin.position_z)
-        .normalize()
-        .multiplyScalar(1.015)
-        .toArray() as [number, number, number],
-    [pin.position_x, pin.position_y, pin.position_z]
-  );
-  const meshRef = useRef<THREE.Mesh>(null);
-  const baseScale = selected ? 1.7 : 1;
-
-  useFrame(({ camera }) => {
-    if (!meshRef.current) return;
-    const dist = camera.position.distanceTo(meshRef.current.position);
-    // distScale = min(1, dist/REF) means: at far zoom no change, at close zoom
-    // shrink mesh proportionally so apparent screen size stops growing.
-    const distScale = Math.max(SCALE_FLOOR, Math.min(1, dist / REF_DISTANCE));
-    meshRef.current.scale.setScalar(baseScale * distScale);
-  });
-
-  return (
-    <mesh
-      ref={meshRef}
-      position={pos}
-      onClick={
-        onClick &&
-        ((e) => {
-          e.stopPropagation();
-          onClick();
-        })
-      }
-    >
-      <sphereGeometry args={[0.025, 16, 16]} />
-      <meshBasicMaterial
-        color={TYPE_COLORS[pin.type]}
-        transparent={isDraft}
-        opacity={isDraft ? 0.45 : 1}
-      />
-    </mesh>
-  );
-}
-
-function DragSpeedDriver({
-  controlsRef,
-  baseSpeed,
-}: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  controlsRef: React.MutableRefObject<any>;
-  baseSpeed: number;
-}) {
-  // Each frame: rotateSpeed = baseSpeed × (camera_distance / REF_DISTANCE),
-  // capped at 1× the base. So at far zoom the slider's value is what you get;
-  // at close zoom rotation slows proportionally so a small drag isn't a 90°
-  // sweep across the screen.
-  useFrame(({ camera }) => {
-    if (!controlsRef.current) return;
-    const dist = camera.position.length();
-    const compensation = Math.min(1, dist / REF_DISTANCE);
-    controlsRef.current.rotateSpeed = baseSpeed * compensation;
-  });
-  return null;
-}
-
-function PinCard({
-  pin,
-  selected,
-  isDraft,
-  photoThumbUrl,
-  onClick,
-}: {
-  pin: Pin;
-  selected: boolean;
-  isDraft: boolean;
-  photoThumbUrl: string | null;
-  onClick: () => void;
-}) {
-  // Lift the card well clear of the sphere so it's not visually swallowed
-  // by the surface or hidden behind it through the texture.
-  const dir = useMemo(
-    () =>
-      new THREE.Vector3(
-        pin.position_x,
-        pin.position_y,
-        pin.position_z
-      ).normalize(),
-    [pin.position_x, pin.position_y, pin.position_z]
-  );
-  const pos = useMemo(
-    () => dir.clone().multiplyScalar(1.08).toArray() as [number, number, number],
-    [dir]
-  );
-  const borderColor = TYPE_COLORS[pin.type];
-  const ring = selected ? `0 0 0 2px ${borderColor}55` : "none";
-
-  // Front/back fade + camera-distance-clamped scale. Done in useFrame so the
-  // wrapper div tracks the camera each frame; the inner button keeps its
-  // hover transform via Tailwind, which composes naturally with the wrapper
-  // scale (parent · child).
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  useFrame(({ camera }) => {
-    if (!buttonRef.current || !wrapperRef.current) return;
-    const camDir = camera.position.clone().normalize();
-    const dot = dir.dot(camDir);
-    const front = dot > 0.1;
-    buttonRef.current.style.opacity = front ? "1" : "0.3";
-    buttonRef.current.style.filter = front
-      ? "saturate(1)"
-      : "saturate(0.5) blur(0.3px)";
-
-    const dist = camera.position.distanceTo(new THREE.Vector3(...pos));
-    // Variable scale capped at MAX so very-close zoom doesn't make the card
-    // huge (which is bad UX when two pins are nearby).
-    const MAX = 1.3;
-    const raw = REF_DISTANCE / dist;
-    const scale = Math.max(SCALE_FLOOR, Math.min(MAX, raw));
-    wrapperRef.current.style.transform = `scale(${scale.toFixed(3)})`;
-  });
-
-  return (
-    <Html position={pos} center zIndexRange={[20, 0]}>
-      <div
-        ref={wrapperRef}
-        style={{ transformOrigin: "center", willChange: "transform" }}
-      >
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={onClick}
-          title={pin.note || `${pin.type} pin`}
-          style={{
-            borderColor,
-            boxShadow: ring,
-            opacity: isDraft ? 0.65 : 1,
-          }}
-          className="block w-6 h-6 sm:w-8 sm:h-8 rounded-md border-[1.5px] overflow-hidden bg-cream hover:scale-110 transition-transform shadow-soft cursor-pointer"
+      <div data-globe tabIndex={0} role="application" aria-label={`the ${body === "moon" ? "moon" : "earth"} as a globe. arrow keys turn it.`} className="absolute inset-0 cursor-grab outline-offset-[-4px]! active:cursor-grabbing">
+        <Canvas
+          flat
+          camera={{ position: [0, 0, 2.8], fov: VIEW_ANGLE, near: 0.05, far: 100 }}
+          dpr={[1, 2]}
+          gl={{ antialias: true, alpha: false }}
+          frameloop={onScreen ? "always" : "never"}
         >
-        {photoThumbUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={optimizedSrc(photoThumbUrl, 128)}
-            alt=""
-            className="w-full h-full object-cover"
-          />
-        ) : pin.note ? (
-          <div className="w-full h-full flex items-center justify-center p-0.5 text-[7px] leading-[1.05] font-semibold text-ink overflow-hidden text-center break-words">
-            {pin.note.slice(0, 16)}
-          </div>
-        ) : (
-          <div
-            className="w-full h-full flex items-center justify-center text-sm font-bold"
-            style={{ color: borderColor }}
-          >
-            {TYPE_GLYPHS[pin.type]}
-          </div>
-        )}
-      </button>
+          <Rig stage={stage} start={start} turning={autoRotate} speed={dragSpeed} />
+          <Scene body={body} stage={stage} daylight={daylight} calm={calm} onTap={onBodyClick} />
+        </Canvas>
       </div>
-    </Html>
+      <PlaceNames key={`names-${body}`} stage={stage} body={body} close={body === "moon" || gap < 34 / 600} />
+      {/* `theme-keep`: the picture is dark in every style of the site. */}
+      <div key={body} className="globe-pins pointer-events-none absolute inset-0 overflow-hidden theme-keep" onWheel={(e) => passWheel(e, stage)}>
+        <Pins stage={stage} pins={pins} display={display} gap={gap} onSelectPin={onSelectPin} />
+      </div>
+      {popup ? (
+        <div className="pointer-events-none absolute inset-0 z-[100]">
+          <Beside key={popup.pin.id} stage={stage} id="popup" at={unit(positionOf(popup.pin))} className="w-[290px]">
+            {popup.content}
+          </Beside>
+        </div>
+      ) : null}
+      <Buttons
+        aside={Boolean(popup)}
+        whole={() => stage.flyTo(homeOf(body, pins), { whole: true })}
+        zoom={(factor) => stage.zoomBy(factor)}
+        daylight={daylight}
+        onDaylight={() => setDaylight(!daylight)}
+      />
+    </div>
   );
 }
 
-function PinPopupAnchor({
-  pin,
-  children,
-}: {
-  pin: Pin;
-  children: React.ReactNode;
-}) {
-  // Anchor point is the pin position lifted slightly off the sphere so the
-  // popup floats above the marker.
-  const pos = new THREE.Vector3(pin.position_x, pin.position_y, pin.position_z)
-    .normalize()
-    .multiplyScalar(1.05)
-    .toArray() as [number, number, number];
-  return (
-    <Html
-      position={pos}
-      center
-      zIndexRange={[100, 0]}
-      // No distanceFactor → popup stays at a constant screen size regardless
-      // of zoom. That's the closest "max size cap" we get without writing a
-      // useFrame loop to clamp scale.
-      style={{ pointerEvents: "auto" }}
-    >
-      <div className="w-[280px] max-w-[80vw]">{children}</div>
-    </Html>
-  );
+/** Names of places, once they are worth their download. */
+function PlaceNames({ stage, body, close }: { stage: Stage; body: PinBody; close: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [wanted, setWanted] = useState(close);
+  if (close && !wanted) setWanted(true);
+  useEffect(() => {
+    if (!wanted) return;
+    const names = new Names(box.current!);
+    stage.names = names;
+    let stopped = false;
+    loadNames(body).then((list) => stopped || names.use(list));
+    return () => {
+      stopped = true;
+      names.clear();
+      stage.names = null;
+    };
+  }, [stage, body, wanted]);
+  return <div ref={box} aria-hidden className="globe-pins pointer-events-none absolute inset-0 select-none overflow-hidden" />;
 }
 
-// Deep-link helper: on first frame, swing the camera so the linked pin
-// faces the viewer (same distance), instead of possibly sitting on the
-// far side of the globe.
-function FocusPinOnce({
-  pin,
-  controlsRef,
-}: {
-  pin: Pin | null;
-  controlsRef: React.RefObject<unknown>;
-}) {
-  const done = useRef(false);
-  useFrame(({ camera }) => {
-    if (done.current || !pin) return;
-    done.current = true;
-    const dir = new THREE.Vector3(pin.position_x, pin.position_y, pin.position_z).normalize();
-    const dist = camera.position.length() || 2.8;
-    camera.position.copy(dir.multiplyScalar(dist));
-    camera.lookAt(0, 0, 0);
-    const c = controlsRef.current as { update?: () => void } | null;
-    c?.update?.();
+/** Both globes, the light on them and the sky behind. */
+function Scene({ body, stage, daylight, calm, onTap }: { body: PinBody; stage: Stage; daylight: boolean; calm: boolean; onTap: (p: [number, number, number]) => void }) {
+  const [seen, setSeen] = useState<PinBody[]>([body]);
+  if (!seen.includes(body)) setSeen([...seen, body]);
+
+  const lights = useMemo(() => {
+    const real = { value: 1 };
+    const light = (): Light => ({ sun: { value: new THREE.Vector3(1, 0, 0) }, real });
+    return { real, earth: light(), moon: light(), sky: light() };
+  }, []);
+  const stars = useRef(starsOver(body, new Date()));
+  const groups = { earth: useRef<THREE.Group>(null), moon: useRef<THREE.Group>(null) };
+  // Going from one globe to the other: one leaves to the side, the other comes in.
+  const swap = useRef({ body, began: -Infinity });
+  useEffect(() => {
+    if (swap.current.body !== body) swap.current = { body, began: performance.now() };
+  }, [body]);
+
+  const overhead = useRef({ at: 0, earth: new THREE.Vector3(1, 0, 0), moon: new THREE.Vector3(1, 0, 0), stars: { earth: new THREE.Quaternion(), moon: new THREE.Quaternion() } });
+  useFrame(({ camera }, seconds) => {
+    const now = Date.now();
+    const o = overhead.current;
+    if (now - o.at > 20_000) {
+      const at = new Date(now);
+      Object.assign(o, { at: now, earth: toward(sunOverEarth(at)), moon: toward(sunOverMoon(at)), stars: { earth: starsOver("earth", at), moon: starsOver("moon", at) } });
+    }
+    approach(lights.real, daylight ? 0 : 1, calm ? 9 : Math.min(seconds, 0.2), 4);
+
+    // Daylight everywhere comes from behind the left shoulder.
+    RIGHT.setFromMatrixColumn(camera.matrixWorld, 0);
+    UP.setFromMatrixColumn(camera.matrixWorld, 1);
+    LAMP.copy(camera.position).normalize().addScaledVector(RIGHT, -0.65).addScaledVector(UP, 0.55).normalize();
+    for (const which of ["earth", "moon"] as const) {
+      lights[which].sun.value.copy(LAMP).lerp(o[which], lights.real.value).normalize();
+    }
+
+    const t = calm ? 1 : Math.min(1, (performance.now() - swap.current.began) / 950);
+    const e = ease(t);
+    const step = 1 - Math.exp(-7 * Math.min(seconds, 0.2));
+    lights.sky.sun.value.lerp(o[body], t < 1 ? step : 1).normalize();
+    if (t < 1) stars.current.slerp(o.stars[body], step);
+    else stars.current.copy(o.stars[body]);
+    for (const which of ["earth", "moon"] as const) {
+      const group = groups[which].current;
+      if (!group) continue;
+      const here = which === body;
+      const side = which === "moon" ? 1 : -1;
+      const aside = here ? 1 - e : e;
+      group.visible = here || t < 1;
+      group.position.copy(RIGHT).multiplyScalar(side * aside * 4.2);
+      group.scale.setScalar(1 - 0.35 * aside);
+    }
   });
-  return null;
+
+  // Whether this screen shows more than the middle-sized maps have.
+  const [size, setSize] = useState({ sharp: false, close: 2.2 });
+  useFrame(({ gl, size: { width, height } }) => {
+    const dpr = gl.getPixelRatio();
+    const sharp = Math.min(width, height) * dpr > 1000 && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    const close = Math.round((1 + (focal(height) * dpr) / ((sharp ? 652 : 326) * 2.2)) * 10) / 10;
+    if (sharp !== size.sharp || close !== size.close) setSize({ sharp: sharp || size.sharp, close });
+  });
+  const props = { sharp: size.sharp, close: size.close, distance: stage.distance };
+  return (
+    <>
+      <Sky light={lights.sky} turn={stars} calm={calm} />
+      <Companion key={body} of={body} light={lights[body]} />
+      <group ref={groups.earth}>
+        <Earth light={lights.earth} wanted={seen.includes("earth")} {...props} />
+        <Borders distance={stage.distance} close={size.close} />
+        {seen.includes("earth") ? <Glow light={lights.earth} /> : null}
+      </group>
+      <group ref={groups.moon} visible={false}>
+        <Moon light={lights.moon} wanted={seen.includes("moon")} {...props} />
+        {seen.includes("moon") ? <Glow light={lights.moon} moon strength={0.8} /> : null}
+      </group>
+      <Touch onTap={onTap} />
+    </>
+  );
+}
+const [RIGHT, UP, LAMP] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+function Buttons({ aside, whole, zoom, daylight, onDaylight }: { aside: boolean; whole: () => void; zoom: (factor: number) => void; daylight: boolean; onDaylight: () => void }) {
+  const look =
+    "flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-skynavy-900/55 text-[17px] leading-none text-cream backdrop-blur-sm transition-colors hover:bg-skynavy-500 pointer-coarse:h-10 pointer-coarse:w-10";
+  return (
+    // On a phone an open window needs their place.
+    <div className={"absolute bottom-3 right-3 z-[90] flex flex-col gap-1.5 transition-opacity " + (aside ? "max-sm:pointer-events-none max-sm:opacity-0" : "")}>
+      <button type="button" className={look} onClick={onDaylight} aria-pressed={daylight} title={daylight ? "daylight everywhere · tap for day and night as they are now" : "day and night as they are now · tap for daylight everywhere"} aria-label="daylight everywhere">
+        {daylight ? "☀" : "☾"}
+      </button>
+      <button type="button" className={look} onClick={whole} title="the whole globe" aria-label="the whole globe">
+        ◎
+      </button>
+      <button type="button" className={look} onClick={() => zoom(0.6)} title="closer" aria-label="closer">
+        +
+      </button>
+      <button type="button" className={look} onClick={() => zoom(1 / 0.6)} title="further away" aria-label="further away">
+        −
+      </button>
+    </div>
+  );
+}
+
+/** Pins lie above the picture, and yet one can zoom over them. */
+function passWheel(e: React.WheelEvent, stage: Stage) {
+  const { clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey } = e;
+  stage.canvas?.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey }));
+}
+
+/** Somebody who asked their device for less motion. */
+function useCalm(): boolean {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    const query = matchMedia("(prefers-reduced-motion: reduce)");
+    const read = () => setCalm(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return calm;
+}
+
+/** Nothing is drawn while the globe is scrolled out of view. */
+function useOnScreen(box: React.RefObject<HTMLElement | null>): boolean {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => setOn(entry.isIntersecting), { rootMargin: "80px" });
+    seen.observe(box.current!);
+    return () => seen.disconnect();
+  }, [box]);
+  return on;
+}
+
+/** Each device remembers whether it wants to see the night. */
+function useDaylight(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    try {
+      setOn(localStorage.getItem("explore:daylight") === "1");
+    } catch {} // private window
+  }, []);
+  return [
+    on,
+    (next) => {
+      setOn(next);
+      try {
+        localStorage.setItem("explore:daylight", next ? "1" : "0");
+      } catch {}
+    },
+  ];
 }

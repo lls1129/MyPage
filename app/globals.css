@@ -86,6 +86,52 @@ body {
   transform: translateY(-2px);
 }
 
+/* Sliders. The rail takes the colour of the text around it, so that it fits
+   on white cards and on the night-sky panels. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: var(--color-pink-400);
+  box-shadow: 0 1px 6px rgba(75, 21, 40, 0.35);
+  transition: transform 0.15s ease;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: var(--color-pink-400);
+  box-shadow: 0 1px 6px rgba(75, 21, 40, 0.35);
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+input[type="range"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Hide scrollbar but keep scrollability — used on the desktop top nav so
    tabs scroll horizontally on narrow widths (iPad portrait) instead of
    wrapping to a second row. */
@@ -305,4 +351,19 @@ html[data-corners="crisp"] {
 }
 html {
   scrollbar-color: var(--color-pink-200) transparent;
+}
+
+/* ---- The explorer's globe ---- */
+/* Pins wait until the globe they are on has arrived. */
+@keyframes globe-pins-in { from { opacity: 0; } }
+.globe-pins { animation: globe-pins-in 0.45s ease 0.5s backwards; }
+/* A new pin drops onto its spot. */
+@keyframes pin-drop {
+  0% { transform: translateY(-26px) scale(0.9); opacity: 0; }
+  60% { transform: translateY(0) scale(1.06, 0.92); opacity: 1; }
+  100% { transform: none; }
+}
+.pin-drop { animation: pin-drop 0.42s cubic-bezier(0.3, 0.8, 0.4, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .globe-pins, .pin-drop { animation: none; }
 }

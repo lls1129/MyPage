@@ -17,10 +17,7 @@ export function FeedCard({
 
   if (feed.kind === "error") {
     return (
-      <CardShell tint="travel">
-        <strong className="block text-pink-600 text-[11px] uppercase tracking-wider mb-1">
-          ✦ feed error
-        </strong>
+      <CardShell tint="travel" title="✦ feed error">
         <p className="text-sm text-ink/85">{feed.message}</p>
       </CardShell>
     );
@@ -28,70 +25,18 @@ export function FeedCard({
 
   if (feed.kind === "earth-travel") {
     return (
-      <CardShell tint="travel">
-        <strong className="block text-pink-600 text-[11px] uppercase tracking-wider mb-1">
-          ✈ travel guide
-        </strong>
-        {feed.guides.length > 0 ? (
-          <ul className="flex flex-col gap-2 mt-1 mb-3 pb-3 border-b border-pink-200/60">
-            {feed.guides.map((g) => (
-              <li key={g.url} className="text-sm leading-snug">
-                <a
-                  href={g.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-pink-800 hover:text-pink-600"
-                >
-                  {g.title.replace(/\//g, " · ")}
-                </a>{" "}
-                <span className="text-[11px] text-lavender-600 font-semibold">
-                  wikivoyage guide · {(g.distanceM / 1000).toFixed(1)} km
-                </span>
-                {g.extract ? (
-                  <span className="block font-serif text-ink/85 text-[13px] mt-0.5 line-clamp-2">
-                    {g.extract}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {feed.articles.length === 0 ? (
+      <CardShell tint="travel" title="✈ around here">
+        {feed.guides.length + feed.articles.length === 0 ? (
           <p className="text-sm text-ink/85">
-            no nearby Wikipedia articles within 10km. probably remote ocean or
-            unmapped.
+            nothing on Wikipedia within 10 km of here. a quiet place, or the open sea.
           </p>
         ) : (
-          <ul className="flex flex-col gap-3 mt-1">
-            {feed.articles.slice(0, 3).map((a) => (
-              <li key={a.url} className="flex gap-3">
-                {a.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={optimizedSrc(a.thumbnail, 128)}
-                    alt=""
-                    className="w-12 h-12 object-cover rounded-sm border border-pink-100 shrink-0"
-                  />
-                ) : null}
-                <div className="min-w-0">
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-pink-800 text-sm hover:text-pink-600 leading-snug"
-                  >
-                    {a.title}
-                  </a>
-                  <p className="text-[11px] text-lavender-600 font-semibold">
-                    {(a.distanceM / 1000).toFixed(1)} km away
-                  </p>
-                  {a.extract ? (
-                    <p className="font-serif text-ink/85 text-[13px] leading-snug mt-1 line-clamp-3">
-                      {a.extract}
-                    </p>
-                  ) : null}
-                </div>
-              </li>
+          <ul className="grid gap-2.5 sm:grid-cols-2">
+            {feed.guides.map((g) => (
+              <Reading key={g.url} href={g.url} title={g.title.replace(/\//g, " · ")} from="wikivoyage guide" metres={g.distanceM} text={g.extract} />
+            ))}
+            {feed.articles.slice(0, 4).map((a) => (
+              <Reading key={a.url} href={a.url} title={a.title} from="wikipedia" metres={a.distanceM} text={a.extract} picture={a.thumbnail} />
             ))}
           </ul>
         )}
@@ -101,10 +46,7 @@ export function FeedCard({
 
   if (feed.kind === "earth-diary") {
     return (
-      <CardShell tint="diary">
-        <strong className="block text-lavender-600 text-[11px] uppercase tracking-wider mb-1">
-          ✿ my memories
-        </strong>
+      <CardShell tint="diary" title="✿ my memories">
         {pictures.length > 0 ? (
           <FromHere pictures={pictures} />
         ) : (
@@ -136,10 +78,7 @@ export function FeedCard({
       name: "pin",
     });
     return (
-      <CardShell tint="astronomy">
-        <strong className="block text-amber-600 text-[11px] uppercase tracking-wider mb-1">
-          ✦ sky tonight
-        </strong>
+      <CardShell tint="astronomy" title="✦ sky tonight">
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-ink/85 mt-1">
           <li>
             <span className="text-amber-600 font-semibold">sunset</span>{" "}
@@ -175,10 +114,7 @@ export function FeedCard({
 
   if (feed.kind === "moon-travel") {
     return (
-      <CardShell tint="travel">
-        <strong className="block text-pink-600 text-[11px] uppercase tracking-wider mb-1">
-          ✈ nearest landings
-        </strong>
+      <CardShell tint="travel" title="✈ nearest landings">
         <LunarList hits={feed.landings} accent="pink" />
       </CardShell>
     );
@@ -186,10 +122,7 @@ export function FeedCard({
 
   if (feed.kind === "moon-diary") {
     return (
-      <CardShell tint="diary">
-        <strong className="block text-lavender-600 text-[11px] uppercase tracking-wider mb-1">
-          ✿ my moon notes
-        </strong>
+      <CardShell tint="diary" title="✿ my moon notes">
         {pictures.length > 0 ? (
           <FromHere pictures={pictures} />
         ) : (
@@ -211,10 +144,7 @@ export function FeedCard({
 
   if (feed.kind === "moon-astronomy") {
     return (
-      <CardShell tint="astronomy">
-        <strong className="block text-amber-600 text-[11px] uppercase tracking-wider mb-1">
-          ✦ named features nearby
-        </strong>
+      <CardShell tint="astronomy" title="✦ named features nearby">
         <LunarList hits={feed.features} accent="amber" />
         {feed.landings[0] ? (
           <p className="text-[11px] text-ink/60 mt-2">
@@ -252,25 +182,45 @@ function FromHere({ pictures }: { pictures: PinPicture[] }) {
   );
 }
 
-function CardShell({
-  tint,
-  children,
-}: {
-  tint: "travel" | "diary" | "astronomy";
-  children: React.ReactNode;
-}) {
-  const bg =
-    tint === "travel"
-      ? "from-pink-100 to-pink-50"
-      : tint === "diary"
-        ? "from-lavender-100 to-lavender-50"
-        : "from-amber-100/70 to-amber-100/30";
+const TINTS = {
+  travel: ["from-pink-100/80 to-pink-50", "text-pink-600"],
+  diary: ["from-lavender-100/80 to-lavender-50", "text-lavender-600"],
+  astronomy: ["from-amber-100/60 to-amber-100/20", "text-amber-800"],
+};
+
+function CardShell({ tint, title, children }: { tint: keyof typeof TINTS; title: string; children: React.ReactNode }) {
+  const [ground, ink] = TINTS[tint];
   return (
-    <div
-      className={`rounded-md px-4 py-3 bg-gradient-to-br ${bg} border border-pink-100`}
-    >
+    <section className={`rounded-lg border border-pink-100 bg-gradient-to-br p-4 sm:p-5 ${ground}`}>
+      <h2 className={`label mb-2.5 ${ink}`}>{title}</h2>
       {children}
-    </div>
+    </section>
+  );
+}
+
+/** Something to read about a place, elsewhere. */
+function Reading({ href, title, from, metres, text, picture }: { href: string; title: string; from: string; metres: number; text?: string | null; picture?: string | null }) {
+  return (
+    <li>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="lift flex h-full gap-3 rounded-md border border-pink-100 bg-white p-3 hover:border-pink-200"
+      >
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={optimizedSrc(picture, 256)} alt="" loading="lazy" className="h-[72px] w-[72px] shrink-0 rounded-sm object-cover" />
+        ) : null}
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold leading-snug text-pink-800">{title}</span>
+          <span className="block text-[11px] font-semibold text-lavender-600">
+            {from} · {(metres / 1000).toFixed(1)} km away
+          </span>
+          {text ? <span className="mt-1 line-clamp-3 font-serif text-[13px] leading-snug text-ink/85">{text}</span> : null}
+        </span>
+      </a>
+    </li>
   );
 }
 

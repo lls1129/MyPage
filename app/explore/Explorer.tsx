@@ -1,10 +1,8 @@
 "use client";
 
 import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
-import { optimizedSrc } from "@/lib/image-url";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Pin, PinBody, PinPicture, PinType } from "@/lib/supabase/pins";
 import {
@@ -28,9 +26,8 @@ import { getPinFeed, type PinFeed } from "./feed-actions";
 import { FeedCard } from "./FeedCard";
 import { photosForPins } from "../admin/picker-actions";
 import { Lightbox } from "../photos/Lightbox";
-import { PlaceName } from "./PlaceName";
 import { useWikiThumbs, wikiThumbKey } from "./useWikiThumbs";
-import { TYPE_LABELS, TYPE_GLYPHS } from "./pin-style";
+import { PinPanel } from "./PinPanel";
 import type { GlobePin } from "./GlobeScene";
 import { FlatMap } from "./FlatMap";
 import { latLonOf, pinPositionAt, positionOf, type PinPosition } from "@/lib/pin-position";
@@ -44,8 +41,18 @@ const RecentlyDeletedLink = dynamic(() => import("../components/DeletedNotice").
 // while it loads. A flat map takes over where that can't work.
 const GlobeScene = dynamic(
   () => (canDraw3D() ? import("./GlobeScene").then((m) => m.default).catch(() => FlatMap) : Promise.resolve(FlatMap)),
-  { ssr: false }
+  { ssr: false, loading: Waiting }
 );
+
+/** Where the globe will be, until it has been downloaded. */
+function Waiting() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center">
+      <div className="aspect-square h-[78%] max-w-[82%] animate-pulse rounded-full bg-[radial-gradient(circle_at_32%_30%,#4b5fb0_0%,#26306e_45%,#12123a_78%)] shadow-[0_0_60px_12px_rgba(150,120,230,0.35)] motion-reduce:animate-none" />
+      <p className="absolute font-script text-xl text-cream/80">one moment, it’s on its way ✦</p>
+    </div>
+  );
+}
 
 /** Some browsers have 3D switched off, such as an iPhone in Lockdown Mode. */
 function canDraw3D(): boolean {
@@ -54,20 +61,8 @@ function canDraw3D(): boolean {
   return Boolean(gl);
 }
 
-const TYPES: PinType[] = ["travel", "diary", "astronomy"];
-
 const DRAFT_PREFIX = "draft-";
 const isDraftId = (id: string) => id.startsWith(DRAFT_PREFIX);
-
-function formatCoords(lat: number, lon: number): string {
-  return (
-    `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} · ` +
-    `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`
-  );
-}
-
-
-
 
 export function Explorer({
   initialPins,
@@ -505,10 +500,6 @@ export function Explorer({
     return () => document.removeEventListener("keydown", onKey);
   }, [fullscreen, movingId]);
 
-  // OrbitControls instance for runtime rotateSpeed updates.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const controlsRef = useRef<any>(null);
-
   async function handleSavePhotoLinks(photoIds: string[]) {
     if (!selected) return { ok: false, error: "No pin selected." };
     if (selectedIsDraft) {
@@ -547,76 +538,25 @@ export function Explorer({
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <BodyButton
-          active={body === "earth"}
-          count={counts.earth}
-          onClick={() => handleSwitchBody("earth")}
-        >
+        <BodyButton active={body === "earth"} count={counts.earth} onClick={() => handleSwitchBody("earth")}>
           🌍 earth
         </BodyButton>
-        <BodyButton
-          active={body === "moon"}
-          count={counts.moon}
-          onClick={() => handleSwitchBody("moon")}
-        >
+        <BodyButton active={body === "moon"} count={counts.moon} onClick={() => handleSwitchBody("moon")}>
           🌙 moon
         </BodyButton>
         <span className="flex-1" />
-        {/* Drag-speed slider (everyone sees it — it's a personal preference) */}
-        <label
-          className="inline-flex items-center gap-1.5 rounded-pill bg-white border border-pink-100 px-2.5 py-1 text-[11px] font-semibold text-pink-800"
-          title="drag sensitivity"
-        >
-          <span className="text-pink-600">speed</span>
-          <input
-            type="range"
-            min={0.1}
-            max={1.0}
-            step={0.05}
-            value={dragSpeed}
-            onChange={(e) => setDragSpeed(parseFloat(e.target.value))}
-            className="w-20 sm:w-20 accent-pink-200 cursor-pointer"
-            aria-label="drag sensitivity"
-          />
-        </label>
-
         <button
           type="button"
           onClick={() => setFullscreen(true)}
           title="enter fullscreen"
-          className="lift inline-flex items-center rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold"
+          aria-label="fullscreen"
+          className="lift inline-flex h-9 items-center gap-1.5 rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 text-xs font-semibold"
         >
-          ⤢ fullscreen
+          <span aria-hidden className="text-sm leading-none">⤢</span>
+          <span className="max-sm:hidden">fullscreen</span>
         </button>
-
-        {isAdmin ? (
-          <>
-            <ToggleBtn active={pinMode === "popup"} disabled={pending} onClick={handleTogglePinMode} title="panel below ↔ popup at pin">
-              {pinMode === "popup" ? "✓ popups" : "popups"}
-            </ToggleBtn>
-            <ToggleBtn active={pinDisplay === "card"} disabled={pending} onClick={handleTogglePinDisplay} title="dots ↔ thumbnail cards on the globe">
-              {pinDisplay === "card" ? "✓ cards" : "cards"}
-            </ToggleBtn>
-            {pinDisplay === "card" ? (
-              <ToggleBtn active={cardPhoto === "always"} disabled={pending} onClick={handleToggleCardPhoto} title="show linked photos only when selected ↔ always">
-                {cardPhoto === "always" ? "✓ always-photo" : "always-photo"}
-              </ToggleBtn>
-            ) : null}
-            {counts[body] > 0 ? (
-              <button
-                type="button"
-                onClick={handleClearAll}
-                disabled={pending}
-                className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
-              >
-                ✕ clear pins on {body}
-              </button>
-            ) : null}
-            {deletedCount ? <RecentlyDeletedLink count={deletedCount} /> : null}
-          </>
-        ) : null}
       </div>
 
       <div
@@ -624,34 +564,33 @@ export function Explorer({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
         onPointerCancel={handlePointerLeave}
+        data-testid="globe"
         className={
-          fullscreen
-            ? "fixed inset-0 z-[120] overflow-hidden"
-            : "relative aspect-[4/3] rounded-lg overflow-hidden border-2 border-white shadow-soft"
+          "bg-[radial-gradient(ellipse_at_center,#1a1530_0%,#0a0818_100%)] overflow-hidden theme-keep " +
+          (fullscreen
+            ? "fixed inset-0 z-[120]"
+            : "relative aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-white shadow-soft")
         }
-        style={{
-          background:
-            "radial-gradient(ellipse at center, #1a1530 0%, #050510 100%)",
-          cursor: "grab",
-        }}
       >
-        <span className="absolute top-3 left-4 z-10 font-script text-cream/70 text-base pointer-events-none">
-          ✦
-        </span>
         {fullscreen ? (
           <button
             type="button"
             onClick={() => setFullscreen(false)}
             aria-label="exit fullscreen"
             title="exit fullscreen"
-            className="absolute top-3 right-4 z-20 rounded-pill px-3 py-1.5 text-xs font-semibold bg-cream/15 text-cream border border-cream/25 hover:bg-cream/30"
+            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-[115] h-9 rounded-pill px-3.5 text-xs font-semibold bg-skynavy-900/55 text-cream border border-white/25 backdrop-blur-sm hover:bg-skynavy-500"
           >
             ✕ exit
           </button>
         ) : (
-          <span className="absolute top-3 right-4 z-10 font-script text-cream/70 text-lg pointer-events-none">
-            ✿
-          </span>
+          <>
+            <span aria-hidden className="absolute top-3 left-4 z-10 text-cream/60 text-base pointer-events-none">
+              ✦
+            </span>
+            <span aria-hidden className="absolute top-3 right-4 z-10 text-cream/60 text-lg pointer-events-none">
+              ✿
+            </span>
+          </>
         )}
 
         <GlobeScene
@@ -687,7 +626,6 @@ export function Explorer({
                 }
               : null
           }
-          controlsRef={controlsRef}
           autoRotate={!selected}
           dragSpeed={dragSpeed}
           focusPin={focusPin}
@@ -719,12 +657,54 @@ export function Explorer({
         ) : null}
       </div>
 
-      <p className="text-center text-xs text-lavender-600 font-semibold">
-        drag to rotate · scroll to zoom ·{" "}
-        {isAdmin
-          ? "tap the surface to drop a draft pin · type a note or pick a photo to keep it"
-          : "tap any pin to see its note"}
-      </p>
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-1 text-xs font-semibold text-lavender-600 sm:justify-between">
+        <p className="max-sm:text-center">
+          drag to turn · <span className="pointer-coarse:hidden">scroll</span>
+          <span className="hidden pointer-coarse:inline">pinch</span> to come closer ·{" "}
+          {isAdmin ? "tap the ground to drop a pin, then type a note or pick a photo to keep it" : "tap a pin to read its note"}
+        </p>
+        <label className="inline-flex items-center gap-2" title="how fast the globe turns under your finger">
+          turning speed
+          <input
+            type="range"
+            min={0.1}
+            max={1.0}
+            step={0.05}
+            value={dragSpeed}
+            onChange={(e) => setDragSpeed(parseFloat(e.target.value))}
+            className="w-24"
+          />
+        </label>
+      </div>
+
+      {isAdmin ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-pink-100 bg-white/60 px-3.5 py-2.5">
+          <span className="text-[11px] font-semibold text-ink/60">for everyone:</span>
+          <ToggleBtn active={pinMode === "popup"} disabled={pending} onClick={handleTogglePinMode} title="notes open on the globe ↔ below it">
+            {pinMode === "popup" ? "✓ popups" : "popups"}
+          </ToggleBtn>
+          <ToggleBtn active={pinDisplay === "card"} disabled={pending} onClick={handleTogglePinDisplay} title="pins with a picture ↔ small dots">
+            {pinDisplay === "card" ? "✓ cards" : "cards"}
+          </ToggleBtn>
+          {pinDisplay === "card" ? (
+            <ToggleBtn active={cardPhoto === "always"} disabled={pending} onClick={handleToggleCardPhoto} title="pictures on all pins ↔ only on the chosen one">
+              {cardPhoto === "always" ? "✓ always-photo" : "always-photo"}
+            </ToggleBtn>
+          ) : null}
+          <span className="flex-1" />
+          {counts[body] > 0 ? (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              disabled={pending}
+              className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              ✕ clear pins on {body}
+            </button>
+          ) : null}
+          {deletedCount ? <RecentlyDeletedLink count={deletedCount} /> : null}
+        </div>
+      ) : null}
 
       {pinMode === "inline" ? (
         <PinPanel
@@ -743,10 +723,6 @@ export function Explorer({
           onClose={handleClosePin}
           onOpenPhoto={(id) => setLightboxIndex(selectedPhotos.findIndex((p) => p.id === id))}
         />
-      ) : !selected && isAdmin ? (
-        <p className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 text-center text-xs text-lavender-600">
-          ✿ popup mode · tap the surface to drop a draft pin
-        </p>
       ) : null}
 
       {/* Feed card (Wikipedia / Wikivoyage / lunar features / sky) sits
@@ -861,285 +837,3 @@ function ToggleBtn({
     </button>
   );
 }
-
-
-
-function PinPanel({
-  pin,
-  body,
-  isAdmin,
-  isDraft,
-  pending,
-  pictures,
-  compact = false,
-  onSetType,
-  onSaveNote,
-  onSaveDraft,
-  onMove,
-  onDelete,
-  onOpenPicker,
-  onClose,
-  onOpenPhoto,
-}: {
-  pin: Pin | null;
-  body: PinBody;
-  isAdmin: boolean;
-  isDraft: boolean;
-  pending: boolean;
-  pictures: PinPicture[];
-  compact?: boolean;
-  onSetType: (t: PinType) => void;
-  onSaveNote: (note: string) => void;
-  onSaveDraft: () => void;
-  onMove: () => void;
-  onDelete: () => void;
-  onOpenPicker: () => void;
-  onClose: () => void;
-  onOpenPhoto: (id: string) => void;
-}) {
-  const noteRef = useRef<HTMLTextAreaElement | null>(null);
-
-  useEffect(() => {
-    if (noteRef.current) noteRef.current.value = pin?.note ?? "";
-  }, [pin?.id, pin?.note]);
-
-  if (!pin) {
-    if (compact) return null;
-    return (
-      <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-6 text-center text-sm text-lavender-600">
-        ✿ no pin selected ·{" "}
-        {isAdmin
-          ? "tap anywhere on the surface to drop a draft"
-          : "tap any pin on the globe"}
-      </div>
-    );
-  }
-
-  const { lat, lon } = latLonOf(positionOf(pin));
-  const coords = formatCoords(lat, lon);
-
-  // The compact layout is roughly half the height of the inline one — chip
-  // row collapses to glyph-only buttons, coords + region merge into a single
-  // small line, the textarea starts at one row, and the linked-photos row
-  // is hidden entirely when there are none (admin gets a tiny "+ photos"
-  // link instead of a full empty section).
-  const photosLabel =
-    pictures.length === 0 ? "+ photos" : `edit (${pictures.length})`;
-
-  return (
-    <div
-      className={
-        "relative rounded-lg shadow-soft flex flex-col border " +
-        (compact ? "p-3 gap-2 " : "p-5 gap-4 ") +
-        (isDraft
-          ? "bg-pink-50/95 border-pink-200 border-dashed"
-          : "bg-white border-pink-100")
-      }
-    >
-      {/* Floating close button — for everyone, top-right corner */}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="close"
-        title="close"
-        className={
-          "absolute -top-2 -right-2 rounded-full bg-white text-lavender-600 hover:text-pink-600 border border-pink-100 shadow-soft flex items-center justify-center transition-colors " +
-          (compact ? "w-6 h-6 text-xs" : "w-7 h-7 text-sm")
-        }
-      >
-        ✕
-      </button>
-
-      {/* Top row: type chips + admin action buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
-        <div className="flex items-center gap-1">
-          {TYPES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => isAdmin && onSetType(t)}
-              disabled={!isAdmin || pending}
-              title={TYPE_LABELS[t]}
-              aria-label={TYPE_LABELS[t]}
-              className={
-                "rounded-pill border transition-colors whitespace-nowrap " +
-                (compact ? "w-7 h-7 text-sm " : "px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ") +
-                "flex items-center justify-center " +
-                (pin.type === t
-                  ? typeChipClasses(t, true)
-                  : typeChipClasses(t, false))
-              }
-            >
-              {compact ? TYPE_GLYPHS[t] : TYPE_LABELS[t]}
-            </button>
-          ))}
-        </div>
-        {isAdmin ? (
-          <div className="flex items-center gap-1">
-            {isDraft ? (
-              <button
-                type="button"
-                onClick={onSaveDraft}
-                disabled={pending}
-                title="save pin as-is"
-                className="lift inline-flex items-center rounded-pill bg-pink-200 text-white border border-pink-200 shadow-soft hover:border-pink-400 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
-              >
-                ✓ save
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onMove}
-                disabled={pending}
-                aria-label="move pin"
-                title="move pin"
-                className={
-                  "rounded-full text-sm font-semibold bg-pink-50 text-pink-600 hover:bg-pink-100 transition-colors disabled:opacity-50 flex items-center justify-center " +
-                  (compact ? "w-7 h-7 text-xs" : "w-8 h-8 sm:w-9 sm:h-9")
-                }
-              >
-                ✥
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={pending}
-              aria-label={isDraft ? "discard draft" : "delete pin"}
-              title={isDraft ? "discard draft" : "delete pin"}
-              className={
-                "rounded-full text-sm font-semibold bg-pink-100 text-pink-600 hover:bg-pink-200 transition-colors disabled:opacity-50 flex items-center justify-center " +
-                (compact ? "w-7 h-7 text-xs" : "w-8 h-8 sm:w-9 sm:h-9")
-              }
-            >
-              {isDraft ? "✕" : "🗑"}
-            </button>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Coords + region row */}
-      <div className="flex items-baseline gap-2 flex-wrap">
-        <span
-          className={
-            "inline-block rounded-pill bg-pink-100 text-pink-800 font-mono font-semibold " +
-            (compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-xs")
-          }
-        >
-          {coords}
-        </span>
-        <span
-          className={
-            "text-lavender-600 font-semibold " +
-            (compact ? "text-[10px]" : "text-xs")
-          }
-        >
-          <PlaceName body={body} lat={lat} lon={lon} />
-        </span>
-      </div>
-
-      {/* Note */}
-      {isAdmin ? (
-        <textarea
-          ref={noteRef}
-          defaultValue={pin.note}
-          onBlur={(e) => {
-            if (e.target.value !== pin.note) onSaveNote(e.target.value);
-          }}
-          rows={compact ? 1 : 2}
-          placeholder={compact ? "note…" : "leave yourself a little memory…"}
-          className={
-            // (Smaller than 16 px, and an iPhone zooms in on it.)
-            "w-full bg-pink-50 border border-pink-100 rounded-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200 resize-y text-[16px] " +
-            (compact ? "px-2 py-1 sm:text-xs" : "px-3 py-2 sm:text-sm")
-          }
-        />
-      ) : pin.note ? (
-        <p
-          className={
-            "font-serif text-ink/85 leading-relaxed bg-pink-50 border border-pink-100 rounded-sm " +
-            (compact ? "text-xs px-2 py-1" : "text-[15px] px-3 py-2")
-          }
-        >
-          {pin.note}
-        </p>
-      ) : null}
-
-      {/* Linked photos */}
-      {pictures.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <p
-              className={
-                "uppercase tracking-wider font-semibold text-pink-600 " +
-                (compact ? "text-[9px]" : "text-[11px]")
-              }
-            >
-              photos
-            </p>
-            {isAdmin ? (
-              <button
-                type="button"
-                onClick={onOpenPicker}
-                disabled={pending}
-                className={
-                  "font-semibold text-pink-600 hover:text-pink-800 disabled:opacity-50 " +
-                  (compact ? "text-[10px]" : "text-xs")
-                }
-              >
-                {photosLabel}
-              </button>
-            ) : null}
-          </div>
-          <ul
-            className={
-              "grid gap-1.5 " +
-              (compact ? "grid-cols-5" : "grid-cols-4 sm:grid-cols-6 gap-2")
-            }
-          >
-            {pictures.slice(0, compact ? 5 : 18).map((p) => {
-              const look = {
-                "aria-label": `open ${p.name || "photo"}`,
-                className:
-                  "block w-full aspect-square rounded-sm overflow-hidden border border-pink-100 hover:border-pink-200 cursor-pointer",
-                // eslint-disable-next-line @next/next/no-img-element
-                children: <img src={optimizedSrc(p.src, 256)} alt="" loading="lazy" className="w-full h-full object-cover" />,
-              };
-              return (
-                <li key={p.id}>
-                  {p.photo ? <button type="button" onClick={() => onOpenPhoto(p.id)} {...look} /> : <Link href={p.href} {...look} />}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : isAdmin ? (
-        <button
-          type="button"
-          onClick={onOpenPicker}
-          disabled={pending}
-          className={
-            "self-start font-semibold text-pink-600 hover:text-pink-800 disabled:opacity-50 " +
-            (compact ? "text-[10px]" : "text-xs")
-          }
-        >
-          + link photos
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function typeChipClasses(t: PinType, active: boolean): string {
-  if (!active)
-    return "bg-pink-50 text-pink-400 border-transparent hover:bg-pink-100 disabled:hover:bg-pink-50";
-  switch (t) {
-    case "travel":
-      return "bg-pink-100 text-pink-800 border-pink-400";
-    case "diary":
-      return "bg-lavender-100 text-lavender-800 border-lavender-400";
-    case "astronomy":
-      return "bg-amber-100 text-amber-800 border-amber-400";
-  }
-}
-

@@ -8,14 +8,14 @@ import { SURFACES } from "./surfaces";
 /** Takes the globe's place where 3D can't be drawn: the same map laid flat,
  *  with the same pins. */
 export function FlatMap({ body, onBodyClick, pins, onSelectPin, popup }: GlobeProps) {
-  const { full, small } = SURFACES[body];
+  const [small, middle] = SURFACES[body];
   return (
     <div className="absolute inset-0 flex flex-col items-center gap-3 overflow-y-auto">
       <div
         role="group"
         aria-label={`map of the ${body}`}
         className="relative my-auto aspect-[2/1] w-full shrink-0 bg-[length:100%_100%]"
-        style={{ backgroundImage: `url(${full}), url(${small})` }}
+        style={{ backgroundImage: `url(${middle}), url(${small})` }}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const lat = 90 - (180 * (e.clientY - box.top)) / box.height;
