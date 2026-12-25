@@ -161,8 +161,9 @@ async function deleting(ctx) {
   check("a pin without a note is listed by its place", await p.until(`${ITEM}?.innerText.includes('diary pin, Iceland')`), await p.evaluate(`document.querySelector('main').innerText.slice(0,600)`));
   await p.click(`${ITEM}.querySelector('[aria-label^="bring back"]')`);
   check("and can be brought back there", await eventually(async () => !(await pin(silent)).removed_at));
-  await ctx.db.query("update pins set removed_at = now() where id = $1", [silent]);
+  await ctx.db.query("update pins set removed_at = '2026-03-02T05:30:00Z' where id = $1", [silent]); // the evening before, in California
   await p.goto(`${site}/admin/deleted`);
+  check("with the day it was at home", await p.until(`${ITEM}?.innerText.includes('deleted Mar 1, 2026')`), await p.evaluate(`${ITEM}?.innerText`));
   await p.click(`${ITEM}.querySelector('[aria-label$="forever"]')`);
   check("or deleted for good", await eventually(async () => !(await pin(silent))));
   check("no errors while deleting pins", !p.problems.length, p.problems.slice(0, 3));

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { requestRenderRepair } from "@/lib/compose/jobs";
 import type { DeletedKind } from "@/lib/deleted";
 import { optimizedSrc } from "@/lib/image-url";
+import { photoDateLabel } from "@/lib/photo-date";
 import type { DeletedItem } from "@/lib/supabase/deleted";
 import { deleteForever, restoreDeleted } from "./actions";
 
@@ -95,8 +96,8 @@ export function DeletedList({ items }: { items: DeletedItem[] }) {
                   </div>
                   <div className="p-2.5 flex flex-col gap-1.5 flex-1">
                     <p className="font-script text-pink-800 text-lg leading-tight line-clamp-2">{item.name}</p>
-                    <p className="text-[11px] text-lavender-600 font-semibold mb-auto" suppressHydrationWarning>
-                      deleted {new Date(item.removed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    <p className="text-[11px] text-lavender-600 font-semibold mb-auto">
+                      deleted {photoDateLabel(item.removed_at, "short")}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       <Btn
