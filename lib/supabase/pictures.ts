@@ -103,7 +103,16 @@ async function destroyPictures(
     await purgeRenderedFor(admin, kind, row.id, (row.rendered_url as string | null) ?? null);
     if (!keep.has(row.image_url)) await removeUploadedFile(admin, row.image_url);
   }
+  await removeUnusedFilms(admin, rows.map((r) => r.video_url).filter((url) => typeof url === "string"));
   return { ok: true };
+}
+
+/** The films of deleted videos, unless a copy still plays them. */
+async function removeUnusedFilms(admin: Admin, urls: string[]) {
+  for (const url of new Set(urls)) {
+    const { data, error } = await admin.from("photos").select("id").eq("video_url", url).limit(1);
+    if (!error && !data.length) await removeUploadedFile(admin, url);
+  }
 }
 
 /** Delete an uploaded file by its public address. Addresses outside this

@@ -5,7 +5,7 @@ import { PageShell } from "../../../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { listAlbums } from "@/lib/supabase/albums";
-import { listAllTags } from "@/lib/supabase/photos";
+import { listAllTags, photosCanBeVideos } from "@/lib/supabase/photos";
 import { photosCanBeRestored } from "@/lib/supabase/deleted";
 import { UploadForm } from "./UploadForm";
 
@@ -26,9 +26,9 @@ export default async function UploadPhotoPage(
     typeof params?.album === "string" ? params.album : undefined;
 
   const adminReady = isAdminConfigured();
-  const [albums, existingTags, undoable] = adminReady
-    ? await Promise.all([listAlbums("photos"), listAllTags(), photosCanBeRestored()])
-    : [[], [], false];
+  const [albums, existingTags, undoable, videosReady] = adminReady
+    ? await Promise.all([listAlbums("photos"), listAllTags(), photosCanBeRestored(), photosCanBeVideos()])
+    : [[], [], false, false];
   // Only honor ?album= if it matches a real album id; otherwise default
   // to uncategorized so we don't silently land in nowhere.
   const albumForReturn = albums.find((a) => a.id === albumParam);
@@ -52,11 +52,10 @@ export default async function UploadPhotoPage(
         <header className="mt-3">
           <p className="label text-lavender-600">admin · photos ✦</p>
           <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none mt-1">
-            upload a photo
+            upload photos and videos
           </h1>
           <p className="text-sm text-ink/80 mt-3">
-            EXIF capture date is read automatically. caption + tags shape how
-            visitors find it.
+            the day each was taken is read from the file. a caption and tags help visitors find them.
           </p>
         </header>
 
@@ -73,6 +72,7 @@ export default async function UploadPhotoPage(
               existingTags={existingTags}
               cancelHref={cancelHref}
               undoable={undoable}
+              videosReady={videosReady}
             />
             </>
           )

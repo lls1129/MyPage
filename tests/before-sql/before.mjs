@@ -6,6 +6,7 @@
 // When adding SQL, also check here what the new thing says and does while its
 // table or column is missing (and that it starts working once it's there).
 
+import path from "node:path";
 import { migrate } from "../support/database.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 import { PAGES } from "../site/pages.mjs";
@@ -42,12 +43,29 @@ async function deletePin({ site, tab, check, db }, when, undoable) {
   check(`${when}: a note ${undoable ? "offers to undo it" : "isn't shown"}`, undoable ? await p.until(note) : (await sleep(500), !(await p.evaluate(note))));
 }
 
+/** 0036: videos. */
+async function uploadVideo({ site, tab, check, db }, when, possible) {
+  const p = await tab({ as: "admin" });
+  await p.goto(`${site}/admin/photos/upload`);
+  await p.attach("#file", [path.resolve(import.meta.dirname, "../support/files/clip.mp4")]);
+  const told = "document.querySelector('#file').closest('form').textContent.includes('0036_videos.sql')";
+  if (!possible) {
+    check(`${when}: the upload form says what a video still needs`, await p.until(told));
+    return;
+  }
+  check(`${when}: a video opens in the form`, await p.until("/of 0:05/.test(document.querySelector('[data-testid=clip-length]')?.textContent)", 20000));
+  await p.click("[...document.querySelectorAll('button[type=submit]')].find(b=>/upload →/.test(b.textContent))");
+  const stored = async () => (await db.query("select video_url from photos where video_url is not null")).rows[0]?.video_url;
+  check(`${when}: and can be uploaded`, await eventually(stored, 40000));
+}
+
 export default async function (ctx) {
   const everything = (when, done) =>
     ctx.together(
       function visitors(c) { return openAll(c, when, null, [...PAGES, "/explore"]); },
       function admin(c) { return openAll(c, when, "admin", FOR_ADMIN); },
-      function pins(c) { return deletePin(c, when, done); }
+      function pins(c) { return deletePin(c, when, done); },
+      function videos(c) { return uploadVideo(c, when, done); }
     );
   await everything("before the SQL", false);
   // Somebody pastes it into Supabase while the site is running.

@@ -8,6 +8,8 @@ export type FavPhoto = {
   src: string;
   w: number | null;
   h: number | null;
+  video_url: string | null;
+  video_seconds: number | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +31,8 @@ export async function getFavoritePhotos(ids: unknown): Promise<FavPhoto[]> {
       src: p.rendered_url || p.image_url,
       w: (rendered ? p.rendered_w : p.width) ?? null,
       h: (rendered ? p.rendered_h : p.height) ?? null,
+      video_url: p.video_url ?? null,
+      video_seconds: p.video_seconds ?? null,
     });
   }
   return out;

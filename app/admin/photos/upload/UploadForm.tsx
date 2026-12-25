@@ -7,7 +7,7 @@ import { refreshFinishedPicture, requestRenderRepair } from "@/lib/compose/jobs"
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { sendToStorage } from "@/lib/supabase/browser";
+import { sendBigFile, sendToStorage } from "@/lib/supabase/browser";
 import {
   parseExifInBrowser,
   readImageDimensions,
@@ -20,7 +20,9 @@ import {
   toWebSafeImage,
 } from "@/lib/upload-utils";
 import { pinPositionAt } from "@/lib/pin-position";
-import { signPhotoUpload, insertPhotoRow } from "./actions";
+import { convertVideo, isVideoFile, MAX_SECONDS, type Clip, type VideoInfo } from "@/lib/video";
+import { signPhotoUpload, signVideoUpload, insertPhotoRow, type PhotoMetadata } from "./actions";
+import { ClipEditor } from "./ClipEditor";
 import { createPin, linkPinPhotos } from "@/app/explore/admin-actions";
 import {
   deletePhoto,
@@ -37,6 +39,7 @@ import { announceDeleted } from "@/app/components/DeletedNotice";
 import { normalizeOverlays } from "@/app/components/cover-overlays";
 import type { Album } from "@/lib/supabase/albums";
 import { Icon } from "@/app/components/Icon";
+import { PlaySign } from "@/app/components/PlaySign";
 
 const BUCKET = "photos";
 
@@ -63,7 +66,10 @@ export function UploadForm({
   existingTags = [],
   cancelHref = "/photos",
   undoable = false,
+  videosReady = false,
 }: {
+  /** The site can hold videos (migration 0036 is in place). */
+  videosReady?: boolean;
   /** Deleting goes to "recently deleted" (migration 0032 is in place). */
   undoable?: boolean;
   initialError?: string;
@@ -79,10 +85,20 @@ export function UploadForm({
   // Selected files (one or many). Previews are object URLs we
   // generate per file and revoke when we replace or reset the list.
   const [selectedFiles, setSelectedFiles] = useState<
-    { file: File; previewUrl: string; heic?: boolean }[]
+    { file: File; previewUrl: string; heic?: boolean; video?: boolean }[]
   >([]);
+  const [clips, setClips] = useState(new Map<File, { clip: Clip; info: VideoInfo }>());
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
   const [dragActive, setDragActive] = useState(false);
   const [pending, setPending] = useState(false);
+  // Converting a video takes a while; leaving would stop it.
+  useEffect(() => {
+    if (!pending) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [pending]);
   const [stageNote, setStageNote] = useState<string>("");
   const [error, setError] = useState<string | null>(initialError ?? null);
   // Success state — list of items, one per successful upload. The
@@ -114,17 +130,19 @@ export function UploadForm({
         file: f,
         // HEIC can't be previewed outside Safari — show a placeholder
         // until it's converted on upload.
-        previewUrl: isHeicFile(f) || isTiffFile(f) ? "" : URL.createObjectURL(f),
+        previewUrl: isHeicFile(f) || isTiffFile(f) || isVideoFile(f) ? "" : URL.createObjectURL(f),
         heic: isHeicFile(f) || isTiffFile(f),
+        video: isVideoFile(f),
       }));
     });
-    setError(null);
+    setClips(new Map());
+    setError(!videosReady && files.some(isVideoFile) ? "videos need one more step in Supabase first: supabase/migrations/0036_videos.sql" : null);
   }
 
   function onDrop(e: React.DragEvent<HTMLLabelElement>) {
     e.preventDefault();
     setDragActive(false);
-    const files = Array.from(e.dataTransfer.files).filter(isImageFile);
+    const files = Array.from(e.dataTransfer.files).filter((f) => isImageFile(f) || isVideoFile(f));
     if (files.length === 0) return;
     if (fileInput.current) {
       const dt = new DataTransfer();
@@ -143,6 +161,14 @@ export function UploadForm({
       setError("Please pick at least one file.");
       return;
     }
+    const films = selectedFiles.filter((f) => f.video);
+    if (films.length && !videosReady) return setError("videos need one more step in Supabase first: supabase/migrations/0036_videos.sql");
+    for (const { file } of films) {
+      const chosen = clips.get(file)?.clip;
+      if (!chosen) return setError(`${file.name} is still being opened, or can’t be read.`);
+      if (chosen.end - chosen.start > MAX_SECONDS + 0.05) return setError(`choose at most ${MAX_SECONDS / 60} minutes of ${file.name}.`);
+    }
+    const { signal } = (stop.current = new AbortController());
 
     setPending(true);
     // Read form-level fields that apply to ALL files in this batch.
@@ -172,22 +198,35 @@ export function UploadForm({
             : ` (${i + 1}/${selectedFiles.length})`;
         try {
           setStageNote(`reading file…${labelN}`);
+          const chosen = clips.get(file);
           // EXIF (date) from the original; HEIC is converted to JPEG
           // before upload so every browser can display it.
-          const exif = await parseExifInBrowser(file);
+          const exif = chosen?.info ?? (await parseExifInBrowser(file));
           if (isHeicFile(file) || isTiffFile(file)) setStageNote(`converting to JPEG…${labelN}`);
-          const upFile = await toWebSafeImage(file);
+          const video = chosen
+            ? await convertVideo(file, chosen.clip, (done) => setStageNote(`converting… ${Math.round(done * 100)}%${labelN}`), signal)
+            : null;
+          // Of a video, the picture is its still.
+          const upFile = video?.still ?? (await toWebSafeImage(file));
           const dims =
-            upFile === file && exif.width && exif.height
+            video ??
+            (upFile === file && exif.width && exif.height
               ? exif
-              : await readImageDimensions(upFile);
+              : await readImageDimensions(upFile as File));
 
           setStageNote(`signing…${labelN}`);
-          const sign = await signPhotoUpload(extension(upFile.name));
+          const sign = await signPhotoUpload(video ? "jpg" : extension((upFile as File).name));
           if (!sign.ok) throw new Error(sign.error);
 
           setStageNote(`uploading…${labelN}`);
           await sendToStorage(BUCKET, sign, upFile);
+          let film: PhotoMetadata["film"] = null;
+          if (video) {
+            const place = await signVideoUpload();
+            if (!place.ok) throw new Error(place.error);
+            await sendBigFile("videos", place, video.film, (done) => setStageNote(`uploading… ${Math.round(done * 100)}%${labelN}`), signal);
+            film = { path: place.path, url: place.publicUrl, seconds: video.seconds };
+          }
 
           setStageNote(`saving metadata…${labelN}`);
           // Shared caption only applies to the first file when
@@ -214,6 +253,7 @@ export function UploadForm({
             height: dims?.height ?? null,
             albumId: sharedAlbumId,
             hidden: sharedHidden,
+            film,
           });
           if (!result.ok) throw new Error(result.error);
 
@@ -229,6 +269,8 @@ export function UploadForm({
 
           uploaded.push({
             id: result.id,
+            video_url: film?.url,
+            video_seconds: film?.seconds,
             src: sign.publicUrl || previewUrl,
             caption,
             tags,
@@ -251,6 +293,7 @@ export function UploadForm({
             crop_h: 1,
           });
         } catch (err) {
+          if (signal.aborted) return;
           failed += 1;
           // Track the first failure to surface inline; continue with
           // remaining files so a single bad upload doesn't abort the
@@ -381,14 +424,16 @@ export function UploadForm({
               drop photos here ✿
             </p>
             <p className="text-xs text-lavender-600 mt-2 font-semibold">
-              one or many · uploads directly to storage · no size cap
+              or a video · one or many
             </p>
           </>
         ) : selectedFiles.length === 1 ? (
           // Single selection: show the full preview thumbnail like
           // before.
           <>
-            {selectedFiles[0].heic ? (
+            {selectedFiles[0].video ? (
+              <p className="font-script text-2xl text-pink-600">▶ a video</p>
+            ) : selectedFiles[0].heic ? (
               <HeicPlaceholder className="mx-auto w-40 h-40" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
@@ -407,7 +452,11 @@ export function UploadForm({
           <div className="flex flex-col gap-3 items-center">
             <div className="flex flex-wrap items-center justify-center gap-2 max-h-40 overflow-hidden">
               {selectedFiles.slice(0, 10).map((p, i) =>
-                p.heic ? (
+                p.video ? (
+                  <span key={i} className="flex h-16 w-16 items-center justify-center rounded-sm border border-pink-100 bg-pink-100 text-pink-600">
+                    ▶
+                  </span>
+                ) : p.heic ? (
                   <HeicPlaceholder key={i} className="w-16 h-16" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -426,7 +475,7 @@ export function UploadForm({
               ) : null}
             </div>
             <p className="text-xs text-pink-600 font-semibold">
-              {selectedFiles.length} photos selected
+              {selectedFiles.length} files selected
             </p>
           </div>
         )}
@@ -435,7 +484,7 @@ export function UploadForm({
           id="file"
           name="file"
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           required
           onChange={(e) =>
@@ -444,6 +493,20 @@ export function UploadForm({
           className="sr-only"
         />
       </label>
+
+      {videosReady
+        ? selectedFiles
+            .filter((f) => f.video)
+            .map(({ file }) => (
+              <ClipEditor
+                key={`${file.name}/${file.size}/${file.lastModified}`}
+                file={file}
+                clip={clips.get(file)?.clip}
+                onChange={(clip, info) => setClips((all) => new Map(all).set(file, { clip, info }))}
+                disabled={pending}
+              />
+            ))
+        : null}
 
       <div className="flex flex-col gap-2">
         <label htmlFor="caption" className="label text-pink-600">
@@ -586,6 +649,9 @@ export function UploadForm({
 // in-page preview overlay that also offers an album-deep link.
 type SuccessItem = {
   id: string;
+  /** A video: `src` is the still from it. */
+  video_url?: string | null;
+  video_seconds?: number | null;
   src: string;
   caption: string;
   tags: string[];
@@ -965,6 +1031,7 @@ function UploadSuccessCard({
           {/* Picture editor — crop, orientation, filter, frame and
               overlays, saved (with history) as one finished picture.
               "save changes" below saves it along with the caption. */}
+          {item.video_url ? <p className="text-xs text-ink/75">what you change here is the picture in the album. the video itself stays as it is.</p> : null}
           <Composer
             key={item.id}
             target={{
@@ -1548,6 +1615,7 @@ function UploadSuccessGrid({
                 style={composeTransform(it.rotation, it.flipped)}
                 className="w-full h-full object-cover transition-transform"
               />
+              <PlaySign photo={it} small />
               {it.hidden ? (
                 <span className="absolute top-1.5 left-1.5 rounded-pill bg-lavender-100/95 text-lavender-800 px-1.5 py-0.5 text-[9px] font-semibold border border-lavender-200">
                   hidden
@@ -1961,6 +2029,7 @@ function BatchItemEditor({
 
             {/* Picture editor (light panel inside the dark batch sheet). */}
             <div className="rounded-md bg-white text-ink p-3">
+              {item.video_url ? <p className="text-xs text-ink/75">what you change here is the picture in the album. the video itself stays as it is.</p> : null}
               <Composer
                 key={item.id}
                 target={{

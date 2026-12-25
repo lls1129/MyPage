@@ -5,6 +5,7 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth";
 
 const BUCKET = "photos";
+const VIDEOS = "videos";
 
 export type SignedUploadResult =
   | { ok: true; path: string; token: string; publicUrl: string }
@@ -31,6 +32,17 @@ export async function signPhotoUpload(
   return { ok: true, path, token: data.token, publicUrl: pub.publicUrl };
 }
 
+/** A place for the film of a video. */
+export async function signVideoUpload(): Promise<SignedUploadResult> {
+  await requireAdmin();
+  if (!isAdminConfigured()) return { ok: false, error: "Server admin Supabase env not configured." };
+  const storage = createAdminClient().storage.from(VIDEOS);
+  const path = `${crypto.randomUUID()}.mp4`;
+  const { data, error } = await storage.createSignedUploadUrl(path);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, path, token: data.token, publicUrl: storage.getPublicUrl(path).data.publicUrl };
+}
+
 export type PhotoMetadata = {
   storagePath: string;
   imageUrl: string;
@@ -43,6 +55,8 @@ export type PhotoMetadata = {
   /** When true, photo is created hidden — admin can unhide later
    *  from /photos. Defaults to false (visible) when omitted. */
   hidden?: boolean;
+  /** For a video: the film. The picture is a still from it. */
+  film?: { path: string; url: string; seconds: number } | null;
 };
 
 export async function insertPhotoRow(
@@ -52,6 +66,7 @@ export async function insertPhotoRow(
 > {
   await requireAdmin();
   const admin = createAdminClient();
+  const { film } = meta;
   const { data, error } = await admin
     .from("photos")
     .insert({
@@ -63,11 +78,13 @@ export async function insertPhotoRow(
       height: meta.height,
       album_id: meta.albumId,
       hidden: meta.hidden ?? false,
+      ...(film ? { video_url: film.url, video_seconds: film.seconds } : {}),
     })
     .select("id")
     .single();
   if (error || !data) {
     await admin.storage.from(BUCKET).remove([meta.storagePath]);
+    if (film) await admin.storage.from(VIDEOS).remove([film.path]);
     return {
       ok: false,
       error: error?.message ?? "insert returned no row",

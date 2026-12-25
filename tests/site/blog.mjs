@@ -167,7 +167,7 @@ async function twoPlaces({ site, check, tab, db }) {
   check("no errors in the first tab", !a.problems.length, a.problems.slice(0, 3));
 }
 
-async function pictures({ site, check, tab, db, backend }) {
+async function pictures({ shot, site, check, tab, db, backend }) {
   const p = await tab({ as: "admin" });
   await p.goto(`${site}/admin/blog/edit`);
   // A photo from a camera, with its hidden notes.

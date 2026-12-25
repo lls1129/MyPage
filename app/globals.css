@@ -175,6 +175,45 @@ input[type="range"]::-moz-range-thumb {
 input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.12);
 }
+/* The two ends of a video's strip of pictures: only the handles can be
+   grabbed, as the sliders lie on top of each other. */
+input[type="range"].clip-end {
+  position: absolute;
+  inset: -4px -7px;
+  width: calc(100% + 14px);
+  height: auto;
+  margin: 0;
+  pointer-events: none;
+}
+input[type="range"].clip-end::-webkit-slider-runnable-track {
+  height: 64px;
+  border: 0;
+  background: none;
+}
+input[type="range"].clip-end::-moz-range-track {
+  height: 64px;
+  border: 0;
+  background: none;
+}
+input[type="range"].clip-end::-webkit-slider-thumb {
+  width: 14px;
+  height: 64px;
+  margin: 0;
+  border-radius: 7px;
+  border: 2px solid #fff;
+  background: var(--color-pink-400);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+input[type="range"].clip-end::-moz-range-thumb {
+  width: 10px;
+  height: 60px;
+  border-radius: 7px;
+  border: 2px solid #fff;
+  background: var(--color-pink-400);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
 /* On a slider through the night the rail shows how light it is. */
 input[type="range"].slider-sky::-webkit-slider-runnable-track {
   height: 12px;

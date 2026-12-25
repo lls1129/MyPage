@@ -33,3 +33,9 @@ export function fromNow(minutes: number): string {
   const span = n < 90 ? `${Math.round(n)} min` : n < 1440 ? `${Math.round(n / 30) / 2} h` : `${days} days`;
   return minutes < 0 ? `${span} ago` : `in ${span}`;
 }
+
+/** How long, or how far into it: 83.4 seconds → "1:23" */
+export function clipTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds + 0.05));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

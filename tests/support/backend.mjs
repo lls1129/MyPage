@@ -269,12 +269,20 @@ export function createBackend(db) {
       if (url.searchParams.has("download")) {
         headers["content-disposition"] = `attachment; filename="${url.searchParams.get("download")}"`;
       }
-      return { bytes: f.body, headers };
+      // Players ask for a video in parts.
+      const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+      if (part && Number(part[1]) < f.body.length) {
+        const end = Math.min(part[2] ? Number(part[2]) : Infinity, f.body.length - 1);
+        return { status: 206, bytes: f.body.subarray(Number(part[1]), end + 1), headers: { ...headers, "accept-ranges": "bytes", "content-range": `bytes ${part[1]}-${end}/${f.body.length}` } };
+      }
+      return { bytes: f.body, headers: { ...headers, "accept-ranges": "bytes" } };
     }
     if (p.startsWith("object/upload/sign/")) {
       const ref = p.slice("object/upload/sign/".length);
       if (req.method === "POST") {
         if (!service) throw new Fail(403, "Unauthorized", "only the server may sign uploads");
+        const { rows } = await db.query("select 1 from storage.buckets where id = $1", [ref.split("/")[0]]);
+        if (!rows.length) throw new Fail(404, "Bucket not found", "Bucket not found");
         const token = randomUUID();
         uploadTokens.set(token, ref);
         return { json: { url: `/object/upload/sign/${ref}?token=${token}`, token } };
@@ -288,6 +296,10 @@ export function createBackend(db) {
         body = Buffer.from(await file.arrayBuffer());
         type = file.type;
       }
+      // The free plan takes no bigger ones, and a bucket can be choosy.
+      if (body.length > 50 * 1024 * 1024) throw new Fail(413, "Payload too large", "The object exceeded the maximum allowed size");
+      const { rows: [bucket] } = await db.query("select allowed_mime_types as types from storage.buckets where id = $1", [ref.split("/")[0]]);
+      if (bucket.types && !bucket.types.includes(type)) throw new Fail(415, "invalid_mime_type", `mime type ${type} is not supported`);
       files.set(ref, { body, type });
       writes.push({ op: "file saved", ref, bytes: body.length, type, start: body.subarray(0, 3).toString("hex") });
       return { json: { Key: ref } };
@@ -355,7 +367,7 @@ export function createBackend(db) {
       if (url.pathname.startsWith("/auth/v1/")) return send(200, auth(req, url, raw.length ? JSON.parse(raw) : null));
       if (url.pathname.startsWith("/storage/v1/")) {
         const out = await storage(req, url, raw);
-        return out.bytes ? send(200, out.bytes, out.headers) : send(200, out.json);
+        return out.bytes ? send(out.status ?? 200, out.bytes, out.headers) : send(200, out.json);
       }
       throw new Fail(404, "not_found", `nothing at ${url.pathname}`);
     } catch (e) {

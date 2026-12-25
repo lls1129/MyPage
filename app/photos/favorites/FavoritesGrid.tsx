@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { removeFavorites, toggleFavorite, useFavorites } from "@/lib/favorites";
 import { getFavoritePhotos, type FavPhoto } from "./actions";
+import { PlaySign } from "../../components/PlaySign";
 
 export function FavoritesGrid() {
   const ids = useFavorites();
@@ -63,17 +64,20 @@ export function FavoritesGrid() {
               href={`/photos?photo=${encodeURIComponent(p.id)}`}
               className="lift block rounded-md overflow-hidden border border-pink-100 shadow-soft bg-white"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={optimizedSrc(p.src, 640)}
-                srcSet={optimizedSrcSet(p.src, [384, 640, 828, 1200])}
-                sizes="(min-width: 768px) 33vw, 50vw"
-                alt={p.caption}
-                width={p.w ?? undefined}
-                height={p.h ?? undefined}
-                loading="lazy"
-                className="block w-full h-auto"
-              />
+              <span className="relative block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={optimizedSrc(p.src, 640)}
+                  srcSet={optimizedSrcSet(p.src, [384, 640, 828, 1200])}
+                  sizes="(min-width: 768px) 33vw, 50vw"
+                  alt={p.caption}
+                  width={p.w ?? undefined}
+                  height={p.h ?? undefined}
+                  loading="lazy"
+                  className="block w-full h-auto"
+                />
+                <PlaySign photo={p} />
+              </span>
               {p.caption ? (
                 <span className="block px-3 py-2 font-script text-pink-800 text-lg leading-tight truncate">{p.caption}</span>
               ) : null}

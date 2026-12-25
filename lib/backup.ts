@@ -87,7 +87,8 @@ export function filesIn(data: BackupData): BackupFile[] {
       const day = dateInputValue(text(row.taken_at));
       const added = dateInputValue(text(row.created_at));
       const name = `${day} ${safeName(text(row[title]))}`.trim() || (added ? `added ${added}` : fallback);
-      add(folder, name, [[row.image_url, ""], [row.rendered_url, " - as shown"]], row.taken_at || row.created_at);
+      const own: [unknown, string][] = row.video_url ? [[row.video_url, ""], [row.image_url, " - still"]] : [[row.image_url, ""]];
+      add(folder, name, [...own, [row.rendered_url, " - as shown"]], row.taken_at || row.created_at);
     }
   }
   for (const album of data.albums ?? []) {

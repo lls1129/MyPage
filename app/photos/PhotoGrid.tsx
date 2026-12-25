@@ -43,6 +43,7 @@ import {
   reorderPhotos,
   convertPhotoToAstrophoto,
 } from "./admin-actions";
+import { PlaySign } from "../components/PlaySign";
 
 // Only the admin selects things, so visitors don't have to download it.
 const SelectionBar = dynamic(() => import("../components/SelectionBar").then((m) => m.SelectionBar));
@@ -911,7 +912,7 @@ function PhotoTile({
             ? selected
               ? "deselect photo"
               : "select photo"
-            : photo.caption || "open photo"
+            : (photo.video_url ? "video: " : "") + (photo.caption || "open photo")
         }
       >
         {pic ? (
@@ -929,6 +930,8 @@ function PhotoTile({
           />
         ) : null}
       </button>
+
+      <PlaySign photo={photo} />
 
       {/* Frame — a plain border box around the finished picture. */}
       {frameClass ? (
@@ -1001,12 +1004,16 @@ function PhotoTile({
 
       {isAdmin ? (
         <div className="absolute top-2 right-2 flex flex-wrap items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-          <IconBtn label="rotate left" onClick={onRotateLeft} disabled={busy}>
-            ↶
-          </IconBtn>
-          <IconBtn label="rotate right" onClick={onRotateRight} disabled={busy}>
-            ↷
-          </IconBtn>
+          {photo.video_url ? null : (
+            <>
+              <IconBtn label="rotate left" onClick={onRotateLeft} disabled={busy}>
+                ↶
+              </IconBtn>
+              <IconBtn label="rotate right" onClick={onRotateRight} disabled={busy}>
+                ↷
+              </IconBtn>
+            </>
+          )}
           <IconBtn label="edit" onClick={onEdit} disabled={busy}>
             ✎
           </IconBtn>

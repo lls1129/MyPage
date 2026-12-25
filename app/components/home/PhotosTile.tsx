@@ -1,6 +1,7 @@
 import { optimizedSrc } from "@/lib/image-url";
 import Link from "next/link";
 import { listPhotos } from "@/lib/supabase/photos";
+import { PlaySign } from "../PlaySign";
 
 const SWATCHES = [
   "bg-pink-100",
@@ -34,14 +35,16 @@ export async function PhotosTile() {
           const photo = photos[i];
           if (photo) {
             return (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={photo.id}
-                src={optimizedSrc(photo.rendered_url || photo.image_url, 384)}
-                alt={photo.caption || ""}
-                loading="lazy"
-                className={`${TILTS[i]} aspect-square w-full rounded-sm border-[3px] border-white object-cover shadow-[0_2px_8px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none`}
-              />
+              <span key={photo.id} className={`${TILTS[i]} relative block transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={optimizedSrc(photo.rendered_url || photo.image_url, 384)}
+                  alt={photo.caption || ""}
+                  loading="lazy"
+                  className="aspect-square w-full rounded-sm border-[3px] border-white object-cover shadow-[0_2px_8px_rgba(153,53,86,0.18)]"
+                />
+                <PlaySign photo={photo} small />
+              </span>
             );
           }
           return (

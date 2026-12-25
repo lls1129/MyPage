@@ -554,6 +554,7 @@ export async function convertPhotoToAstrophoto(id: string) {
     .maybeSingle();
   if (fetchErr) return { ok: false, error: fetchErr.message };
   if (!row) return { ok: false, error: "Photo not found." };
+  if (row.video_url) return { ok: false, error: "a video can’t become an astrophoto." };
 
   const caption: string = row.caption ?? "";
   const objectName = caption.trim().slice(0, 80) || "untitled";

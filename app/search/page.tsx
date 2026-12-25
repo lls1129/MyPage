@@ -14,6 +14,7 @@ import { formatDate, type PostMeta } from "@/content/blog/posts";
 import { searchablePosts } from "@/lib/supabase/posts";
 import { PageHeader } from "../components/PageHeader";
 import { Magnifier } from "../components/drawings";
+import { PlaySign } from "../components/PlaySign";
 
 export const metadata: Metadata = {
   title: "search · my world",
@@ -137,11 +138,12 @@ export default async function SearchPage(props: PageProps<"/search">) {
               <li key={p.id}>
                 <Link
                   href={`/photos?photo=${encodeURIComponent(p.id)}`}
-                  className="lift block aspect-square rounded-sm overflow-hidden border border-pink-100 hover:border-pink-300"
+                  className="lift relative block aspect-square rounded-sm overflow-hidden border border-pink-100 hover:border-pink-300"
                   title={p.caption || p.tags.join(", ")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={optimizedSrc(p.rendered_url || p.image_url, 256)} alt={p.caption || ""} loading="lazy" className="w-full h-full object-cover" />
+                  <PlaySign photo={p} small />
                 </Link>
               </li>
             ))}

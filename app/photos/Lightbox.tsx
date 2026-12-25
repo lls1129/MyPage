@@ -32,6 +32,7 @@ import { photoDateLabel } from "@/lib/photo-date";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 import type { PhotoVersion } from "@/lib/versions";
 import { VersionStrip } from "../components/VersionStrip";
+import { VideoView } from "./VideoView";
 
 const SLIDE_MS = 4500;
 
@@ -142,10 +143,11 @@ export function Lightbox({
   // navigation restarts the countdown (the effect re-runs on index).
   const [playing, setPlaying] = useState(autoPlay);
   useEffect(() => {
-    if (!playing || paused || photos.length < 2) return;
+    // (A video goes on when it has ended.)
+    if (!playing || paused || photos.length < 2 || photo?.video_url) return;
     const t = window.setTimeout(goNext, SLIDE_MS);
     return () => window.clearTimeout(t);
-  }, [playing, paused, index, photos.length, goNext]);
+  }, [playing, paused, index, photos.length, goNext, photo?.video_url]);
   // Warm the next picture so the slide change doesn't flash.
   useEffect(() => {
     const next = photos[(index + 1) % photos.length];
@@ -160,16 +162,21 @@ export function Lightbox({
     if (paused) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
+      // What has the focus uses these keys itself.
+      else if (e.target instanceof HTMLVideoElement || (e.key === " " && e.target instanceof Element && e.target.closest("button, a, input, textarea"))) return;
       else if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
-      else if (e.key === " " && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      else if (e.key === " ") {
         e.preventDefault();
-        setPlaying((p) => !p);
+        const film = document.querySelector<HTMLVideoElement>("video[data-film]");
+        if (!film || playing) setPlaying((p) => !p);
+        else if (film.paused) film.play().catch(() => {});
+        else film.pause();
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, goPrev, goNext, paused]);
+  }, [onClose, goPrev, goNext, paused, playing]);
   // Shared, counted lock: the editor on top takes its own.
   useEffect(() => lockBodyScroll(), []);
 
@@ -224,7 +231,7 @@ export function Lightbox({
               className="relative overflow-hidden rounded-pill px-3 py-2 text-sm font-semibold bg-cream/10 text-cream border border-cream/20 hover:bg-cream/20"
             >
               {playing ? "❚❚ pause" : "▶ slideshow"}
-              {playing ? (
+              {playing && !photo.video_url ? (
                 <span
                   key={index}
                   aria-hidden
@@ -276,8 +283,10 @@ export function Lightbox({
             // The finished picture already contains crop / rotation /
             // flip / filter / overlays — the lightbox just shows it,
             // inside its (CSS) frame, sized to fit the viewport.
-            const pic = finishedOf(photo);
-            if (!pic) return null;
+            // (A video is shown whole; the finished picture is its cover.)
+            const cover = finishedOf(photo);
+            if (!cover) return null;
+            const pic = photo.video_url ? { ...cover, w: photo.width, h: photo.height } : cover;
             const haveDims = !!(pic.w && pic.h);
             return (
               <div
@@ -298,7 +307,10 @@ export function Lightbox({
                     : undefined,
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {photo.video_url ? (
+                  <VideoView key={photo.id} src={photo.video_url} cover={optimizedSrc(pic.src, 1920)} label={photo.caption || "video"} inSlideshow={playing && !paused} onEnded={goNext} />
+                ) : (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   key={photo.id}
                   src={optimizedSrc(pic.src, 1920)}
@@ -314,6 +326,7 @@ export function Lightbox({
                   }
                   style={haveDims ? undefined : { maxHeight: "calc(100vh - 260px)" }}
                 />
+                )}
                 {frameClass ? (
                   <span aria-hidden className={"absolute inset-0 pointer-events-none " + frameClass} />
                 ) : null}
@@ -362,12 +375,12 @@ export function Lightbox({
 
           {isAdmin && (onEdit || onToggleHidden || onRotateLeft || onRotateRight || onCopy || onConvertToAstro || onDelete) ? (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-cream/10">
-              {onRotateLeft ? (
+              {onRotateLeft && !photo.video_url ? (
                 <ActionBtn onClick={() => onRotateLeft(photo)} disabled={busy}>
                   ↶ rotate
                 </ActionBtn>
               ) : null}
-              {onRotateRight ? (
+              {onRotateRight && !photo.video_url ? (
                 <ActionBtn onClick={() => onRotateRight(photo)} disabled={busy}>
                   ↷ rotate
                 </ActionBtn>
@@ -390,7 +403,7 @@ export function Lightbox({
                   {photo.hidden ? "○ show" : "◐ hide"}
                 </ActionBtn>
               ) : null}
-              {onConvertToAstro ? (
+              {onConvertToAstro && !photo.video_url ? (
                 <ActionBtn
                   onClick={() => onConvertToAstro(photo)}
                   disabled={busy}
@@ -612,7 +625,7 @@ function ChipBtn({
 // this exact photo in the lightbox (`/photos?photo=<id>`).
 function photoFileName(photo: Photo): string {
   const base =
-    (photo.caption || "photo")
+    (photo.caption || (photo.video_url ? "video" : "photo"))
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
@@ -622,9 +635,10 @@ function photoFileName(photo: Photo): string {
   return `${base}.${ext.toLowerCase()}`;
 }
 
-// Visitors save what they see: the finished picture (edits included).
+// Visitors save what they see: the finished picture (edits included), or
+// the video.
 function pictureUrl(photo: Photo): string {
-  return photo.rendered_url || photo.image_url;
+  return photo.video_url || photo.rendered_url || photo.image_url;
 }
 
 function downloadUrlFor(photo: Photo): string {

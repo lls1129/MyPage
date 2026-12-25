@@ -61,7 +61,7 @@ export function PhotoEditModal({
           onClick={(e) => e.stopPropagation()}
         >
         <div className="flex items-baseline justify-between gap-3">
-          <p className="label text-lavender-600">edit photo</p>
+          <p className="label text-lavender-600">{photo.video_url ? "edit video" : "edit photo"}</p>
           <button
             type="button"
             onClick={close}
@@ -149,6 +149,7 @@ export function PhotoEditModal({
             ) : null}
           </div>
 
+          {photo.video_url ? <p className="text-xs text-ink/75">what you change here is the picture in the album. the video itself stays as it is.</p> : null}
           <Composer
             target={{
               kind: "photo",

@@ -50,6 +50,9 @@ export type Photo = {
   rendered_h?: number | null;
   // Set while the photo is in "recently deleted" (migration 0032).
   removed_at?: string | null;
+  // A video (migration 0036): image_url is a still from it.
+  video_url?: string | null;
+  video_seconds?: number | null;
 };
 
 // resolveDecoration lives in app/components/cover-decorations.ts —
@@ -197,4 +200,11 @@ export async function fetchPhotosByIds(
   } catch {
     return map;
   }
+}
+
+/** Is migration 0036 in place, so that videos can be uploaded? */
+export async function photosCanBeVideos(): Promise<boolean> {
+  if (!isAdminConfigured()) return false;
+  const { error } = await createAdminClient().from("photos").select("video_url").limit(1);
+  return !error;
 }
