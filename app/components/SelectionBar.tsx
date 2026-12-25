@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Album } from "@/lib/supabase/albums";
 import { changeTags } from "@/lib/tags";
 import { useClearDeletedNotice } from "./DeletedNotice";
+import { GlobeTool } from "./GlobeTool";
 import { TagChipInput, TagSuggestions } from "./TagInput";
 
 export type TagTools = {
@@ -17,9 +18,9 @@ export type TagTools = {
 
 // Sticky mass-action bar shown when admin has selected one or more
 // photos. Hosts delete / hide / unhide / move-to-album / date / tags /
-// select-all / clear, plus a count of how many photos are selected.
+// globe / select-all / clear, plus a count of how many are selected.
 export function SelectionBar({
-  selectedCount,
+  selected,
   albums,
   busy,
   allSelected,
@@ -31,7 +32,7 @@ export function SelectionBar({
   onDate,
   tags,
 }: {
-  selectedCount: number;
+  selected: string[];
   albums: Album[];
   busy: boolean;
   allSelected: boolean;
@@ -45,8 +46,9 @@ export function SelectionBar({
   /** Left out for astrophotos, which have no tags. */
   tags?: TagTools;
 }) {
+  const selectedCount = selected.length;
   // One small window at a time.
-  const [open, setOpen] = useState<"move" | "date" | "tags" | null>(null);
+  const [open, setOpen] = useState<"move" | "date" | "tags" | "globe" | null>(null);
   const toggle = (which: typeof open) => setOpen((now) => (now === which ? null : which));
   const [day, setDay] = useState("");
   const [newTags, setNewTags] = useState<string[]>([]);
@@ -68,7 +70,7 @@ export function SelectionBar({
       {/* On a phone the small windows hang above the bar: next to their
           button they would stick out of the screen. And "done" goes to the
           end of the first of two rows. */}
-      <div className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
+      <div className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-[26px] sm:rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
         <span className="text-[12px] font-semibold pr-1">
           {selectedCount} selected
         </span>
@@ -87,7 +89,7 @@ export function SelectionBar({
         </BarBtn>
         <div className="sm:relative max-sm:order-1">
           <BarBtn onClick={() => toggle("move")} disabled={busy} active={open === "move"}>
-            ✿ move to…
+            <span className="max-sm:hidden">✿ </span>move to…
           </BarBtn>
           {open === "move" ? (
             <div className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 min-w-[180px] max-h-[240px] overflow-y-auto rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft py-1">
@@ -121,7 +123,7 @@ export function SelectionBar({
         </div>
         <div className="sm:relative max-sm:order-1">
           <BarBtn onClick={() => toggle("date")} disabled={busy} active={open === "date"}>
-            📅 date…
+            <span className="max-sm:hidden">📅 </span>date…
           </BarBtn>
           {open === "date" ? (
             <div className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[220px] rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2">
@@ -166,7 +168,7 @@ export function SelectionBar({
         {tags ? (
           <div className="sm:relative max-sm:order-1">
             <BarBtn onClick={() => toggle("tags")} disabled={busy} active={open === "tags"}>
-              # tags…
+              <span className="max-sm:hidden"># </span>tags…
             </BarBtn>
             {open === "tags" ? (
               <div
@@ -220,6 +222,19 @@ export function SelectionBar({
             ) : null}
           </div>
         ) : null}
+        <div className="sm:relative max-sm:order-1">
+          <BarBtn onClick={() => toggle("globe")} disabled={busy} active={open === "globe"}>
+            <span className="max-sm:hidden">🌍 </span>globe…
+          </BarBtn>
+          {open === "globe" ? (
+            <div
+              data-testid="selection-globe"
+              className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[280px] max-h-[60vh] overflow-y-auto rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2"
+            >
+              <GlobeTool ids={selected} />
+            </div>
+          ) : null}
+        </div>
         <BarBtn onClick={onDelete} disabled={busy} danger className="max-sm:order-1">
           ✕ delete
         </BarBtn>

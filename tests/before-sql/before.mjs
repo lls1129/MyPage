@@ -7,7 +7,7 @@
 // table or column is missing (and that it starts working once it's there).
 
 import { migrate } from "../support/database.mjs";
-import { sleep } from "../support/patience.mjs";
+import { eventually, sleep } from "../support/patience.mjs";
 import { PAGES } from "../site/pages.mjs";
 
 /** The newest SQL file that has been run on the real site's database.
@@ -29,15 +29,29 @@ async function openAll({ site, tab, check }, when, as, pages) {
   }
 }
 
+/** 0035: a deleted pin can be brought back. */
+async function deletePin({ site, tab, check, db }, when, undoable) {
+  const id = (await db.query("insert into pins (body, type, position_x, position_y, position_z, note) values ('earth', 'diary', 0, 0.6, 0.8, 'Short stay') returning id")).rows[0].id;
+  const p = await tab({ as: "admin", flat: true });
+  await p.goto(`${site}/explore?pin=${id}`);
+  await p.click("document.querySelector('[aria-label=\"delete pin\"]')");
+  check(`${when}: deleting a pin says ${undoable ? "there is a way back" : "it's for good"}`, p.dialogs.at(-1)?.includes(undoable ? "bring it back" : "can't be undone"), p.dialogs);
+  const row = async () => (await db.query("select * from pins where id = $1", [id])).rows[0];
+  check(`${when}: and that's true`, await eventually(async () => { const r = await row(); return undoable ? r?.removed_at : !r; }), await row());
+  const note = "!!document.querySelector('[data-testid=deleted-notice]')";
+  check(`${when}: a note ${undoable ? "offers to undo it" : "isn't shown"}`, undoable ? await p.until(note) : (await sleep(500), !(await p.evaluate(note))));
+}
+
 export default async function (ctx) {
-  const everything = (when) =>
+  const everything = (when, done) =>
     ctx.together(
       function visitors(c) { return openAll(c, when, null, [...PAGES, "/explore"]); },
-      function admin(c) { return openAll(c, when, "admin", FOR_ADMIN); }
+      function admin(c) { return openAll(c, when, "admin", FOR_ADMIN); },
+      function pins(c) { return deletePin(c, when, done); }
     );
-  await everything("before the SQL");
+  await everything("before the SQL", false);
   // Somebody pastes it into Supabase while the site is running.
   await migrate(ctx.db, { from: LAST_RUN + 1 });
   ctx.backend.reloadSchema();
-  await everything("after the SQL");
+  await everything("after the SQL", true);
 }

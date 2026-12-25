@@ -6,9 +6,9 @@ import { finishedOf, type FinishedRow } from "@/lib/compose/finished";
 import { isStale, loadAllTargets } from "@/lib/compose/server";
 import { isIdentitySpec } from "@/lib/compose/spec";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { listAlbums } from "@/lib/supabase/albums";
-import { listAstrophotos } from "@/lib/supabase/astrophotos";
-import { listAllPhotosAsAdmin, listPhotos } from "@/lib/supabase/photos";
+import { listAlbums, type Album } from "@/lib/supabase/albums";
+import { listAllAstrophotosAsAdmin, listAstrophotos, type Astrophoto } from "@/lib/supabase/astrophotos";
+import { listAllPhotosAsAdmin, listPhotos, type Photo } from "@/lib/supabase/photos";
 
 const FAILED = { ok: false as const, error: "your photos couldn’t be loaded. try again in a moment." };
 
@@ -16,14 +16,26 @@ function pickable(row: FinishedRow & { id: string }, name: string | null, ...abo
   return { id: row.id, src: finishedOf(row)?.src ?? "", name: name ?? "", about: about.filter(Boolean).join(" · ") };
 }
 
-/** For pins: every photo, hidden ones too. (Visitors only see on a pin what
- *  they may see anyway.) */
+function everyPickable(photos: Photo[], astrophotos: Astrophoto[], albums: Album[]): Pickable[] {
+  const album = new Map(albums.map((a) => [a.id, a.name]));
+  return [
+    ...photos.map((p) => pickable(p, p.caption, album.get(p.album_id ?? ""), ...p.tags)),
+    ...astrophotos.map((a) => pickable(a, a.object_name, album.get(a.album_id ?? ""), a.caption, "astrophoto")),
+  ];
+}
+
+/** For pins: every photo and astrophoto, hidden ones too. (Visitors only see
+ *  on a pin what they may see anyway.) */
 export async function photosForPins(): Promise<PickList> {
   await requireAdmin();
-  const [photos, albums] = await Promise.all([listAllPhotosAsAdmin(), listAlbums("photos", true)]);
-  if (photos.kind !== "ok") return FAILED;
-  const album = new Map(albums.map((a) => [a.id, a.name]));
-  return { ok: true, photos: photos.photos.map((p) => pickable(p, p.caption, album.get(p.album_id ?? ""), ...p.tags)) };
+  const [photos, astro, photoAlbums, astroAlbums] = await Promise.all([
+    listAllPhotosAsAdmin(),
+    listAllAstrophotosAsAdmin(),
+    listAlbums("photos", true),
+    listAlbums("astrophotos", true),
+  ]);
+  if (photos.kind !== "ok" || astro.kind !== "ok") return FAILED;
+  return { ok: true, photos: everyPickable(photos.photos, astro.astrophotos, [...photoAlbums, ...astroAlbums]) };
 }
 
 /** For posts, which get a copy of the picture: only what visitors can see,
@@ -38,11 +50,7 @@ export async function photosForPosts(): Promise<PickList> {
     loadAllTargets(createAdminClient()),
   ]);
   if (photos.kind !== "ok" || astro.kind !== "ok") return FAILED;
-  const album = new Map([...photoAlbums, ...astroAlbums].map((a) => [a.id, a.name]));
-  const visible = [
-    ...photos.photos.map((p) => pickable(p, p.caption, album.get(p.album_id ?? ""), ...p.tags)),
-    ...astro.astrophotos.map((a) => pickable(a, a.object_name, album.get(a.album_id ?? ""), a.caption, "astrophoto")),
-  ];
+  const visible = everyPickable(photos.photos, astro.astrophotos, [...photoAlbums, ...astroAlbums]);
   // Edited a moment ago: until the finished picture is stored there is only
   // the one from before, which may show what has just been cropped away.
   const untouched = (t: (typeof targets)[number]) => !t.stored.url && !!t.spec && isIdentitySpec(t.spec);

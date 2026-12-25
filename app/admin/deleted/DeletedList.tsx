@@ -13,6 +13,7 @@ const GROUPS: { kind: DeletedKind; title: string; one: string; many: string }[] 
   { kind: "astrophoto", title: "astrophotos", one: "astrophoto", many: "astrophotos" },
   { kind: "post", title: "blog posts", one: "post", many: "posts" },
   { kind: "pet", title: "pets", one: "pet", many: "pets" },
+  { kind: "pin", title: "pins", one: "pin", many: "pins" },
 ];
 
 export function DeletedList({ items }: { items: DeletedItem[] }) {

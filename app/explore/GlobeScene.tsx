@@ -11,6 +11,7 @@ import * as THREE from "three";
 import type { Pin, PinBody } from "@/lib/supabase/pins";
 import type { PinDisplayMode } from "@/lib/supabase/settings";
 import { optimizedSrc } from "@/lib/image-url";
+import { positionOf } from "@/lib/pin-position";
 import { TYPE_COLORS, TYPE_GLYPHS } from "./pin-style";
 import { SURFACES } from "./surfaces";
 
@@ -21,7 +22,8 @@ export type GlobeProps = {
   onBodyClick: (point: [number, number, number]) => void;
   pins: GlobePin[];
   display: PinDisplayMode;
-  onSelectPin: (id: string) => void;
+  /** Null: pins can't be tapped now, the ground below them can. */
+  onSelectPin: ((id: string) => void) | null;
   /** Panel floated over the selected pin (popup mode). */
   popup: { pin: Pin; content: ReactNode } | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,10 +68,16 @@ export default function GlobeScene({
             selected={selected}
             isDraft={isDraft}
             photoThumbUrl={thumbUrl}
-            onClick={() => onSelectPin(pin.id)}
+            onClick={() => onSelectPin?.(pin.id)}
           />
         ) : (
-          <PinMesh key={pin.id} pin={pin} selected={selected} isDraft={isDraft} onClick={() => onSelectPin(pin.id)} />
+          <PinMesh
+            key={pin.id}
+            pin={pin}
+            selected={selected}
+            isDraft={isDraft}
+            onClick={onSelectPin ? () => onSelectPin(pin.id) : undefined}
+          />
         )
       )}
       {popup ? <PinPopupAnchor pin={popup.pin}>{popup.content}</PinPopupAnchor> : null}
@@ -84,7 +92,7 @@ export default function GlobeScene({
         zoomSpeed={0.7}
       />
       <DragSpeedDriver controlsRef={controlsRef} baseSpeed={dragSpeed} />
-      {focusPin ? <FocusPinOnce pin={focusPin} controlsRef={controlsRef} /> : null}
+      {focusPin ? <FocusPinOnce key={positionOf(focusPin).join()} pin={focusPin} controlsRef={controlsRef} /> : null}
     </Canvas>
   );
 }
@@ -173,7 +181,7 @@ function PinMesh({
   pin: Pin;
   selected: boolean;
   isDraft: boolean;
-  onClick: () => void;
+  onClick?: () => void;
 }) {
   const pos = useMemo(
     () =>
@@ -199,10 +207,13 @@ function PinMesh({
     <mesh
       ref={meshRef}
       position={pos}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
+      onClick={
+        onClick &&
+        ((e) => {
+          e.stopPropagation();
+          onClick();
+        })
+      }
     >
       <sphereGeometry args={[0.025, 16, 16]} />
       <meshBasicMaterial

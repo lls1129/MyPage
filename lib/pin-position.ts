@@ -9,6 +9,10 @@ export function pinPositionAt(lat: number, lon: number): PinPosition {
   return [Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)];
 }
 
+export function positionOf(pin: { position_x: number; position_y: number; position_z: number }): PinPosition {
+  return [pin.position_x, pin.position_y, pin.position_z];
+}
+
 export function latLonOf([x, y, z]: PinPosition): { lat: number; lon: number } {
   const length = Math.hypot(x, y, z) || 1;
   return {

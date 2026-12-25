@@ -447,7 +447,7 @@ export function AstrophotoGrid({
 
       {selectMode && selectedIds.size > 0 ? (
         <SelectionBar
-          selectedCount={selectedIds.size}
+          selected={Array.from(selectedIds)}
           albums={albums}
           busy={pending}
           allSelected={

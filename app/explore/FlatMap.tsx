@@ -1,6 +1,6 @@
 "use client";
 
-import { latLonOf, pinPositionAt } from "@/lib/pin-position";
+import { latLonOf, pinPositionAt, positionOf } from "@/lib/pin-position";
 import type { GlobeProps } from "./GlobeScene";
 import { TYPE_COLORS } from "./pin-style";
 import { SURFACES } from "./surfaces";
@@ -24,7 +24,7 @@ export function FlatMap({ body, onBodyClick, pins, onSelectPin, popup }: GlobePr
         }}
       >
         {pins.map(({ pin, selected, isDraft }) => {
-          const { lat, lon } = latLonOf([pin.position_x, pin.position_y, pin.position_z]);
+          const { lat, lon } = latLonOf(positionOf(pin));
           return (
             <button
               key={pin.id}
@@ -32,12 +32,13 @@ export function FlatMap({ body, onBodyClick, pins, onSelectPin, popup }: GlobePr
               aria-label={pin.note || `${pin.type} pin`}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectPin(pin.id);
+                onSelectPin?.(pin.id);
               }}
               style={{ left: `${(lon + 180) / 3.6}%`, top: `${(90 - lat) / 1.8}%`, background: TYPE_COLORS[pin.type] }}
               className={
                 "absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-soft transition-transform " +
                 (selected ? "scale-150 " : "") +
+                (onSelectPin ? "" : "pointer-events-none ") +
                 (isDraft ? "opacity-60" : "")
               }
             />

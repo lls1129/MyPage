@@ -5,6 +5,7 @@ import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { removePictures } from "@/lib/supabase/pictures";
+import { replaceOnPins } from "@/lib/supabase/pins";
 import { dateChangeFromForm, storedDateFromInput } from "@/lib/photo-date";
 import { slugify } from "@/lib/slug";
 
@@ -377,18 +378,23 @@ export async function convertAstrophotoToPhoto(id: string) {
   const caption: string =
     (row.caption as string)?.trim() || (row.object_name as string) || "";
 
-  const { error: insertErr } = await admin.from("photos").insert({
-    image_url: row.image_url,
-    caption,
-    tags: [] as string[],
-    hidden: row.hidden,
-    rotation: row.rotation ?? 0,
-    flipped: Boolean(row.flipped),
-    width: row.width,
-    height: row.height,
-    taken_at: row.taken_at,
-  });
+  const { data: made, error: insertErr } = await admin
+    .from("photos")
+    .insert({
+      image_url: row.image_url,
+      caption,
+      tags: [] as string[],
+      hidden: row.hidden,
+      rotation: row.rotation ?? 0,
+      flipped: Boolean(row.flipped),
+      width: row.width,
+      height: row.height,
+      taken_at: row.taken_at,
+    })
+    .select("id")
+    .single();
   if (insertErr) return { ok: false, error: insertErr.message };
+  await replaceOnPins(admin, id, made.id as string);
 
   await purgeRenderedFor(admin, "astrophoto", id);
   const { error: deleteErr } = await admin

@@ -25,7 +25,8 @@ export default async function ({ site, check, db, headers, backend }) {
     [cloud, bay, ids.photo(1)]
   );
   // A pin that everybody sees, with pictures that only some are for everybody.
-  await db.query("update pins set photo_ids = $1 where id = $2", [[ids.photo(15), ids.photo(16), ids.photo(1)], ids.pin(2)]);
+  await db.query("update pins set photo_ids = $1 where id = $2", [[ids.photo(15), ids.photo(16), ids.astro(4), comet, ids.photo(1)], ids.pin(2)]);
+  await db.query("insert into pins (body, type, position_x, position_y, position_z, note, removed_at) values ('earth', 'diary', 0, 1, 0, 'Thrown away', now())");
 
   const see = async (page, who = null) => (await fetch(site + page, { headers: headers(who) })).text();
   const ask = async (table, token) =>
@@ -38,6 +39,7 @@ export default async function ({ site, check, db, headers, backend }) {
     "an astrophoto in a hidden album": ["Nameless comet", "astro-comet.png"],
     "a hidden album": [">Secret<", "Hidden sky", "album/secret", "album/hidden-sky"],
     "a hidden pet": ["Shy", "hedgehog"],
+    "a deleted pin": ["Thrown away"],
   };
   const where = Object.fromEntries(Object.keys(SECRETS).map((k) => [k, []]));
   const look = (text, place) => {
@@ -45,13 +47,13 @@ export default async function ({ site, check, db, headers, backend }) {
   };
   const PAGES = [
     "/", "/photos", "/photos/album/cats", "/astronomy", "/explore", "/pets", "/meals", "/bio", "/blog",
-    "/search?q=only", "/search?q=secret", "/search?q=blurry", "/search?q=comet", "/search?q=sky", "/search?q=hedge", "/sitemap.xml", "/blog/rss.xml",
+    "/search?q=only", "/search?q=secret", "/search?q=blurry", "/search?q=comet", "/search?q=sky", "/search?q=hedge", "/search?q=thrown", "/sitemap.xml", "/blog/rss.xml",
     `/photos?photo=${ids.photo(16)}`, `/astronomy/photo/${comet}`, "/astronomy/album/hidden-sky",
   ];
   await Promise.all(PAGES.map(async (page) => look(await see(page), page)));
   // The database gives everybody who knows its address what the rules allow.
   for (const [who, token] of [["anybody", ANON_KEY], ["somebody signed in", backend.token("visitor")]]) {
-    for (const table of ["photos", "astrophotos", "albums", "pets"]) look(JSON.stringify(await ask(table, token)).replaceAll('"name":"Secret"', ">Secret<"), `${table}, asked by ${who}`);
+    for (const table of ["photos", "astrophotos", "albums", "pets", "pins"]) look(JSON.stringify(await ask(table, token)).replaceAll('"name":"Secret"', ">Secret<"), `${table}, asked by ${who}`);
   }
   for (const [what, places] of Object.entries(where)) check(`visitors can't find ${what}`, !places.length, places);
 

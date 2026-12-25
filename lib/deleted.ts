@@ -3,7 +3,7 @@
 // client code.
 
 /** What /admin/deleted can hold. Meals keep their own list on /meals. */
-export type DeletedKind = "photo" | "astrophoto" | "post" | "pet";
+export type DeletedKind = "photo" | "astrophoto" | "post" | "pet" | "pin";
 
 export type Removable = { removed_at?: string | null };
 

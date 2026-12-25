@@ -2,16 +2,16 @@
 
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import Link from "next/link";
-import type { Photo } from "@/lib/supabase/photos";
+import type { PinPicture } from "@/lib/supabase/pins";
 import type { PinFeed } from "./feed-actions";
 import type { LunarHit } from "@/lib/astronomy/lunar-features";
 
 export function FeedCard({
   feed,
-  linkedPhotos = [],
+  pictures = [],
 }: {
   feed: PinFeed | null;
-  linkedPhotos?: Photo[];
+  pictures?: PinPicture[];
 }) {
   if (!feed || feed.kind === "empty") return null;
 
@@ -105,31 +105,8 @@ export function FeedCard({
         <strong className="block text-lavender-600 text-[11px] uppercase tracking-wider mb-1">
           ✿ my memories
         </strong>
-        {linkedPhotos.length > 0 ? (
-          <>
-            <p className="text-sm text-ink/85">
-              {linkedPhotos.length} photo{linkedPhotos.length === 1 ? "" : "s"}{" "}
-              from this place.
-            </p>
-            <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-3">
-              {linkedPhotos.slice(0, 8).map((p) => (
-                <li key={p.id}>
-                  <Link
-                    href={`/photos?photo=${encodeURIComponent(p.id)}`}
-                    className="block aspect-square rounded-sm overflow-hidden border border-lavender-200 hover:border-lavender-400"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={optimizedSrc(p.rendered_url || p.image_url, 384)}
-                      alt={p.caption || ""}
-                      loading="lazy"
-                      className="w-full h-full object-cover"
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+        {pictures.length > 0 ? (
+          <FromHere pictures={pictures} />
         ) : (
           <p className="text-sm text-ink/85">
             {feed.photoCount === 0
@@ -181,7 +158,10 @@ export function FeedCard({
             {cloudLabel}
           </li>
         </ul>
-        <p className="text-xs text-amber-800 mt-2">
+        <p className="text-[11px] text-ink/60 mt-2">
+          {feed.timezoneKnown ? "times on the clocks there." : "the time zone there isn’t known right now, so the times can be a little off."}
+        </p>
+        <p className="text-xs text-amber-800 mt-1">
           <Link
             href={{ pathname: "/astronomy", query: Object.fromEntries(params) }}
             className="underline decoration-amber-200 underline-offset-2 hover:decoration-amber-400 font-semibold"
@@ -200,10 +180,6 @@ export function FeedCard({
           ✈ nearest landings
         </strong>
         <LunarList hits={feed.landings} accent="pink" />
-        <p className="text-[11px] text-ink/60 mt-2">
-          pin is in the {feed.region.toLowerCase()}
-          {feed.features[0] ? <> · near {feed.features[0].name}</> : null}.
-        </p>
       </CardShell>
     );
   }
@@ -214,20 +190,21 @@ export function FeedCard({
         <strong className="block text-lavender-600 text-[11px] uppercase tracking-wider mb-1">
           ✿ my moon notes
         </strong>
-        <p className="text-sm text-ink/85">
-          your observations around{" "}
-          <em className="text-lavender-800">
-            {feed.features[0]?.name ?? feed.region.toLowerCase()}
-          </em>
-          . telescope photos live in{" "}
-          <Link
-            href="/astronomy"
-            className="text-lavender-600 underline decoration-lavender-200 underline-offset-2 hover:decoration-lavender-400 font-semibold"
-          >
-            the astrophoto album
-          </Link>
-          .
-        </p>
+        {pictures.length > 0 ? (
+          <FromHere pictures={pictures} />
+        ) : (
+          <p className="text-sm text-ink/85">
+            your observations around <em className="text-lavender-800">{feed.features[0].name}</em>. telescope photos
+            live in{" "}
+            <Link
+              href="/astronomy"
+              className="text-lavender-600 underline decoration-lavender-200 underline-offset-2 hover:decoration-lavender-400 font-semibold"
+            >
+              the astrophoto album
+            </Link>
+            .
+          </p>
+        )}
       </CardShell>
     );
   }
@@ -250,6 +227,29 @@ export function FeedCard({
   }
 
   return null;
+}
+
+function FromHere({ pictures }: { pictures: PinPicture[] }) {
+  return (
+    <>
+      <p className="text-sm text-ink/85">
+        {pictures.length} photo{pictures.length === 1 ? "" : "s"} from this place.
+      </p>
+      <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-3">
+        {pictures.slice(0, 8).map((p) => (
+          <li key={p.id}>
+            <Link
+              href={p.href}
+              className="block aspect-square rounded-sm overflow-hidden border border-lavender-200 hover:border-lavender-400"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={optimizedSrc(p.src, 384)} alt={p.name} loading="lazy" className="w-full h-full object-cover" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 function CardShell({

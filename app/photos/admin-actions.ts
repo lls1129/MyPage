@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { chunks, removePictures } from "@/lib/supabase/pictures";
+import { chunks } from "@/lib/supabase/chunks";
+import { removePictures } from "@/lib/supabase/pictures";
+import { replaceOnPins } from "@/lib/supabase/pins";
 import { dateChangeFromForm, storedDateFromInput } from "@/lib/photo-date";
 import { slugify } from "@/lib/slug";
 import { changeTags, parseTags } from "@/lib/tags";
@@ -556,18 +558,23 @@ export async function convertPhotoToAstrophoto(id: string) {
   const caption: string = row.caption ?? "";
   const objectName = caption.trim().slice(0, 80) || "untitled";
 
-  const { error: insertErr } = await admin.from("astrophotos").insert({
-    image_url: row.image_url,
-    object_name: objectName,
-    caption,
-    taken_at: row.taken_at,
-    hidden: row.hidden,
-    rotation: row.rotation ?? 0,
-    flipped: Boolean(row.flipped),
-    width: row.width,
-    height: row.height,
-  });
+  const { data: made, error: insertErr } = await admin
+    .from("astrophotos")
+    .insert({
+      image_url: row.image_url,
+      object_name: objectName,
+      caption,
+      taken_at: row.taken_at,
+      hidden: row.hidden,
+      rotation: row.rotation ?? 0,
+      flipped: Boolean(row.flipped),
+      width: row.width,
+      height: row.height,
+    })
+    .select("id")
+    .single();
   if (insertErr) return { ok: false, error: insertErr.message };
+  await replaceOnPins(admin, id, made.id as string);
 
   // The new astrophoto row starts without edits; its picture is
   // rendered fresh, so drop this row's history + finished pictures.

@@ -102,14 +102,17 @@ const KEYS = { Escape: 27, Enter: 13, ArrowRight: 39, ArrowLeft: 37, ArrowDown: 
 
 /**
  * One tab in its own private window. `el` arguments below are JavaScript
- * expressions that find an element in the page.
+ * expressions that find an element in the page. `flat`: a browser without 3D,
+ * where /explore shows a flat map. Drawing globes is a lot of work without a
+ * graphics card, so use it wherever the globe itself doesn't matter.
  */
-export async function openTab(chrome, { width = 1280, height = 800, phone = false, cookies = [], timezone = null } = {}) {
+export async function openTab(chrome, { width = 1280, height = 800, phone = false, flat = false, cookies = [], timezone = null } = {}) {
   const { browserContextId } = await chrome.send("Target.createBrowserContext");
   const { targetId } = await chrome.send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId } = await chrome.send("Target.attachToTarget", { targetId, flatten: true });
   const cdp = (method, params) => chrome.send(method, params, sessionId);
 
+  const pretended = []; // [start of an address, what to answer]
   const problems = []; // console errors, uncaught exceptions, failed requests
   const requests = [];
   const dialogs = []; // text of every confirm() / alert()
@@ -123,6 +126,13 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
       problems.push(`http ${p.response.status} ${p.response.url.slice(0, 200)}`);
     } else if (method === "Network.requestWillBeSent") {
       requests.push({ url: p.request.url, method: p.request.method, headers: p.request.headers, body: p.request.postData });
+    } else if (method === "Fetch.requestPaused") {
+      const answer = pretended.find(([start]) => p.request.url.startsWith(start))?.[1](new URL(p.request.url));
+      const headers = [{ name: "Access-Control-Allow-Origin", value: "*" }, { name: "Content-Type", value: "application/json" }];
+      const done = answer
+        ? cdp("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: headers, body: Buffer.from(JSON.stringify(answer)).toString("base64") })
+        : cdp("Fetch.failRequest", { requestId: p.requestId, errorReason: "BlockedByClient" });
+      done.catch(() => {});
     } else if (method === "Page.javascriptDialogOpening") {
       dialogs.push(p.message);
       cdp("Page.handleJavaScriptDialog", { accept: answer }).catch(() => {});
@@ -132,11 +142,23 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   // Tests only talk to this computer; pictures from elsewhere just don't load.
   const block = (...urls) => cdp("Network.setBlockedURLs", { urls: ["https://*", ...urls] });
   await block();
+  /** Answer in place of an outside service that the page asks by itself.
+   *  `answer` gets the address; nothing means "can't be reached". */
+  const pretend = async (start, answer) => {
+    pretended.push([start, answer]);
+    await cdp("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
+    await cdp("Network.setBlockedURLs", { urls: [] });
+  };
   await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
   await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
   if (phone) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   if (timezone) await cdp("Emulation.setTimezoneOverride", { timezoneId: timezone });
   if (cookies.length) await cdp("Network.setCookies", { cookies });
+  if (flat) {
+    await cdp("Page.addScriptToEvaluateOnNewDocument", {
+      source: "const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?null:get.call(this,k,...a)}",
+    });
+  }
   // Notices when a press lands on something else than `click` below wanted.
   await cdp("Page.addScriptToEvaluateOnNewDocument", {
     source: `for (const press of ["mousedown", "mouseup", "touchstart"]) addEventListener(press, ({ target }) => {
@@ -262,6 +284,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   return {
     /** Make these addresses (with * for anything) fail to load. */
     block,
+    pretend,
     cdp, evaluate, until, goto, box, mouse, hover, click, key, type, fill, choose, attach, screenshot, standAt, downloadTo,
     problems, requests, dialogs,
     /** What to answer to confirm() from now on. */

@@ -1,6 +1,7 @@
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 import { createAdminClient, isAdminConfigured } from "./admin";
+import { chunks } from "./chunks";
 import { isLive } from "@/lib/deleted";
 
 export type Photo = {
@@ -179,12 +180,8 @@ export async function fetchPhotosByIds(
   if (!configured) return map;
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("photos")
-      .select("*")
-      .in("id", ids);
-    if (error || !data) return map;
-    for (const row of data) {
+    const parts = await Promise.all(chunks(ids).map((part) => supabase.from("photos").select("*").in("id", part)));
+    for (const row of parts.flatMap((r) => r.data ?? [])) {
       if (!isLive(row)) continue;
       map.set(row.id, {
         ...row,

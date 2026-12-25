@@ -106,7 +106,7 @@ Conventions worth keeping:
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
   visibility…) live in the `app_settings` table (`lib/supabase/settings.ts`).
   So does everything on the bio page (`lib/bio.ts`, edited at `/admin/bio`).
-- **Deleting** a photo, astrophoto, pet or post only stamps it with
+- **Deleting** a photo, astrophoto, pet, post or pin only stamps it with
   `removed_at`. `/admin/deleted` brings it back or deletes it for good;
   files are removed only then, and only when nothing else uses them
   (`filesStillInUse` in `lib/supabase/pictures.ts`). Tell the admin with
@@ -121,6 +121,17 @@ Conventions worth keeping:
   lets no HTML through. Pictures in it are files of their own (folders
   `blog/` and `bio/`), copied when they come from “my photos”: photo and
   post can each be changed or deleted without the other noticing.
+- **Pins** on the globe hold photos and astrophotos alike (`photo_ids`;
+  read them with `picturesOn` in `lib/supabase/pins.ts`). Their pictures
+  can be chosen on the globe, or the other way round: select pictures,
+  “globe…”.
+- **What a spot is called** comes from its time zone, which the weather
+  service knows (`lib/places.ts`, `lib/place-names.ts`); right at a border
+  that can be the neighbour. When nobody answers there is no name, and
+  never a guess.
+- **Searching for a place** asks OpenStreetMap from the admin's browser
+  (`app/explore/spots.ts`). Their rules: only when somebody presses a
+  button, not while they type, and “© OpenStreetMap” has to be visible.
 - **Hidden albums** take their pictures along. The database decides that
   (rules on `photos` and `astrophotos`, 0034), so a page that reads as the
   visitor can't get it wrong.

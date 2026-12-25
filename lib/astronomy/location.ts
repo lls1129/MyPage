@@ -5,7 +5,7 @@ export type Location = {
   timezone: string; // IANA tz name
 };
 
-// Default for v1 — wire up geolocation/picker later.
+/** Until the visitor picks a place of their own. */
 export const DEFAULT_LOCATION: Location = {
   name: "santa clara, ca",
   lat: 37.3541,
@@ -13,7 +13,7 @@ export const DEFAULT_LOCATION: Location = {
   timezone: "America/Los_Angeles",
 };
 
-function isValidTimezone(tz: string): boolean {
+export function isTimezone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat([], { timeZone: tz });
     return true;
@@ -35,7 +35,7 @@ export function locationFromSearchParams(params: {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return DEFAULT_LOCATION;
   if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return DEFAULT_LOCATION;
 
-  const tz = params.tz && isValidTimezone(params.tz)
+  const tz = params.tz && isTimezone(params.tz)
     ? params.tz
     : DEFAULT_LOCATION.timezone;
 

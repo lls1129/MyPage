@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/PageShell";
-import { listPins } from "@/lib/supabase/pins";
-import { fetchPhotosByIds } from "@/lib/supabase/photos";
+import { listPins, picturesOn } from "@/lib/supabase/pins";
+import { countDeleted } from "@/lib/supabase/deleted";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import {
   getExplorePinMode,
@@ -29,12 +29,9 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
   ]);
   const pins = result.kind === "ok" ? result.pins : [];
 
-  // Pre-fetch all linked photo objects so PinCards can render thumbnails AND
-  // the pin panel + lightbox can show captions/dates without an admin-only
-  // round trip. Hidden photos are excluded by RLS.
-  const allLinkedIds = Array.from(new Set(pins.flatMap((p) => p.photo_ids)));
-  const photoMap = await fetchPhotosByIds(allLinkedIds);
-  const linkedPhotoLookup = Object.fromEntries(photoMap.entries());
+  // All at once, so that the cards on the globe, the panel and the viewer
+  // don't have to ask again.
+  const [pictures, deletedCount] = await Promise.all([picturesOn(pins), admin ? countDeleted("pin") : 0]);
 
   return (
     <PageShell>
@@ -89,7 +86,8 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
         initialPinMode={pinMode}
         initialPinDisplay={pinDisplay}
         initialCardPhoto={cardPhoto}
-        linkedPhotoLookup={linkedPhotoLookup}
+        pictures={pictures}
+        deletedCount={deletedCount}
         initialPinId={pins.some((p) => p.id === pinParam) ? pinParam : null}
       />
     </PageShell>

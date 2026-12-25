@@ -1,9 +1,10 @@
 "use server";
 
-import * as THREE from "three";
 import { listPhotos } from "@/lib/supabase/photos";
 import { tonightSky, formatTime } from "@/lib/astronomy/sky";
 import { fetchTonightWeather } from "@/lib/astronomy/weather";
+import { latLonOf } from "@/lib/pin-position";
+import { zoneAt } from "@/lib/places";
 import type { Pin } from "@/lib/supabase/pins";
 import {
   nearbyLunarFeatures,
@@ -30,34 +31,16 @@ export type PinFeed =
       moonIllumination: number;
       cloudCoverPct: number | null;
       timezone: string;
+      /** False: the zone is only a guess, so the times can be an hour or two off. */
+      timezoneKnown: boolean;
       lat: number;
       lon: number;
     }
-  | { kind: "moon-travel"; region: string; features: LunarHit[]; landings: LunarHit[] }
-  | { kind: "moon-diary"; region: string; features: LunarHit[]; landings: LunarHit[] }
-  | { kind: "moon-astronomy"; region: string; features: LunarHit[]; landings: LunarHit[] }
+  | { kind: "moon-travel" | "moon-diary" | "moon-astronomy"; features: LunarHit[]; landings: LunarHit[] }
   | { kind: "empty" }
   | { kind: "error"; message: string };
 
-function pointToLatLon(p: { x: number; y: number; z: number }) {
-  const v = new THREE.Vector3(p.x, p.y, p.z).normalize();
-  // See client-side note in Explorer.tsx: SphereGeometry UV mapping requires
-  // a negative Z when computing east-west longitude.
-  return {
-    lat: (Math.asin(v.y) * 180) / Math.PI,
-    lon: (Math.atan2(-v.z, v.x) * 180) / Math.PI,
-  };
-}
-
-function moonRegion(lat: number, lon: number): string {
-  if (lat > 30) return "Northern highlands";
-  if (lat < -30) return "Southern highlands";
-  if (lon > -90 && lon < 90) return "Near side · mare region";
-  return "Far side";
-}
-
-// Best-effort tz lookup from longitude — good enough for picking sunrise
-// in the pin's local time without a tz API. (Within ~1h of true tz.)
+/** Only for when the real one can't be looked up: countries choose their own. */
 function approxTimezoneFromLon(lon: number): string {
   const offsetHours = Math.round(lon / 15);
   const sign = offsetHours >= 0 ? "+" : "-";
@@ -125,20 +108,14 @@ async function fetchWikipediaNearby(
 
 export async function getPinFeed(pin: Pin): Promise<PinFeed> {
   try {
-    const { lat, lon } = pointToLatLon({
-      x: pin.position_x,
-      y: pin.position_y,
-      z: pin.position_z,
-    });
+    const { lat, lon } = latLonOf([pin.position_x, pin.position_y, pin.position_z]);
 
     if (pin.body === "moon") {
-      const region = moonRegion(lat, lon);
       return {
         kind: `moon-${pin.type}`,
-        region,
         features: nearbyLunarFeatures(lat, lon, 3),
         landings: nearestLandingSites(lat, lon, 2),
-      } as PinFeed;
+      };
     }
 
     if (pin.type === "travel") {
@@ -156,7 +133,8 @@ export async function getPinFeed(pin: Pin): Promise<PinFeed> {
     }
 
     // earth astronomy
-    const tz = approxTimezoneFromLon(lon);
+    const zone = await zoneAt(lat, lon);
+    const tz = zone ?? approxTimezoneFromLon(lon);
     const location = { name: "pin", lat, lon, timezone: tz };
     const now = new Date();
     const sky = tonightSky(now, location);
@@ -169,6 +147,7 @@ export async function getPinFeed(pin: Pin): Promise<PinFeed> {
       moonIllumination: sky.moon.illumination,
       cloudCoverPct: weather.cloudCoverPct,
       timezone: tz,
+      timezoneKnown: zone !== null,
       lat,
       lon,
     };

@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { picturesIn } from "@/lib/blog";
 import type { DeletedKind } from "@/lib/deleted";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { chunks } from "@/lib/supabase/chunks";
 import {
   destroyDeletedPictures,
   filesStillInUse,
@@ -20,6 +21,17 @@ function readIds(ids: unknown): string[] {
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && x !== "") : [];
 }
 
+async function inParts(
+  ids: string[],
+  change: (part: string[]) => PromiseLike<{ error: { message: string } | null }>
+): Promise<Result> {
+  for (const part of chunks(ids)) {
+    const { error } = await change(part);
+    if (error) return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
 /** Put deleted things back where they were. */
 export async function restoreDeleted(kind: DeletedKind, rawIds: string[]): Promise<Result> {
   await requireAdmin();
@@ -29,9 +41,8 @@ export async function restoreDeleted(kind: DeletedKind, rawIds: string[]): Promi
   let r: Result;
   if (kind === "photo" || kind === "astrophoto") {
     r = await restorePictures(admin, kind, ids);
-  } else if (kind === "pet") {
-    const { error } = await admin.from("pets").update({ removed_at: null }).in("id", ids);
-    r = error ? { ok: false, error: error.message } : { ok: true };
+  } else if (kind === "pet" || kind === "pin") {
+    r = await inParts(ids, (part) => admin.from(`${kind}s`).update({ removed_at: null }).in("id", part));
   } else if (kind === "post") {
     r = await restorePosts(admin, ids);
   } else {
@@ -54,6 +65,8 @@ export async function deleteForever(kind: DeletedKind, rawIds: string[]): Promis
     r = await destroyDeletedPets(admin, ids);
   } else if (kind === "post") {
     r = await destroyDeletedPosts(admin, ids);
+  } else if (kind === "pin") {
+    r = await inParts(ids, (part) => admin.from("pins").delete().in("id", part).not("removed_at", "is", null));
   } else {
     return { ok: false, error: "unknown kind" };
   }

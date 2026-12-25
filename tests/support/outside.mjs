@@ -7,12 +7,27 @@ import { gzipSync } from "node:zlib";
 const real = globalThis.fetch;
 const json = (body) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 
+/** Real time zones of a few places. Everywhere else is open sea. */
+const ZONES = [
+  ["Asia/Tokyo", 35, 135.8], // Kyoto
+  ["Asia/Shanghai", 39.5, 76], // Kashgar, far west of the clock it keeps
+  ["Atlantic/Reykjavik", 65, -18.5],
+  ["Pacific/Honolulu", 19.8, -155.5],
+];
+const zoneOf = (lat, lon) => {
+  const land = ZONES.find(([, a, b]) => Math.abs(a - lat) < 3 && Math.abs(b - lon) < 3);
+  const hours = Math.round(lon / 15);
+  return land?.[0] ?? (hours ? `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}` : "GMT");
+};
+
 /** Made-up weather: every value can be worked out from the hour it's for. */
 function weather(url) {
   const q = url.searchParams;
-  const out = { current: { time: "2026-01-01T00:00", cloud_cover: 12, temperature_2m: 9 } };
+  const [lat, lon] = [Number(q.get("latitude")), Number(q.get("longitude"))];
+  if (Math.hypot(lat, lon) < 1) return new Response("out of order", { status: 503 }); // for 0°, 0° nobody answers
+  const zone = q.get("timezone") === "auto" ? zoneOf(lat, lon) : q.get("timezone") || "UTC";
+  const out = { timezone: zone, current: { time: "2026-01-01T00:00", cloud_cover: 12, temperature_2m: 9 } };
   if (q.get("hourly")) {
-    const zone = q.get("timezone") || "UTC";
     const local = (ms) => {
       const p = Object.fromEntries(
         new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })

@@ -4,7 +4,9 @@ import "server-only";
 import { picturesIn } from "@/lib/blog";
 import { finishedOf } from "@/lib/compose/finished";
 import type { DeletedKind } from "@/lib/deleted";
+import { pinLabel } from "@/lib/places";
 import { createAdminClient, isAdminConfigured } from "./admin";
+import type { Pin } from "./pins";
 
 export type DeletedItem = {
   kind: DeletedKind;
@@ -15,7 +17,8 @@ export type DeletedItem = {
   removed_at: string;
 };
 
-const SOURCES: Record<DeletedKind, { table: string; item: (row: Record<string, unknown>) => Pick<DeletedItem, "name" | "image"> }> = {
+type Shown = Pick<DeletedItem, "name" | "image">;
+const SOURCES: Record<DeletedKind, { table: string; item: (row: Record<string, unknown>) => Shown | Promise<Shown> }> = {
   photo: {
     table: "photos",
     item: (r) => ({ name: (r.caption as string) || "untitled", image: finishedOf(r)?.src ?? null }),
@@ -32,6 +35,10 @@ const SOURCES: Record<DeletedKind, { table: string; item: (row: Record<string, u
     table: "pets",
     item: (r) => ({ name: r.name as string, image: (r.image_url as string | null) ?? null }),
   },
+  pin: {
+    table: "pins",
+    item: async (r) => ({ name: await pinLabel(r as Pin), image: null }),
+  },
 };
 
 /** Everything that can be brought back, newest first. Kinds whose table
@@ -46,12 +53,16 @@ export async function listDeleted(): Promise<DeletedItem[]> {
         .select("*")
         .not("removed_at", "is", null)
         .order("removed_at", { ascending: false });
-      return (data ?? []).map((r): DeletedItem => ({
-        kind,
-        id: r.id as string,
-        removed_at: r.removed_at as string,
-        ...SOURCES[kind].item(r),
-      }));
+      return Promise.all(
+        (data ?? []).map(
+          async (r): Promise<DeletedItem> => ({
+            kind,
+            id: r.id as string,
+            removed_at: r.removed_at as string,
+            ...(await SOURCES[kind].item(r)),
+          })
+        )
+      );
     })
   );
   return lists.flat().sort((a, b) => (a.removed_at < b.removed_at ? 1 : -1));

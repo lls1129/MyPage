@@ -1,6 +1,7 @@
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 import { createAdminClient, isAdminConfigured } from "./admin";
+import { chunks } from "./chunks";
 import { isLive } from "@/lib/deleted";
 
 export type Astrophoto = {
@@ -100,6 +101,18 @@ export async function listAllAstrophotosAsAdmin(): Promise<AstrophotosResult> {
     return { kind: "ok", astrophotos: ((data ?? []) as Astrophoto[]).filter(isLive) };
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Only what the visitor may see. */
+export async function fetchAstrophotosByIds(ids: string[]): Promise<Astrophoto[]> {
+  if (!ids.length || !readSupabaseEnv().configured) return [];
+  try {
+    const supabase = await createClient();
+    const parts = await Promise.all(chunks(ids).map((part) => supabase.from("astrophotos").select("*").in("id", part)));
+    return parts.flatMap((r) => (r.data ?? []) as Astrophoto[]).filter(isLive);
+  } catch {
+    return [];
   }
 }
 

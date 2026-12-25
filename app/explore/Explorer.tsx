@@ -1,16 +1,17 @@
 "use client";
 
-import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
+import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
+import { optimizedSrc } from "@/lib/image-url";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Pin, PinBody, PinType } from "@/lib/supabase/pins";
-import type { Photo } from "@/lib/supabase/photos";
+import type { Pin, PinBody, PinPicture, PinType } from "@/lib/supabase/pins";
 import {
   createPin,
   updatePinNote,
   updatePinType,
+  movePin,
   deletePin,
   clearPinsForBody,
   linkPinPhotos,
@@ -27,14 +28,17 @@ import { getPinFeed, type PinFeed } from "./feed-actions";
 import { FeedCard } from "./FeedCard";
 import { photosForPins } from "../admin/picker-actions";
 import { Lightbox } from "../photos/Lightbox";
+import { PlaceName } from "./PlaceName";
 import { useWikiThumbs, wikiThumbKey } from "./useWikiThumbs";
 import { TYPE_LABELS, TYPE_GLYPHS } from "./pin-style";
 import type { GlobePin } from "./GlobeScene";
 import { FlatMap } from "./FlatMap";
-import { latLonOf } from "@/lib/pin-position";
+import { latLonOf, pinPositionAt, positionOf, type PinPosition } from "@/lib/pin-position";
 
-// Only the admin links photos, so visitors don't have to download it.
+// Only for the admin, so visitors don't have to download it.
 const PhotoPicker = dynamic(() => import("../components/PhotoPicker").then((m) => m.PhotoPicker));
+const MoveBar = dynamic(() => import("./MoveBar").then((m) => m.MoveBar));
+const RecentlyDeletedLink = dynamic(() => import("../components/DeletedNotice").then((m) => m.RecentlyDeletedLink));
 
 // three.js lives in its own chunk; the dark gradient behind it shows
 // while it loads. A flat map takes over where that can't work.
@@ -55,23 +59,6 @@ const TYPES: PinType[] = ["travel", "diary", "astronomy"];
 const DRAFT_PREFIX = "draft-";
 const isDraftId = (id: string) => id.startsWith(DRAFT_PREFIX);
 
-function approxRegion(lat: number, lon: number, body: PinBody): string {
-  if (body === "moon") {
-    if (lat > 30) return "Northern highlands";
-    if (lat < -30) return "Southern highlands";
-    if (lon > -90 && lon < 90) return "Near side · mare region";
-    return "Far side";
-  }
-  const a = Math.abs(lat);
-  if (a > 66) return lat > 0 ? "Arctic region" : "Antarctic region";
-  if (lon > -170 && lon < -50 && lat > -55)
-    return a > 23 ? "Americas" : "Equatorial Americas";
-  if (lon > -20 && lon < 50 && lat > -35) return "Africa or Europe";
-  if (lon > 50 && lon < 145 && lat > -10) return "Asia";
-  if (lon > 110 && lon < 155 && lat < -10) return "Australia or Oceania";
-  return "Open ocean";
-}
-
 function formatCoords(lat: number, lon: number): string {
   return (
     `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} · ` +
@@ -88,7 +75,8 @@ export function Explorer({
   initialPinMode,
   initialPinDisplay,
   initialCardPhoto,
-  linkedPhotoLookup,
+  pictures,
+  deletedCount,
   initialPinId = null,
 }: {
   /** Deep link (/explore?pin=<id>, e.g. from search): open on that pin. */
@@ -98,7 +86,9 @@ export function Explorer({
   initialPinMode: ExplorePinMode;
   initialPinDisplay: PinDisplayMode;
   initialCardPhoto: CardPhotoMode;
-  linkedPhotoLookup: Record<string, Photo>;
+  /** What is on the pins, by id. Hidden pictures aren't in it. */
+  pictures: Record<string, PinPicture>;
+  deletedCount: number;
 }) {
   const router = useRouter();
   const [body, setBody] = useState<PinBody>(
@@ -116,6 +106,12 @@ export function Explorer({
   const [pinMode, setPinMode] = useState<ExplorePinMode>(initialPinMode);
   const [pinDisplay, setPinDisplay] = useState<PinDisplayMode>(initialPinDisplay);
   const [cardPhoto, setCardPhoto] = useState<CardPhotoMode>(initialCardPhoto);
+  /** The pin that gets a new spot with the next tap on the globe. */
+  const [movingId, setMovingId] = useState<string | null>(null);
+  /** The last move, to take it back. */
+  const [moved, setMoved] = useState<{ id: string; from: PinPosition } | null>(null);
+  /** The globe turns to this one once. */
+  const [focusPin, setFocusPin] = useState(() => initialPins.find((p) => p.id === initialPinId) ?? null);
 
   useEffect(() => setPinMode(initialPinMode), [initialPinMode]);
   useEffect(() => setPinDisplay(initialPinDisplay), [initialPinDisplay]);
@@ -204,6 +200,7 @@ export function Explorer({
   }, [pins, draft, body]);
 
   const selected = allForBody.find((p) => p.id === selectedId) ?? null;
+  const picturesOf = (pin: Pin) => pin.photo_ids.map((id) => pictures[id]).filter((p): p is PinPicture => Boolean(p));
 
   // Always-photo mode: Earth pins with no linked photo fall back to the
   // nearest Wikipedia article image (fetched lazily, cached per device).
@@ -211,11 +208,9 @@ export function Explorer({
   const wikiThumbPoints = useMemo(
     () =>
       allForBody
-        .filter((p) => p.body === "earth" && p.photo_ids.length === 0 && !isDraftId(p.id))
-        .map((p) =>
-          latLonOf([p.position_x, p.position_y, p.position_z])
-        ),
-    [allForBody]
+        .filter((p) => p.body === "earth" && picturesOf(p).length === 0 && !isDraftId(p.id))
+        .map((p) => latLonOf(positionOf(p))),
+    [allForBody, pictures]
   );
   const wikiThumbs = useWikiThumbs(
     wikiThumbPoints,
@@ -228,16 +223,8 @@ export function Explorer({
     moon: pins.filter((p) => p.body === "moon").length,
   };
 
-  // Resolve linked photo objects for the panel from the page-level lookup —
-  // public-readable, no server roundtrip per selection. Drafts have no
-  // committed photos so they get an empty list.
-  const selectedPhotoIds = selected?.photo_ids ?? [];
-  const linkedPhotos = useMemo<Photo[]>(() => {
-    if (!selected || selectedIsDraft) return [];
-    return selectedPhotoIds
-      .map((id) => linkedPhotoLookup[id])
-      .filter((p): p is Photo => Boolean(p));
-  }, [selected, selectedIsDraft, selectedPhotoIds, linkedPhotoLookup]);
+  const selectedPictures = selected ? picturesOf(selected) : [];
+  const selectedPhotos = selectedPictures.flatMap((p) => p.photo ?? []); // what the viewer can show
 
   // Fetch the feed only for committed pins.
   useEffect(() => {
@@ -255,7 +242,7 @@ export function Explorer({
     return () => {
       cancelled = true;
     };
-  }, [selected?.id, selected?.type, selected?.body, selectedIsDraft]);
+  }, [selected?.id, selected?.type, selected?.body, selectedIsDraft, selected && positionOf(selected).join()]);
 
   function discardDraftIfAny() {
     if (draft) setDraft(null);
@@ -264,6 +251,11 @@ export function Explorer({
   function handleBodyClick(point: [number, number, number]) {
     if (dragJustEndedRef.current) return;
     if (!isAdmin) return;
+    if (movingId) {
+      moveTo(movingId, point);
+      return;
+    }
+    setMoved(null);
 
     // In popup mode, an open popup gets dismissed by the first off-pin tap
     // — same idiom as a modal. The next tap then drops a new draft.
@@ -296,12 +288,41 @@ export function Explorer({
     if (dragJustEndedRef.current) return;
     if (id !== draft?.id) discardDraftIfAny();
     setSelectedId(selectedId === id ? null : id);
+    setMoved(null);
   }
 
   function handleSwitchBody(next: PinBody) {
     setBody(next);
     setSelectedId(null);
+    setMovingId(null);
+    setMoved(null);
     discardDraftIfAny();
+  }
+
+  function moveTo(id: string, to: PinPosition) {
+    const pin = pins.find((p) => p.id === id);
+    if (!pin) return;
+    const from = positionOf(pin);
+    const place = ([position_x, position_y, position_z]: PinPosition) =>
+      setPins((prev) => prev.map((p) => (p.id === id ? { ...p, position_x, position_y, position_z } : p)));
+    place(to);
+    setMovingId(null);
+    setMoved({ id, from });
+    startTransition(async () => {
+      const r = await movePin(id, to).catch(() => ({ ok: false as const, error: "couldn’t reach the server." }));
+      if (r.ok) return router.refresh();
+      place(from);
+      setMoved(null);
+      setError(r.error);
+    });
+  }
+
+  /** To a spot that may be out of sight: the globe turns there too. */
+  function moveInSight(id: string, to: PinPosition) {
+    const pin = pins.find((p) => p.id === id);
+    const [position_x, position_y, position_z] = to;
+    if (pin) setFocusPin({ ...pin, position_x, position_y, position_z });
+    moveTo(id, to);
   }
 
   // Commit the draft to the server. Optionally apply pending updates
@@ -400,27 +421,34 @@ export function Explorer({
       setSelectedId(null);
       return;
     }
-    if (!confirm("Delete this pin?")) return;
     const id = selected.id;
-    setPins((prev) => prev.filter((p) => p.id !== id));
-    setSelectedId(null);
-    startTransition(async () => {
-      const r = await deletePin(id);
-      if (!r.ok) setError(r.error ?? "Delete failed.");
-      else router.refresh();
-    });
+    remove("this pin", (p) => p.id === id, () => deletePin(id));
   }
 
   function handleClearAll() {
-    if (!confirm(`Delete ALL ${counts[body]} pin${counts[body] === 1 ? "" : "s"} on ${body}?`))
-      return;
-    setPins((prev) => prev.filter((p) => p.body !== body));
+    const what = counts[body] === 1 ? "the only pin" : `ALL ${counts[body]} pins`;
+    remove(`${what} on ${body === "moon" ? "the moon" : "earth"}`, (p) => p.body === body, () => clearPinsForBody(body));
+  }
+
+  function remove(what: string, which: (p: Pin) => boolean, action: () => ReturnType<typeof deletePin>) {
+    if (!confirm(deleteQuestion(what, pins.some(canUndoDelete)))) return;
+    setPins((prev) => prev.filter((p) => !which(p)));
     setSelectedId(null);
+    setMoved(null);
     discardDraftIfAny();
     startTransition(async () => {
-      const r = await clearPinsForBody(body);
-      if (!r.ok) setError(r.error ?? "Clear failed.");
-      else router.refresh();
+      const [r, { announceDeleted }] = await Promise.all([
+        action().catch(() => ({ ok: false as const, error: "couldn’t reach the server." })),
+        import("../components/DeletedNotice"),
+      ]);
+      if (!r.ok) {
+        setPins(pins); // they are still there
+        setError(r.error);
+        return;
+      }
+      const n = r.ids.length;
+      announceDeleted(r.undoable ? { kind: "pin", ids: r.ids, what: `${n} pin${n === 1 ? "" : "s"}` } : null);
+      router.refresh();
     });
   }
 
@@ -434,6 +462,7 @@ export function Explorer({
   function handleClosePin() {
     if (selectedIsDraft) discardDraftIfAny();
     setSelectedId(null);
+    setMovingId(null);
     setError(null);
   }
 
@@ -458,17 +487,23 @@ export function Explorer({
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     if (!fullscreen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setFullscreen(false);
-    }
-    document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
   }, [fullscreen]);
+  // Escape ends moving a pin first, then fullscreen.
+  useEffect(() => {
+    if (!fullscreen && !movingId) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (movingId) setMovingId(null);
+      else setFullscreen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [fullscreen, movingId]);
 
   // OrbitControls instance for runtime rotateSpeed updates.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -492,28 +527,20 @@ export function Explorer({
 
   const globePins: GlobePin[] = allForBody.map((pin) => {
     // Resolve a thumbnail URL for cards: in always-photo mode, every
-    // pin with a linked photo gets its first photo as the cover; in
-    // on-select mode, only the currently selected pin shows one
-    // (matching pre-existing behavior).
+    // pin gets the first picture on it as the cover; in on-select mode,
+    // only the currently selected pin shows one.
     const showAlways = cardPhoto === "always";
+    const cover = picturesOf(pin)[0];
     let photoThumbUrl: string | null = null;
-    if (pinDisplay === "card" && pin.photo_ids.length > 0) {
-      if (showAlways) {
-        photoThumbUrl = (linkedPhotoLookup[pin.photo_ids[0]]?.rendered_url || linkedPhotoLookup[pin.photo_ids[0]]?.image_url) ?? null;
-      } else if (pin.id === selected?.id) {
-        photoThumbUrl = (linkedPhotos[0]?.rendered_url || linkedPhotos[0]?.image_url) ?? null;
-      }
+    if (pinDisplay === "card" && cover) {
+      if (showAlways || pin.id === selected?.id) photoThumbUrl = cover.src;
     } else if (
       pinDisplay === "card" &&
       showAlways &&
       pin.body === "earth" &&
       !isDraftId(pin.id)
     ) {
-      const { lat, lon } = latLonOf([
-        pin.position_x,
-        pin.position_y,
-        pin.position_z,
-      ]);
+      const { lat, lon } = latLonOf(positionOf(pin));
       photoThumbUrl = wikiThumbs[wikiThumbKey(lat, lon)] || null;
     }
     return { pin, selected: pin.id === selectedId, isDraft: isDraftId(pin.id), thumbUrl: photoThumbUrl };
@@ -587,6 +614,7 @@ export function Explorer({
                 ✕ clear pins on {body}
               </button>
             ) : null}
+            {deletedCount ? <RecentlyDeletedLink count={deletedCount} /> : null}
           </>
         ) : null}
       </div>
@@ -630,10 +658,11 @@ export function Explorer({
           body={body}
           onBodyClick={handleBodyClick}
           pins={globePins}
-          display={pinDisplay}
-          onSelectPin={handleSelectPin}
+          // While one is being moved, the others are out of the way.
+          display={movingId ? "dot" : pinDisplay}
+          onSelectPin={movingId ? null : handleSelectPin}
           popup={
-            pinMode === "popup" && selected
+            pinMode === "popup" && selected && !movingId
               ? {
                   pin: selected,
                   content: (
@@ -643,14 +672,15 @@ export function Explorer({
                       isAdmin={isAdmin}
                       isDraft={selectedIsDraft}
                       pending={pending}
-                      linkedPhotos={linkedPhotos}
+                      pictures={selectedPictures}
                       onSetType={handleSetType}
                       onSaveNote={handleNoteSave}
                       onSaveDraft={handleSaveDraft}
+                      onMove={() => setMovingId(selected.id)}
                       onDelete={handleDeleteSelected}
                       onOpenPicker={() => setPickerOpen(true)}
                       onClose={handleClosePin}
-                      onOpenLightbox={(i) => setLightboxIndex(i)}
+                      onOpenPhoto={(id) => setLightboxIndex(selectedPhotos.findIndex((p) => p.id === id))}
                       compact
                     />
                   ),
@@ -660,8 +690,33 @@ export function Explorer({
           controlsRef={controlsRef}
           autoRotate={!selected}
           dragSpeed={dragSpeed}
-          focusPin={initialPinId ? initialPins.find((p) => p.id === initialPinId) ?? null : null}
+          focusPin={focusPin}
         />
+        {movingId ? (
+          <MoveBar
+            body={body}
+            onChoose={({ lat, lon }) => moveInSight(movingId, pinPositionAt(lat, lon))}
+            onCancel={() => setMovingId(null)}
+          />
+        ) : moved ? (
+          <p
+            role="status"
+            className="absolute left-1/2 -translate-x-1/2 top-2 z-[110] flex items-center gap-2 whitespace-nowrap rounded-pill bg-white text-pink-800 border border-pink-200 shadow-soft px-3 py-1.5 text-[12px] font-semibold"
+          >
+            pin moved
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                moveInSight(moved.id, moved.from);
+                setMoved(null);
+              }}
+              className="rounded-pill bg-pink-50 border border-pink-100 hover:border-pink-300 px-2.5 py-0.5 text-[11px] disabled:opacity-50"
+            >
+              ↺ undo
+            </button>
+          </p>
+        ) : null}
       </div>
 
       <p className="text-center text-xs text-lavender-600 font-semibold">
@@ -678,14 +733,15 @@ export function Explorer({
           isAdmin={isAdmin}
           isDraft={selectedIsDraft}
           pending={pending}
-          linkedPhotos={linkedPhotos}
+          pictures={selectedPictures}
           onSetType={handleSetType}
           onSaveNote={handleNoteSave}
           onSaveDraft={handleSaveDraft}
+          onMove={() => setMovingId(selectedId)}
           onDelete={handleDeleteSelected}
           onOpenPicker={() => setPickerOpen(true)}
           onClose={handleClosePin}
-          onOpenLightbox={(i) => setLightboxIndex(i)}
+          onOpenPhoto={(id) => setLightboxIndex(selectedPhotos.findIndex((p) => p.id === id))}
         />
       ) : !selected && isAdmin ? (
         <p className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 text-center text-xs text-lavender-600">
@@ -702,7 +758,7 @@ export function Explorer({
             ✦ loading feed…
           </div>
         ) : (
-          <FeedCard feed={feed} linkedPhotos={linkedPhotos} />
+          <FeedCard feed={feed} pictures={selectedPictures} />
         )
       ) : null}
 
@@ -717,16 +773,16 @@ export function Explorer({
           title="link photos to pin"
           action={(count) => `save ${count}`}
           load={photosForPins}
-          initialSelected={selectedPhotoIds}
+          initialSelected={selected.photo_ids}
           onClose={() => setPickerOpen(false)}
           onSave={handleSavePhotoLinks}
         />
       ) : null}
 
-      {lightboxIndex !== null && linkedPhotos.length > 0 ? (
+      {lightboxIndex !== null && selectedPhotos.length > 0 ? (
         <Lightbox
-          photos={linkedPhotos}
-          index={Math.min(lightboxIndex, linkedPhotos.length - 1)}
+          photos={selectedPhotos}
+          index={Math.min(Math.max(lightboxIndex, 0), selectedPhotos.length - 1)}
           isAdmin={false}
           onClose={() => setLightboxIndex(null)}
           onChange={setLightboxIndex}
@@ -814,30 +870,32 @@ function PinPanel({
   isAdmin,
   isDraft,
   pending,
-  linkedPhotos,
+  pictures,
   compact = false,
   onSetType,
   onSaveNote,
   onSaveDraft,
+  onMove,
   onDelete,
   onOpenPicker,
   onClose,
-  onOpenLightbox,
+  onOpenPhoto,
 }: {
   pin: Pin | null;
   body: PinBody;
   isAdmin: boolean;
   isDraft: boolean;
   pending: boolean;
-  linkedPhotos: Photo[];
+  pictures: PinPicture[];
   compact?: boolean;
   onSetType: (t: PinType) => void;
   onSaveNote: (note: string) => void;
   onSaveDraft: () => void;
+  onMove: () => void;
   onDelete: () => void;
   onOpenPicker: () => void;
   onClose: () => void;
-  onOpenLightbox: (index: number) => void;
+  onOpenPhoto: (id: string) => void;
 }) {
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -857,8 +915,7 @@ function PinPanel({
     );
   }
 
-  const { lat, lon } = latLonOf([pin.position_x, pin.position_y, pin.position_z]);
-  const region = approxRegion(lat, lon, body);
+  const { lat, lon } = latLonOf(positionOf(pin));
   const coords = formatCoords(lat, lon);
 
   // The compact layout is roughly half the height of the inline one — chip
@@ -867,7 +924,7 @@ function PinPanel({
   // is hidden entirely when there are none (admin gets a tiny "+ photos"
   // link instead of a full empty section).
   const photosLabel =
-    linkedPhotos.length === 0 ? "+ photos" : `edit (${linkedPhotos.length})`;
+    pictures.length === 0 ? "+ photos" : `edit (${pictures.length})`;
 
   return (
     <div
@@ -894,7 +951,7 @@ function PinPanel({
       </button>
 
       {/* Top row: type chips + admin action buttons */}
-      <div className="flex items-center justify-between gap-2 pr-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
         <div className="flex items-center gap-1">
           {TYPES.map((t) => (
             <button
@@ -905,8 +962,8 @@ function PinPanel({
               title={TYPE_LABELS[t]}
               aria-label={TYPE_LABELS[t]}
               className={
-                "rounded-pill border transition-colors " +
-                (compact ? "w-7 h-7 text-sm " : "px-3 py-1.5 text-xs font-semibold ") +
+                "rounded-pill border transition-colors whitespace-nowrap " +
+                (compact ? "w-7 h-7 text-sm " : "px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ") +
                 "flex items-center justify-center " +
                 (pin.type === t
                   ? typeChipClasses(t, true)
@@ -929,7 +986,21 @@ function PinPanel({
               >
                 ✓ save
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={onMove}
+                disabled={pending}
+                aria-label="move pin"
+                title="move pin"
+                className={
+                  "rounded-full text-sm font-semibold bg-pink-50 text-pink-600 hover:bg-pink-100 transition-colors disabled:opacity-50 flex items-center justify-center " +
+                  (compact ? "w-7 h-7 text-xs" : "w-8 h-8 sm:w-9 sm:h-9")
+                }
+              >
+                ✥
+              </button>
+            )}
             <button
               type="button"
               onClick={onDelete}
@@ -938,7 +1009,7 @@ function PinPanel({
               title={isDraft ? "discard draft" : "delete pin"}
               className={
                 "rounded-full text-sm font-semibold bg-pink-100 text-pink-600 hover:bg-pink-200 transition-colors disabled:opacity-50 flex items-center justify-center " +
-                (compact ? "w-7 h-7 text-xs" : "w-9 h-9")
+                (compact ? "w-7 h-7 text-xs" : "w-8 h-8 sm:w-9 sm:h-9")
               }
             >
               {isDraft ? "✕" : "🗑"}
@@ -963,7 +1034,7 @@ function PinPanel({
             (compact ? "text-[10px]" : "text-xs")
           }
         >
-          {region}
+          <PlaceName body={body} lat={lat} lon={lon} />
         </span>
       </div>
 
@@ -978,8 +1049,9 @@ function PinPanel({
           rows={compact ? 1 : 2}
           placeholder={compact ? "note…" : "leave yourself a little memory…"}
           className={
-            "w-full bg-pink-50 border border-pink-100 rounded-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200 resize-y " +
-            (compact ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm")
+            // (Smaller than 16 px, and an iPhone zooms in on it.)
+            "w-full bg-pink-50 border border-pink-100 rounded-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200 resize-y text-[16px] " +
+            (compact ? "px-2 py-1 sm:text-xs" : "px-3 py-2 sm:text-sm")
           }
         />
       ) : pin.note ? (
@@ -994,7 +1066,7 @@ function PinPanel({
       ) : null}
 
       {/* Linked photos */}
-      {linkedPhotos.length > 0 ? (
+      {pictures.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <p
@@ -1025,24 +1097,20 @@ function PinPanel({
               (compact ? "grid-cols-5" : "grid-cols-4 sm:grid-cols-6 gap-2")
             }
           >
-            {linkedPhotos.slice(0, compact ? 5 : 18).map((p, i) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenLightbox(i)}
-                  aria-label={`open ${p.caption || "photo"}`}
-                  className="block w-full aspect-square rounded-sm overflow-hidden border border-pink-100 hover:border-pink-200 cursor-pointer"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={optimizedSrc(p.rendered_url || p.image_url, 256)}
-                    alt={p.caption || ""}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              </li>
-            ))}
+            {pictures.slice(0, compact ? 5 : 18).map((p) => {
+              const look = {
+                "aria-label": `open ${p.name || "photo"}`,
+                className:
+                  "block w-full aspect-square rounded-sm overflow-hidden border border-pink-100 hover:border-pink-200 cursor-pointer",
+                // eslint-disable-next-line @next/next/no-img-element
+                children: <img src={optimizedSrc(p.src, 256)} alt="" loading="lazy" className="w-full h-full object-cover" />,
+              };
+              return (
+                <li key={p.id}>
+                  {p.photo ? <button type="button" onClick={() => onOpenPhoto(p.id)} {...look} /> : <Link href={p.href} {...look} />}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : isAdmin ? (
