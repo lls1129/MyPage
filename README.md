@@ -191,6 +191,9 @@ Conventions worth keeping:
 - **Text fields** need a `text-…` size. On phones `app/globals.css` makes
   the small ones 16 px, because an iPhone zooms in on anything smaller. It
   also gives date and time fields there a width and a little sign.
+- **Long words** and addresses break by themselves (`app/globals.css`). In a
+  flex row the text also needs `min-w-0`, and a grid `grid-cols-1`: without
+  that the whole page gets wider than the phone.
 - **Full screen on phones**: measure with `svh`, not `vh`, which counts what
   the browser's own bars cover. Something dark that fills the screen has a
   plain colour without `backdrop-blur` (Safari 26 colours its bars like it)

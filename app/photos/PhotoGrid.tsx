@@ -1085,13 +1085,13 @@ function FilterPill({
       onClick={onClick}
       aria-pressed={active}
       className={
-        "lift inline-flex items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-sm font-semibold border transition-colors " +
+        "lift inline-flex max-w-full items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-sm font-semibold border transition-colors " +
         (active
           ? "bg-pink-200 text-white border-pink-200 shadow-soft"
           : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
       }
     >
-      {label}
+      <span className="truncate">{label}</span>
       <span
         className={
           "text-[11px] font-semibold rounded-full px-1.5 " +

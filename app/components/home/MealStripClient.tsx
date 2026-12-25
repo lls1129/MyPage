@@ -170,7 +170,7 @@ export function MealStripClient({ meals }: { meals: Meal[] }) {
               {tags.map((t) => (
                 <span
                   key={t}
-                  className="text-[11px] text-pink-800 bg-pink-50 border border-pink-100 rounded-pill px-2 py-[2px] font-semibold"
+                  className="min-w-0 text-[11px] text-pink-800 bg-pink-50 border border-pink-100 rounded-pill px-2 py-[2px] font-semibold"
                 >
                   {t}
                 </span>

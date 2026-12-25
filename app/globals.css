@@ -76,6 +76,9 @@ html, body {
 body {
   font-size: 16px;
   line-height: 1.55;
+  /* A word or an address that is too long goes on in the next line. (In a
+     flex row it also needs `min-w-0`, in a grid `grid-cols-1`.) */
+  overflow-wrap: break-word;
 }
 
 /* An iPhone zooms the page when somebody taps a field whose letters are

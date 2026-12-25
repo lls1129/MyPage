@@ -78,7 +78,9 @@ const onAComputer = async ({ site, tab, check }) => {
   await p.evaluate("history.back()");
   check("back returns to the list", await p.until("location.pathname==='/blog'"));
 
-  check("no errors in the browser console", p.problems.length === 0, p.problems.slice(0, 4));
+  // (Another part of the tests gives an album a new cover meanwhile, and the old picture goes.)
+  const problems = p.problems.filter((t) => !t.includes("/photos/rendered/album/"));
+  check("no errors in the browser console", !problems.length, problems.slice(0, 4));
 };
 
 /** Fingers go from here to there: [[x, y], [x, y]] each. */

@@ -31,7 +31,7 @@ export function FeedCard({
             nothing on Wikipedia within 10 km of here. a quiet place, or the open sea.
           </p>
         ) : (
-          <ul className="grid gap-2.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {feed.guides.map((g) => (
               <Reading key={g.url} href={g.url} title={g.title.replace(/\//g, " · ")} from="wikivoyage guide" metres={g.distanceM} text={g.extract} />
             ))}

@@ -626,7 +626,7 @@ export function MealPicker({
       ) : null}
 
       {/* Filter bar */}
-      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-6 grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
         <FilterRow label="mood">
           {MOODS.map((m) => (
             <FilterChip
@@ -861,7 +861,7 @@ export function MealPicker({
                           className="leading-snug flex gap-2 break-inside-avoid"
                         >
                           <span className="text-pink-300 shrink-0">·</span>
-                          <span>{it}</span>
+                          <span className="min-w-0">{it}</span>
                         </li>
                       ))}
                     </ul>
@@ -1071,16 +1071,16 @@ function TrashPanel({
         {entries.map((entry) => (
           <li
             key={entry.meal.id}
-            className="flex items-center gap-3 rounded-pill bg-white border border-lavender-200 pl-4 pr-2 py-1.5 text-xs"
+            className="flex max-w-full items-center gap-3 rounded-pill bg-white border border-lavender-200 pl-4 pr-2 py-1.5 text-xs"
           >
-            <span className="text-lavender-800 font-semibold">
+            <span className="min-w-0 text-lavender-800 font-semibold">
               {entry.meal.name}
             </span>
             <button
               type="button"
               onClick={() => onRestore(entry)}
               disabled={saving}
-              className="rounded-pill bg-lavender-100 text-lavender-800 border border-lavender-200 px-2.5 py-[3px] font-semibold hover:bg-lavender-200 disabled:opacity-60"
+              className="shrink-0 rounded-pill bg-lavender-100 text-lavender-800 border border-lavender-200 px-2.5 py-[3px] font-semibold hover:bg-lavender-200 disabled:opacity-60"
               title="restore"
             >
               ↻ restore
@@ -1204,15 +1204,15 @@ function MealRestaurant({
             href={meal.restaurant_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-pink-700 hover:text-pink-800 underline-offset-2 hover:underline"
+            className="min-w-0 font-semibold text-pink-700 hover:text-pink-800 underline-offset-2 hover:underline"
           >
             {label}
           </a>
         ) : (
-          <span className="font-semibold text-ink/80">{label}</span>
+          <span className="min-w-0 font-semibold text-ink/80">{label}</span>
         )}
         {subtitle ? (
-          <span className="text-ink/60">· {subtitle}</span>
+          <span className="min-w-0 text-ink/60">· {subtitle}</span>
         ) : null}
       </div>
     );
@@ -1232,17 +1232,17 @@ function MealRestaurant({
                 href={meal.restaurant_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-pink-700 hover:text-pink-800 underline-offset-2 hover:underline"
+                className="min-w-0 font-semibold text-pink-700 hover:text-pink-800 underline-offset-2 hover:underline"
               >
                 {meal.restaurant_name ?? "(no name)"}
               </a>
             ) : (
-              <span className="font-semibold text-ink/80">
+              <span className="min-w-0 font-semibold text-ink/80">
                 {meal.restaurant_name ?? "(no name)"}
               </span>
             )}
             {meal.restaurant_location ? (
-              <span className="text-ink/60">· {meal.restaurant_location}</span>
+              <span className="min-w-0 text-ink/60">· {meal.restaurant_location}</span>
             ) : null}
           </>
         ) : (
@@ -1615,7 +1615,7 @@ function Tag({
         : "bg-amber-100/70 text-amber-800 border-amber-400/40";
   return (
     <span
-      className={`text-[10px] uppercase tracking-wider font-semibold rounded-pill px-2 py-[2px] border ${cls}`}
+      className={`min-w-0 text-[10px] uppercase tracking-wider font-semibold rounded-pill px-2 py-[2px] border ${cls}`}
     >
       {children}
     </span>

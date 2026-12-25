@@ -69,7 +69,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
               </span>
             )}
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 max-w-full flex-col gap-2">
             <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
               {pet.name}
             </h1>
