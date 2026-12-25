@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { matcher } from "@/lib/match";
 import { EFFECTS, THEMES } from "@/lib/theme";
 import { applyStyle } from "@/lib/theme-client";
 import { Icon } from "../Icon";
@@ -69,7 +70,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
     const pages: Cmd[] = ([
       ["/", "home", "✿"],
       ["/photos", "photos", "❀"],
-      ["/astronomy", "astronomy · tonight's sky", "✦"],
+      ["/astronomy", "astronomy · tonight’s sky", "✦"],
       ["/explore", "explore · earth + moon", "◍"],
       ["/divination", "divination", "☯"],
       ["/bio", "bio", "♡"],
@@ -133,30 +134,27 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
     return [...pages, ...extra, ...themes, ...effects];
   }, [router, showNew]);
 
-  const query = q.trim().toLowerCase();
+  const query = q.trim();
   const list = useMemo(() => {
-    const words = query.split(/\s+/).filter(Boolean);
-    const hits = words.length
-      ? commands.filter((c) => {
-          const hay = (c.label + " " + (c.keywords ?? "") + " " + c.hint).toLowerCase();
-          return words.every((w) => hay.includes(w));
-        })
+    const matches = matcher(query);
+    const hits = query
+      ? commands.filter((c) => matches(c.label, c.keywords, c.hint))
       : commands.filter((c) => c.hint === "go" || c.id === "random" || c.id === "favs");
     const out = [...hits];
     if (query) {
       out.push({
         id: "search",
-        label: `search everything for “${q.trim()}”`,
+        label: `search everything for “${query}”`,
         glyph: "⌕",
         hint: "search",
         run: () => {
           setOpen(false);
-          router.push(`/search?q=${encodeURIComponent(q.trim())}`);
+          router.push(`/search?q=${encodeURIComponent(query)}`);
         },
       });
     }
     return out;
-  }, [commands, query, q, router]);
+  }, [commands, query, router]);
 
   useEffect(() => setSel(0), [query]);
 

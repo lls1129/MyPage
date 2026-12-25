@@ -332,7 +332,7 @@ export function PhotoGrid({
   function onConvertToAstro(photo: Photo) {
     if (
       !confirm(
-        `Move this photo into the astrophotos album? You'll be able to edit the object name + technical metadata afterward.`
+        `Move this photo into the astrophotos album? You’ll be able to edit the object name + technical metadata afterward.`
       )
     )
       return;

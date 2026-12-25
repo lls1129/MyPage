@@ -25,5 +25,6 @@ test("every word has to be somewhere, whatever the accents and capitals", () => 
   assert.ok(!m("a night out", ["tea"], null, undefined));
   // Not across the border between two texts.
   assert.ok(!matcher("ab")("a", "b"));
+  assert.ok(matcher("grandma's")("at grandma’s house") && matcher("grandma’s")("at grandma's house"), "phones write another apostrophe");
   assert.ok(!matcher("  ")("anything"));
 });

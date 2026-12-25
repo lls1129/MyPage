@@ -36,7 +36,7 @@ async function deletePin({ site, tab, check, db }, when, undoable) {
   const p = await tab({ as: "admin", flat: true });
   await p.goto(`${site}/explore?pin=${id}`);
   await p.click("document.querySelector('[aria-label=\"delete pin\"]')");
-  check(`${when}: deleting a pin says ${undoable ? "there is a way back" : "it's for good"}`, p.dialogs.at(-1)?.includes(undoable ? "bring it back" : "can't be undone"), p.dialogs);
+  check(`${when}: deleting a pin says ${undoable ? "there is a way back" : "it's for good"}`, p.dialogs.at(-1)?.includes(undoable ? "bring it back" : "can’t be undone"), p.dialogs);
   const row = async () => (await db.query("select * from pins where id = $1", [id])).rows[0];
   check(`${when}: and that's true`, await eventually(async () => { const r = await row(); return undoable ? r?.removed_at : !r; }), await row());
   const note = "!!document.querySelector('[data-testid=deleted-notice]')";

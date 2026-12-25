@@ -188,7 +188,7 @@ export function LocationPicker({
         </p>
         <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
           <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-pink-800">
-            <span title="how bright the night sky is here (higher = darker) — sets how faint tonight's deep-sky targets can be">
+            <span title="how bright the night sky is here (higher = darker) — sets how faint tonight’s deep-sky targets can be">
               sky
             </span>
             <select
@@ -278,7 +278,7 @@ export function LocationPicker({
       ) : null}
       {geoState === "unsupported" ? (
         <p className="text-xs text-pink-600">
-          your browser doesn&apos;t expose geolocation. search instead.
+          your browser doesn’t expose geolocation. search instead.
         </p>
       ) : null}
     </div>

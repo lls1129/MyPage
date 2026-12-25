@@ -157,7 +157,7 @@ function NewPetForm({
     try {
       const r = await createPet({ name, breed, notes });
       if (!r.ok) {
-        setError(r.error ?? "couldn't create");
+        setError(r.error ?? "couldn’t create");
         return;
       }
       onCreated();

@@ -150,7 +150,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
       {result.kind === "unconfigured" ? (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">
           <p className="font-script text-pink-600 text-3xl">
-            supabase isn&apos;t configured yet
+            supabase isn’t configured yet
           </p>
           <p className="text-sm text-ink/80 mt-3">
             set <code className="tabular-nums bg-pink-50 px-1.5 rounded text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}

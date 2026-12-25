@@ -11,7 +11,7 @@ import { getBio } from "@/lib/supabase/settings";
 
 export const metadata: Metadata = {
   title: "bio · my world",
-  description: "a little about who's behind this corner of the internet",
+  description: "a little about who’s behind this corner of the internet",
 };
 
 export const dynamic = "force-dynamic";

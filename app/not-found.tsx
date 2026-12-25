@@ -7,7 +7,7 @@ export const metadata = { title: "lost · my world" };
 const PLACES = [
   { href: "/", label: "home", glyph: "✿" },
   { href: "/photos", label: "photos", glyph: "❀" },
-  { href: "/astronomy", label: "tonight's sky", glyph: "✦" },
+  { href: "/astronomy", label: "tonight’s sky", glyph: "✦" },
   { href: "/blog", label: "the blog", glyph: "✎" },
 ];
 
@@ -22,7 +22,7 @@ export default function NotFound() {
           drifted off the map
         </h1>
         <p className="text-ink/75 max-w-prose">
-          there&apos;s nothing at this address. maybe it moved, or maybe it was only ever a nice idea.
+          there’s nothing at this address. maybe it moved, or maybe it was only ever a nice idea.
           here are a few places that do exist:
         </p>
         <div className="flex flex-wrap justify-center gap-2">

@@ -213,7 +213,7 @@ async function undo(ctx) {
   const file = (await row("photo", one)).image_url;
 
   await p.click(tileButton(one, "delete"));
-  check("deleting says it can be undone", /bring it back/.test(p.dialogs.at(-1) ?? "") && !/can't be undone/.test(p.dialogs.at(-1)), p.dialogs.at(-1));
+  check("deleting says it can be undone", /bring it back/.test(p.dialogs.at(-1) ?? "") && !/can’t be undone/.test(p.dialogs.at(-1)), p.dialogs.at(-1));
   check("a deleted photo leaves the page", await p.until(`!${tile(one)}`));
   check("it is kept, with its file", (await row("photo", one))?.removed_at !== null && fileExists(file));
   check("visitors can't read it any more", (await asVisitor("photos", one)).length === 0);

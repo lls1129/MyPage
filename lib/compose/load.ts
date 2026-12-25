@@ -16,7 +16,7 @@ function loadOnce(src: string): Promise<HTMLImageElement> {
       img.crossOrigin = "anonymous";
       img.decoding = "async";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("couldn't load image"));
+      img.onerror = () => reject(new Error("couldn’t load image"));
       img.src = src;
     });
     p.catch(() => imageCache.delete(src));
@@ -43,7 +43,7 @@ export async function loadSource(url: string, quality: "preview" | "full"): Prom
       lastErr = e;
     }
   }
-  throw lastErr ?? new Error("couldn't load image");
+  throw lastErr ?? new Error("couldn’t load image");
 }
 
 let fontsPromise: Promise<Fonts> | null = null;
@@ -88,7 +88,7 @@ export function measureText(text: string, font: string): { w: number; h: number 
 export function canvasToJpeg(canvas: HTMLCanvasElement, quality = 0.9): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("couldn't encode the picture"))),
+      (b) => (b ? resolve(b) : reject(new Error("couldn’t encode the picture"))),
       "image/jpeg",
       quality
     )

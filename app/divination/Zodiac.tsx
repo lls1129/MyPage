@@ -89,9 +89,9 @@ function Rising({ birthday }: { birthday: string }) {
       const found = await findPlace(place.trim());
       const result = found && ascendantFromBirth(momentThere(birthday, time, found.timeZone), found.lat, found.lon);
       if (result) setRising({ ...result, place: found.label });
-      else setNote(`couldn't find "${place.trim()}". try the nearest city.`);
+      else setNote(`couldn’t find "${place.trim()}". try the nearest city.`);
     } catch {
-      setNote("couldn't look that place up just now. try again in a moment.");
+      setNote("couldn’t look that place up just now. try again in a moment.");
     }
     setBusy(false);
   }
@@ -116,7 +116,7 @@ function Rising({ birthday }: { birthday: string }) {
           <p className="mt-3 flex items-center gap-3 rounded-sm bg-lavender-50 px-3 py-2.5 text-[13px] leading-snug text-ink/80">
             <Symbol sign={rising.sign} size={28} className="shrink-0 text-lavender-600" />
             <span>
-              <strong className="font-semibold text-lavender-800">{rising.sign.name.toLowerCase()}</strong> was coming up in the east over {rising.place}. it&apos;s the face you show first: how you arrive in a room.
+              <strong className="font-semibold text-lavender-800">{rising.sign.name.toLowerCase()}</strong> was coming up in the east over {rising.place}. it’s the face you show first: how you arrive in a room.
             </span>
           </p>
         ) : null}

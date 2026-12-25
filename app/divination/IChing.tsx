@@ -80,7 +80,7 @@ export function IChing() {
                   <strong className="font-semibold text-pink-600">
                     line{numbers.length > 1 ? "s" : ""} {numbers.join(", ")} {numbers.length > 1 ? "are" : "is"} moving
                   </strong>
-                  , counted from the bottom. that&apos;s where things are changing, into:
+                  , counted from the bottom. that’s where things are changing, into:
                 </p>
                 <p className="mt-2 font-semibold text-amber-800">
                   no. {then.number}, {then.name.toLowerCase()}

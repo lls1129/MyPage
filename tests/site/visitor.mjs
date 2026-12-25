@@ -42,7 +42,7 @@ export default async function ({ site, tab, check }) {
   check("quick jump goes there", await p.until("location.pathname==='/astronomy'"));
 
   // style
-  await p.click("[...document.querySelectorAll('button[aria-label=\"change the site\\'s style\"]')].filter(e=>e.getClientRects().length)[0]");
+  await p.click("[...document.querySelectorAll('button[aria-label=\"change the site’s style\"]')].filter(e=>e.getClientRects().length)[0]");
   check("style picker opens", await p.until("!!document.querySelector('[data-testid=style-panel]')"));
   await p.click(byText("midnight", "[data-testid=style-panel] button"));
   check("the theme changes", await p.until("document.documentElement.dataset.theme==='midnight'"));

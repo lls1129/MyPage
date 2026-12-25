@@ -83,7 +83,7 @@ export const ZODIAC: ZodiacSign[] = [
     dateRange: "Oct 23 — Nov 21",
     start: { month: 10, day: 23 }, end: { month: 11, day: 21 },
     vibe: "depth, transformation, what is beneath the surface.",
-    strength: "goes where others won't.",
+    strength: "goes where others won’t.",
     shadow: "makes mystery of what could just be said.",
   },
   {
@@ -100,7 +100,7 @@ export const ZODIAC: ZodiacSign[] = [
     start: { month: 12, day: 22 }, end: { month: 1, day: 19 },
     vibe: "structure, ambition, the long climb.",
     strength: "builds things that last.",
-    shadow: "forgets to enjoy what they've built.",
+    shadow: "forgets to enjoy what they’ve built.",
   },
   {
     index: 10, name: "Aquarius", glyph: "♒", element: "air", modality: "fixed", ruler: "Uranus",
@@ -206,8 +206,8 @@ const ELEMENT_PAIRS: Record<string, string> = {
   "earth+water": "complementary — water nourishes earth, earth contains water.",
   "fire+water": "challenging — steam, evaporation, mutual interruption.",
   "earth+air": "challenging — different speeds, ground vs sky.",
-  "fire+earth": "tension that builds things; you'll forge each other.",
-  "air+water": "tension that softens things; you'll change each other.",
+  "fire+earth": "tension that builds things; you’ll forge each other.",
+  "air+water": "tension that softens things; you’ll change each other.",
 };
 
 function elementRelation(a: Element, b: Element): string {
@@ -236,7 +236,7 @@ export function pairReading(a: ZodiacSign, b: ZodiacSign): PairReading {
       break;
     case 90:
       aspect = "square";
-      summary = "tension — your differences provoke growth if you don't take it personally.";
+      summary = "tension — your differences provoke growth if you don’t take it personally.";
       break;
     case 120:
       aspect = "trine";

@@ -31,8 +31,8 @@ const KNOWN_AS: Record<string, string> = {
   "omi Vel Cluster": "omicron velorum cluster",
   "rho Oph Nebula": "rho ophiuchi cloud",
   "S Nor Cluster": "s normae cluster",
-  "Upper Sword": "upper end of orion's sword",
-  "Lower Sword": "lower end of orion's sword",
+  "Upper Sword": "upper end of orion’s sword",
+  "Lower Sword": "lower end of orion’s sword",
 };
 /** "andromeda galaxy". Some of the catalogue's names only repeat what it is
  *  and where ("Open cluster in Perseus"); those aren't names. */

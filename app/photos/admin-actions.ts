@@ -133,11 +133,11 @@ export async function swapPhotoOrder(idA: string, idB: string) {
     .in("id", [idA, idB]);
   if (error) return { ok: false as const, error: error.message };
   if (!rows || rows.length !== 2)
-    return { ok: false as const, error: "couldn't find both photos" };
+    return { ok: false as const, error: "couldn’t find both photos" };
   const a = rows.find((r) => r.id === idA);
   const b = rows.find((r) => r.id === idB);
   if (!a || !b)
-    return { ok: false as const, error: "couldn't find both photos" };
+    return { ok: false as const, error: "couldn’t find both photos" };
   const aOrder = (a.sort_order as number) ?? 0;
   const bOrder = (b.sort_order as number) ?? 0;
   // If both happen to be 0 (or equal), seed them with distinct
@@ -183,7 +183,7 @@ export async function setPhotosDate(ids: string[], day: string | null) {
     return { ok: false as const, error: "no photos selected" };
   const taken_at = day === null ? null : storedDateFromInput(String(day));
   if (day !== null && !taken_at)
-    return { ok: false as const, error: "that isn't a date" };
+    return { ok: false as const, error: "that isn’t a date" };
   const { error } = await createAdminClient()
     .from("photos")
     .update({ taken_at })
@@ -584,7 +584,7 @@ export async function convertPhotoToAstrophoto(id: string) {
   if (deleteErr) {
     return {
       ok: false,
-      error: `Inserted into astrophotos but couldn't delete original: ${deleteErr.message}`,
+      error: `Inserted into astrophotos but couldn’t delete original: ${deleteErr.message}`,
     };
   }
 

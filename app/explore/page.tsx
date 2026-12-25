@@ -64,7 +64,7 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
       {result.kind === "unconfigured" ? (
         <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-6 text-center">
           <p className="font-script text-pink-600 text-3xl">
-            supabase isn&apos;t configured yet
+            supabase isn’t configured yet
           </p>
         </div>
       ) : null}

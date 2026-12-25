@@ -1,10 +1,11 @@
 function plain(s: string): string {
-  return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  // (Phones write ’ where a keyboard has '.)
+  return s.toLowerCase().replace(/[‘’´`]/g, "'").normalize("NFKD").replace(/[̀-ͯ]/g, "");
 }
 
 /**
  * Says whether every word of `question` appears somewhere in the given texts.
- * Upper and lower case and accents don't matter. No words match nothing.
+ * Upper and lower case, accents and the kind of apostrophe don't matter. No words match nothing.
  */
 export function matcher(question: string) {
   const words = plain(question).split(/\s+/).filter(Boolean);

@@ -139,7 +139,7 @@ export async function createPetGallery(petId: string) {
 
   const base = slugify(`pet ${pet.name}`) || "pet";
   let albumId: string | null = null;
-  let lastError = "couldn't create album";
+  let lastError = "couldn’t create album";
   for (let i = 0; i < 5 && !albumId; i++) {
     const slug = i === 0 ? base : `${base}-${i + 1}`;
     const { data, error } = await admin

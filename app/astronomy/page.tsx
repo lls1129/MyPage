@@ -36,7 +36,7 @@ import { Telescope } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "astronomy · my world",
-  description: "tonight's sky + a slow album of astrophotos",
+  description: "tonight’s sky + a slow album of astrophotos",
 };
 
 export const dynamic = "force-dynamic";
@@ -161,7 +161,7 @@ export default async function AstronomyPage(
         <LocationPicker current={location} bortle={bortle?.bortle ?? null} sky={atlasSky} />
         <section className="rounded-lg border-2 border-amber-100 bg-[linear-gradient(135deg,rgba(250,199,117,0.18)_0%,rgba(239,159,39,0.10)_100%)] px-5 py-4 md:flex md:items-baseline md:gap-6 md:px-6">
           <h2 className="shrink-0 font-script text-[28px] leading-tight text-amber-800">
-            <span className="sr-only">tonight&apos;s recommendation: </span>
+            <span className="sr-only">tonight’s recommendation: </span>
             {rec.headline}
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-ink/85">{rec.body}</p>
@@ -276,7 +276,7 @@ const HOUR = 3_600_000;
 
 function moonWords(lit: number, up: number): string {
   const share = up > 0.97 ? "all night" : up < 0.03 ? "" : `for ${Math.round(up * 100)}% of the night`;
-  if (!share || lit < 0.1) return `the moon hardly disturbs${lit < 0.1 ? ` (${Math.round(lit * 100)}% lit)` : ", it isn't up"}: great for faint nebulae`;
+  if (!share || lit < 0.1) return `the moon hardly disturbs${lit < 0.1 ? ` (${Math.round(lit * 100)}% lit)` : ", it isn’t up"}: great for faint nebulae`;
   return `the moon is ${Math.round(lit * 100)}% lit and up ${share}${lit * up > 0.5 ? ": faint ones will be hard to see" : ""}`;
 }
 

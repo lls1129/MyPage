@@ -118,8 +118,8 @@ test("the note at the front counts and names what is missing", () => {
   assert.match(text, /backup of 2026-12-24/);
   assert.match(text, /\n1 photo, 0 astrophotos, .* 1 pin,/);
   assert.match(text, /\n1 deleted thing\. 3 picture files\./);
-  assert.match(text, /couldn't be copied:\n- photos\/no album\/Moon/);
-  assert.doesNotMatch(readmeText(data, "2026-12-24", 3, []), /couldn't be copied/);
+  assert.match(text, /couldn’t be copied:\n- photos\/no album\/Moon/);
+  assert.doesNotMatch(readmeText(data, "2026-12-24", 3, []), /couldn’t be copied/);
   assert.equal(sizeLabel(1_500_000), "1.4 MB");
   assert.equal(sizeLabel(37 * 1024 * 1024), "37 MB");
   assert.equal(sizeLabel(3.2 * 1024 ** 3), "3.2 GB");

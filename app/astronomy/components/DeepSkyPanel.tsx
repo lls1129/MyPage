@@ -53,8 +53,8 @@ export function DeepSkyPanel(props: Props) {
         <Targets {...props} {...dark} />
       ) : (
         <p className="max-w-prose text-sm text-cream/80 leading-relaxed">
-          the Sun doesn&apos;t sink deep enough tonight (18° below the horizon)
-          for faint things to show. that&apos;s how it is this far from the
+          the Sun doesn’t sink deep enough tonight (18° below the horizon)
+          for faint things to show. that’s how it is this far from the
           equator around midsummer.
         </p>
       )}

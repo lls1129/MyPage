@@ -17,7 +17,7 @@ export default async function AdminLayout({
         <section className="max-w-[520px] mx-auto w-full mt-10 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">
           <p className="label text-lavender-600">setup ✦</p>
           <h1 className="font-script text-pink-600 text-[36px] mt-2">
-            supabase isn&apos;t configured yet
+            supabase isn’t configured yet
           </h1>
           <p className="text-sm text-ink/80 mt-4">
             set <code className="font-mono bg-pink-50 px-1.5 rounded">NEXT_PUBLIC_SUPABASE_URL</code>,{" "}

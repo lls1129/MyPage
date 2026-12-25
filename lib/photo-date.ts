@@ -98,5 +98,5 @@ export function dateChangeFromForm(
   if (typeof was === "string" && v === was.trim()) return { ok: true, date: undefined };
   if (v === "") return { ok: true, date: null };
   const date = storedDateFromInput(v);
-  return date ? { ok: true, date } : { ok: false, error: `"${v}" isn't a date. Use year-month-day, like 2026-04-15.` };
+  return date ? { ok: true, date } : { ok: false, error: `"${v}" isn’t a date. Use year-month-day, like 2026-04-15.` };
 }

@@ -99,7 +99,7 @@ export function MealEditor({
           <div className="grid grid-cols-[1fr_72px] gap-2">
             <label className="flex flex-col gap-1">
               <span className="label text-pink-600">name</span>
-              <input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="grandma's congee" className={inputCls} autoFocus required maxLength={120} />
+              <input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="grandma’s congee" className={inputCls} autoFocus required maxLength={120} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="label text-pink-600">glyph</span>

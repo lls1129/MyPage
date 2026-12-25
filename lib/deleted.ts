@@ -23,5 +23,5 @@ export function canUndoDelete(row: object): boolean {
 export function deleteQuestion(what: string, undoable: boolean): string {
   return undoable
     ? `Delete ${what}? You can bring it back from “recently deleted”.`
-    : `Delete ${what}? This can't be undone.`;
+    : `Delete ${what}? This can’t be undone.`;
 }

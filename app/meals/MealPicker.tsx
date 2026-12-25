@@ -404,7 +404,7 @@ export function MealPicker({
     const meal = await fetchSurpriseMeal();
     setSurpriseLoading(false);
     if (!meal) {
-      setError("themealdb didn't answer — try shuffle instead.");
+      setError("themealdb didn’t answer — try shuffle instead.");
       return;
     }
     setCurrent(meal);
@@ -982,7 +982,7 @@ export function MealPicker({
                     <button
                       type="button"
                       onClick={() => setEditorMeal(current)}
-                      title="edit this meal's details"
+                      title="edit this meal’s details"
                       className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-4 py-2 text-sm font-semibold"
                     >
                       ✎ edit
@@ -1000,7 +1000,7 @@ export function MealPicker({
                 </>
               ) : isFavorite && showFavorites ? (
                 <span
-                  title="admin's favorite"
+                  title="admin’s favorite"
                   className="rounded-pill px-4 py-2 text-sm font-semibold bg-pink-100 text-pink-800 border border-pink-200"
                 >
                   ♥ saved
@@ -1139,7 +1139,7 @@ function MealRestaurant({
         location,
       });
       if (!res.ok) {
-        setError(res.message ?? "couldn't save");
+        setError(res.message ?? "couldn’t save");
         return;
       }
       const norm = (v: string) => {
@@ -1170,7 +1170,7 @@ function MealRestaurant({
         location: null,
       });
       if (!res.ok) {
-        setError(res.message ?? "couldn't clear");
+        setError(res.message ?? "couldn’t clear");
         return;
       }
       onUpdated({

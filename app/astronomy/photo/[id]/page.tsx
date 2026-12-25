@@ -59,7 +59,7 @@ export default async function AstrophotoDetailPage(
     return (
       <PageShell>
         <section className="max-w-[640px] mx-auto w-full mt-6">
-          <p className="text-sm text-ink/80">astrophoto storage isn&apos;t set up yet.</p>
+          <p className="text-sm text-ink/80">astrophoto storage isn’t set up yet.</p>
         </section>
       </PageShell>
     );

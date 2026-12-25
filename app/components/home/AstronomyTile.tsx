@@ -33,7 +33,7 @@ export function AstronomyTile() {
         {sky ? <MoonDisk phaseFraction={sky.moon.phaseFraction} size={60} southern={location.lat < 0} /> : null}
       </div>
       <div className="min-w-0">
-        <div className="label text-pink-600">tonight&apos;s sky</div>
+        <div className="label text-pink-600">tonight’s sky</div>
         <div className="font-script text-pink-800 text-[24px] leading-tight">{sky ? sky.moon.phaseName : "…"}</div>
         <div className="text-xs text-lavender-600 font-medium mt-1 leading-relaxed">{facts.join(" · ") || " "}</div>
       </div>

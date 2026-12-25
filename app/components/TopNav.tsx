@@ -110,8 +110,9 @@ export function TopNav({
       ro.disconnect();
       el.removeEventListener("scroll", measure);
     };
-  }, [showNew, admin]);
-  // There the tab of this page comes into view.
+  }, [showNew, admin, unseen]);
+  // There the tab of this page comes into view. (The dot on "new", which
+  // appears a moment later, makes the row wider.)
   useEffect(() => {
     const el = listRef.current;
     const show = () => {
@@ -122,7 +123,7 @@ export function TopNav({
     };
     show();
     document.fonts?.ready.then(show).catch(() => {});
-  }, [pathname]);
+  }, [pathname, unseen]);
   const mask =
     fade.left || fade.right
       ? `linear-gradient(to right, transparent 0, #000 ${fade.left ? 48 : 0}px, #000 calc(100% - ${fade.right ? 40 : 0}px), transparent 100%)`

@@ -29,7 +29,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
           <p className="text-sm text-ink/80 mt-3">
             {stage === "verify"
               ? "we sent a one-time code to your email."
-              : "we'll email you a one-time code. no passwords, ever."}
+              : "we’ll email you a one-time code. no passwords, ever."}
           </p>
         </header>
 
@@ -73,7 +73,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
             </button>
 
             <p className="text-xs text-lavender-600 text-center">
-              didn&apos;t get one?{" "}
+              didn’t get one?{" "}
               <a
                 href={`/login${next !== "/admin" ? `?next=${encodeURIComponent(next)}` : ""}`}
                 className="text-pink-600 underline decoration-pink-200 underline-offset-2 hover:decoration-pink-400 font-semibold"

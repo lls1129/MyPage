@@ -7,7 +7,7 @@ import { HeartJar } from "../../components/drawings";
 
 export const metadata: Metadata = {
   title: "my favourites · my world",
-  description: "photos you've hearted",
+  description: "photos you’ve hearted",
   robots: { index: false },
 };
 

@@ -20,21 +20,21 @@ export async function requestOtp(formData: FormData) {
   if (!adminEmail) {
     redirect(
       `/login?error=${encodeURIComponent(
-        "Admin email isn't configured. Set ADMIN_EMAIL on the server."
+        "Admin email isn’t configured. Set ADMIN_EMAIL on the server."
       )}`
     );
   }
 
   if (email !== adminEmail) {
     redirect(
-      `/login?error=${encodeURIComponent("That email isn't on the allow list.")}`
+      `/login?error=${encodeURIComponent("That email isn’t on the allow list.")}`
     );
   }
 
   const { configured } = readSupabaseEnv();
   if (!configured) {
     redirect(
-      `/login?error=${encodeURIComponent("Supabase isn't configured yet.")}`
+      `/login?error=${encodeURIComponent("Supabase isn’t configured yet.")}`
     );
   }
 
@@ -73,7 +73,7 @@ export async function verifyOtp(formData: FormData) {
   const adminEmail = getAdminEmail();
   if (!adminEmail || email !== adminEmail) {
     redirect(
-      `/login?error=${encodeURIComponent("That email isn't on the allow list.")}`
+      `/login?error=${encodeURIComponent("That email isn’t on the allow list.")}`
     );
   }
 

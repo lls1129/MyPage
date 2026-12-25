@@ -28,7 +28,7 @@ export function readJiaoBei(left: Face, right: Face): JiaoBeiOutcome {
       kind: "yes",
       chinese: "聖筊",
       english: "agreement",
-      meaning: "the answer is yes — the path you're considering has support.",
+      meaning: "the answer is yes — the path you’re considering has support.",
       prompt: "what would you do today if you trusted that yes?",
     };
   }
@@ -37,7 +37,7 @@ export function readJiaoBei(left: Face, right: Face): JiaoBeiOutcome {
       kind: "laughing",
       chinese: "笑筊",
       english: "laughing blocks",
-      meaning: "the question itself isn't quite right yet — refine and ask again.",
+      meaning: "the question itself isn’t quite right yet — refine and ask again.",
       prompt: "what is the real question underneath the one you asked?",
     };
   }

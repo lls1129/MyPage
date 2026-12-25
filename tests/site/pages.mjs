@@ -48,6 +48,11 @@ async function tablet({ site, tab, check }) {
   await upright.goto(`${site}/pets`);
   const inView = `(u=>{const r=u.getBoundingClientRect(),t=u.querySelector('[aria-current]').getBoundingClientRect();return t.left>=r.left&&t.right<=r.right})(${row})`;
   check("tablet, upright: the tab of the open page is in view", await upright.until(inView));
+  // The dot on "new" comes a moment later and makes the row wider.
+  await upright.evaluate("localStorage.removeItem('mw_seen_new')");
+  await upright.goto(`${site}/pets`);
+  await sleep(600);
+  check("and stays there when the dot on “new” appears", await upright.evaluate(inView), await upright.evaluate(`[${row}.scrollLeft,${row}.scrollWidth-${row}.clientWidth]`));
 }
 
 /** The flower in the tab, in bookmarks and on a phone's home screen. */

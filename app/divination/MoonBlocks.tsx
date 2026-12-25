@@ -137,7 +137,7 @@ export function MoonBlocks() {
             </ol>
             {over ? (
               <p className="mt-3 text-sm font-medium text-pink-800">
-                {yes === 3 ? "three yeses: a firm agreement. go ahead." : yes === 0 ? "not one yes: this isn't the way. let it go." : `${yes} of three said yes: only partly agreed. take what's clear, leave the rest.`}
+                {yes === 3 ? "three yeses: a firm agreement. go ahead." : yes === 0 ? "not one yes: this isn’t the way. let it go." : `${yes} of three said yes: only partly agreed. take what’s clear, leave the rest.`}
               </p>
             ) : null}
           </div>

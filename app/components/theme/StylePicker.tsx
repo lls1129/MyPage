@@ -52,7 +52,7 @@ export function StylePicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label="change the site's style"
+        aria-label="change the site’s style"
         title="style"
         className={
           "lift inline-flex items-center gap-1.5 rounded-pill px-3.5 md:max-[1100px]:px-2.5 py-2 text-sm font-semibold border " +
@@ -202,11 +202,11 @@ function StylePanel({ isAdmin, wide = false }: { isAdmin: boolean; wide?: boolea
                   rememberSiteDefault(chosen);
                   router.refresh();
                 }
-                setMsg(r.ok ? "saved as everyone's default ✓" : r.error);
+                setMsg(r.ok ? "saved as everyone’s default ✓" : r.error);
               })
             }
             className="ml-auto rounded-pill px-3 py-1 text-[11px] font-semibold bg-pink-200 text-white hover:bg-pink-400 disabled:opacity-60"
-            title="visitors who haven't picked their own style will see this"
+            title="visitors who haven’t picked their own style will see this"
           >
             {pending ? "saving…" : "make this the site default"}
           </button>

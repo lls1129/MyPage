@@ -31,7 +31,7 @@ import { CrystalBall, Sprout } from "../components/drawings";
 import { Icon, type IconName } from "../components/Icon";
 
 export const metadata: Metadata = {
-  title: "what's new · my world",
+  title: "what’s new · my world",
   description: "fresh little things to try",
   robots: { index: false },
 };
@@ -242,7 +242,7 @@ export default async function WhatsNewPage() {
         </section>
 
         {/* ---- behind the scenes ----------------------------------------- */}
-        <Card id="behind" glyph="⚙" title="behind the scenes" where="things you won't see, but feel">
+        <Card id="behind" glyph="⚙" title="behind the scenes" where="things you won’t see, but feel">
           <ul className="grid grid-cols-1 md:grid-cols-3 gap-5 text-sm text-ink/80">
             <li className="flex flex-col gap-2">
               <p>

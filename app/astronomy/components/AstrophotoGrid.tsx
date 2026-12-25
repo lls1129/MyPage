@@ -226,7 +226,7 @@ export function AstrophotoGrid({
               .
             </>
           ) : (
-            <>check back when there&apos;s something to look at.</>
+            <>check back when there’s something to look at.</>
           )}
         </p>
       </div>

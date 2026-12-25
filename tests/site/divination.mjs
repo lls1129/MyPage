@@ -112,7 +112,7 @@ async function stars({ site, check, tab }) {
   await p.choose(time, "12:00"); // (by Californian clocks it would be gemini)
   await p.fill(place, "Atlantis");
   await p.click(find);
-  check("places nobody knows", await p.until(`${text("zodiac")}.includes('couldn’t find')||${text("zodiac")}.includes("couldn't find")`));
+  check("places nobody knows", await p.until(`${text("zodiac")}.includes('couldn’t find')`));
   await p.fill(place, "Tokyo");
   await p.click(find);
   check("the rising sign goes by the clocks of the birthplace", await p.until(`/libra\\s+was coming up in the east over tokyo, japan/i.test(${text("zodiac")})`), await p.evaluate(text("zodiac")));

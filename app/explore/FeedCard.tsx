@@ -255,7 +255,7 @@ function LunarList({
           <span className={`text-[11px] font-semibold ${metaCls}`}>
             {h.type}
             {h.size > 0 ? ` · ${formatKm(h.size)} across` : ""} ·{" "}
-            {h.inside ? "you're inside ✦" : `${formatKm(h.distanceKm)} away`}
+            {h.inside ? "you’re inside ✦" : `${formatKm(h.distanceKm)} away`}
           </span>
           <span className="block text-[12px] text-ink/75">{h.note}</span>
         </li>

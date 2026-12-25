@@ -49,7 +49,7 @@ export const TRIGRAMS: Trigram[] = [
     family: "eldest son",
     element: "wood · arousing",
     pureElement: "wood",
-    meaning: "stir something. the loudest part of the day is asking you to wake one thing that's been sleeping.",
+    meaning: "stir something. the loudest part of the day is asking you to wake one thing that’s been sleeping.",
   },
   {
     glyph: "☴",
@@ -85,7 +85,7 @@ export const TRIGRAMS: Trigram[] = [
     family: "mother",
     element: "earth · receptive",
     pureElement: "earth",
-    meaning: "receive what arrives. nourish what wants to grow. you don't have to invent the day — you can welcome it.",
+    meaning: "receive what arrives. nourish what wants to grow. you don’t have to invent the day — you can welcome it.",
   },
 ];
 

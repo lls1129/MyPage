@@ -71,7 +71,7 @@ export function DeletedList({ items }: { items: DeletedItem[] }) {
                     danger
                     disabled={pending}
                     onClick={() => {
-                      if (confirm(`Delete ${count} forever? This can't be undone.`)) run(() => deleteForever(g.kind, ids));
+                      if (confirm(`Delete ${count} forever? This can’t be undone.`)) run(() => deleteForever(g.kind, ids));
                     }}
                   >
                     ✕ delete all forever
@@ -112,7 +112,7 @@ export function DeletedList({ items }: { items: DeletedItem[] }) {
                         label={`delete ${item.name} forever`}
                         disabled={pending}
                         onClick={() => {
-                          if (confirm(`Delete “${item.name}” forever? This can't be undone.`))
+                          if (confirm(`Delete “${item.name}” forever? This can’t be undone.`))
                             run(() => deleteForever(item.kind, [item.id]));
                         }}
                       >

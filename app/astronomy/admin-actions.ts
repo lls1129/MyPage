@@ -404,7 +404,7 @@ export async function convertAstrophotoToPhoto(id: string) {
   if (deleteErr) {
     return {
       ok: false,
-      error: `Inserted into photos but couldn't delete original: ${deleteErr.message}`,
+      error: `Inserted into photos but couldn’t delete original: ${deleteErr.message}`,
     };
   }
 
@@ -431,7 +431,7 @@ export async function setAstrophotosDate(ids: string[], day: string | null) {
     return { ok: false as const, error: "no astrophotos selected" };
   const taken_at = day === null ? null : storedDateFromInput(String(day));
   if (day !== null && !taken_at)
-    return { ok: false as const, error: "that isn't a date" };
+    return { ok: false as const, error: "that isn’t a date" };
   const { error } = await createAdminClient()
     .from("astrophotos")
     .update({ taken_at })

@@ -20,10 +20,10 @@ export function IssPanel({ result, timezone, nowISO }: { result: IssPassesResult
       <p className="font-script text-pink-600 text-[30px] leading-none mt-1.5">when it flies over</p>
 
       {result.kind === "unavailable" ? (
-        <p className="text-sm text-ink/75 mt-3">couldn&apos;t find out where the station is right now. try again in a bit.</p>
+        <p className="text-sm text-ink/75 mt-3">couldn’t find out where the station is right now. try again in a bit.</p>
       ) : result.passes.length === 0 ? (
         <p className="text-sm text-ink/75 mt-3 max-w-prose">
-          it can&apos;t be seen from here in the next three days. the station
+          it can’t be seen from here in the next three days. the station
           has to be in sunlight while your sky is dark, so it comes in seasons ✦
         </p>
       ) : (

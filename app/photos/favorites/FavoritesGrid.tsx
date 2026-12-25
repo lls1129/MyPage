@@ -40,7 +40,7 @@ export function FavoritesGrid() {
       <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center flex flex-col items-center gap-3">
         <p className="font-script text-pink-600 text-3xl leading-none">nothing here yet</p>
         <p className="text-sm text-ink/70 max-w-prose">
-          open any photo and tap <span className="font-semibold">♡ favourite</span>{" "}— it&apos;ll wait for you here.
+          open any photo and tap <span className="font-semibold">♡ favourite</span>{" "}— it’ll wait for you here.
           favourites live in this browser only.
         </p>
         <Link

@@ -111,7 +111,7 @@ export const getPost = cache(async (slug: string, drafts = false): Promise<PostW
       .is("removed_at", null)
       .maybeSingle();
     if (!error) return data ? withBody(data as Row) : null;
-    if (!isMissingTable(error)) throw new Error(`couldn't load the post: ${error.message}`);
+    if (!isMissingTable(error)) throw new Error(`couldn’t load the post: ${error.message}`);
   }
   const file = files().find((p) => p.slug === slug);
   return file ? { ...file, body: null, updatedAt: null } : null;
