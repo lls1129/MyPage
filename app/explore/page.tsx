@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Credit } from "../components/Credit";
 import { PageShell } from "../components/PageShell";
 import { listPins, picturesOn } from "@/lib/supabase/pins";
 import { countDeleted } from "@/lib/supabase/deleted";
@@ -85,6 +86,15 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
         deletedCount={deletedCount}
         initialPinId={pins.some((p) => p.id === pinParam) ? pinParam : null}
       />
+
+      <p className="-mt-1 px-1 text-[11px] leading-relaxed text-ink/60 max-sm:text-center">
+        earth by day and by night: NASA’s{" "}
+        <Credit href="https://nasa-gibs.github.io/gibs-api-docs/">Global Imagery Browse Services</Credit> · clouds:{" "}
+        <Credit href="https://science.nasa.gov/earth/earth-observatory/collections/blue-marble/">NASA Blue Marble</Credit> ·
+        moon and milky way: <Credit href="https://science.nasa.gov/svs/cgi-moon-kit/">NASA’s visualization studio</Credit> · stars: Yale Bright Star Catalogue ·
+        constellations: <Credit href="https://github.com/ofrohn/d3-celestial">d3-celestial</Credit> · names and borders:{" "}
+        <Credit href="https://www.naturalearthdata.com/">Natural Earth</Credit>
+      </p>
     </PageShell>
   );
 }

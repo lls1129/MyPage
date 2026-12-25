@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Credit } from "../components/Credit";
 import { PageShell } from "../components/PageShell";
 import { locationFromSearchParams, placeTitle, type Location } from "@/lib/astronomy/location";
 import { clockTime } from "@/lib/clock";
@@ -297,14 +298,6 @@ function planetsOf(night: Night, { lat, lon }: Location): string[] {
 function describeSky(times: number): string {
   if (times < 1.1) return "the sky here is as dark as it gets";
   return `city lights make the sky here ${times < 10 ? times.toFixed(1) : Math.round(times)}× as bright as a natural night`;
-}
-
-function Credit({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="underline decoration-cream/30 underline-offset-2 hover:text-cream">
-      {children}
-    </a>
-  );
 }
 
 function Metric({ label, value, sub, children }: { label: string; value: string; sub?: string; children?: React.ReactNode }) {

@@ -13,6 +13,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../components/PageShell";
+import { AstronomyTile } from "../components/home/AstronomyTile";
+import { FeaturedExplorerTile } from "../components/home/FeaturedExplorerTile";
 import { MemoryStrip } from "../components/home/MemoryStrip";
 import { greeting } from "../components/home/Hero";
 import { StylePicker } from "../components/theme/StylePicker";
@@ -25,8 +27,8 @@ import { listPosts } from "@/lib/supabase/posts";
 import { EditorSandbox, PhotoDemo, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
-import { Sprout } from "../components/drawings";
-import { Icon } from "../components/Icon";
+import { CrystalBall, Sprout } from "../components/drawings";
+import { Icon, type IconName } from "../components/Icon";
 
 export const metadata: Metadata = {
   title: "what's new · my world",
@@ -38,6 +40,16 @@ export const dynamic = "force-dynamic";
 
 const SECONDARY =
   "lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200";
+
+/** What only the admin can do. */
+const FOR_YOU: { icon: IconName; title: string; text: string; go: string; href: string }[] = [
+  { icon: "film", title: "videos", text: "choose one where you upload photos, up to five minutes. cut it, and pick the picture shown in the album. where it was filmed is left out.", go: "upload one", href: "/admin/photos/upload" },
+  { icon: "place", title: "photos on the globe", text: "select photos, press “globe…” and type a place. a pin can be moved later, and a deleted one brought back.", go: "to the photos", href: "/photos" },
+  { icon: "album", title: "albums in your order", text: "press “arrange” above the albums and drag them, with a mouse, a finger or the arrow keys.", go: "arrange them", href: "/photos" },
+  { icon: "history", title: "bring something back", text: "choose a backup, see what it has that your site no longer does, and tick what should return.", go: "to the backup", href: "/admin/backup" },
+  { icon: "pencil", title: "write here", text: "posts and your bio page are written on the site, with drafts, pictures and a preview.", go: "write a post", href: "/admin/blog" },
+  { icon: "trash", title: "nothing is gone at once", text: "deleted photos, posts, pets and pins wait in “recently deleted” until you decide.", go: "have a look", href: "/admin/deleted" },
+];
 
 export default async function WhatsNewPage() {
   const [admin, settings, photosResult, albums] = await Promise.all([
@@ -59,7 +71,10 @@ export default async function WhatsNewPage() {
     clean.find((p) => (p.width ?? 0) >= (p.height ?? 0) && (p.width ?? 0) > 0) ?? clean[0] ?? visible[0] ?? null;
   const latest = (await listPosts())?.[0] ?? null;
 
+  const film = visible.find((p) => p.video_url);
+
   const jumps: [string, string][] = [
+    ["#sky", "earth + sky"],
     ["#styles", "styles"],
     ["#photos", "photos"],
     ["#jump", "quick jump"],
@@ -98,6 +113,39 @@ export default async function WhatsNewPage() {
             <TabToggle visible={settings.whatsNew} />
           </aside>
         ) : null}
+
+        {/* ---- earth + sky ------------------------------------------------ */}
+        <section id="sky" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">the real earth, the real sky</h2>
+            <p className="label text-lavender-600 mt-0.5">explore · astronomy · divination</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              the globe wears nasa’s photos now, lit the way it is at this very hour: morning somewhere, city lights
+              somewhere else, and clouds drifting over both. come close, turn it, tap a pin. astronomy has a map of the
+              stars above you, for any place and any hour, with the constellations drawn in.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:grid-rows-[auto_1fr]">
+            <FeaturedExplorerTile />
+            <AstronomyTile />
+            <Link
+              href="/divination"
+              className="lift rounded-lg bg-white border border-pink-100 shadow-soft p-5 flex flex-col items-center justify-center gap-2 text-center hover:border-pink-200"
+            >
+              <span aria-hidden className="block w-32"><CrystalBall /></span>
+              <span className="font-script text-pink-800 text-[24px] leading-tight">divination, redrawn</span>
+              <span className="text-xs text-lavender-600 font-medium">tarot cards, your stars, moon blocks and the i ching</span>
+            </Link>
+          </div>
+          {film ? (
+            <p className="text-sm text-ink/80">
+              and some photos move now: look for <strong>▶</strong> in the corner.{" "}
+              <Link href={`/photos?photo=${film.id}`} className="font-semibold text-pink-600 hover:text-pink-800">
+                play one →
+              </Link>
+            </p>
+          ) : null}
+        </section>
 
         {/* ---- styles ---------------------------------------------------- */}
         <Card
@@ -245,9 +293,27 @@ export default async function WhatsNewPage() {
           <section id="you" className="scroll-mt-6 flex flex-col gap-3">
             <h2 className="label text-lavender-600">just for you · visitors don’t see this part</h2>
 
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {FOR_YOU.map((f) => (
+                <li key={f.title}>
+                  <Link href={f.href} className="lift h-full rounded-lg bg-white border border-pink-100 shadow-soft p-5 flex flex-col gap-1.5 hover:border-pink-200">
+                    <span className="font-script text-pink-800 text-[24px] leading-tight">
+                      <Icon name={f.icon} className="mr-1.5 text-pink-400" />
+                      {f.title}
+                    </span>
+                    <span className="text-sm text-ink/80">{f.text}</span>
+                    <span className="mt-auto pt-1.5 text-xs font-semibold text-pink-600">{f.go} →</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
             <Card nested glyph="✎" title="the rebuilt photo editor" where="photos · astrophotos · album covers">
               <ul className="text-sm text-ink/80 list-disc pl-5 flex flex-col gap-1 max-w-prose">
                 <li>one editor everywhere, and what you see while editing is exactly the picture that gets saved.</li>
+                <li>
+                  filters and frames are shown <strong>on your photo itself</strong>, so you can choose by looking.
+                </li>
                 <li>drag to move · top handle rotates · corner handle resizes · draw, erase, crop, undo and redo.</li>
                 <li>
                   changes stay a draft until you press <strong>save picture</strong>.

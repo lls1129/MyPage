@@ -10,6 +10,8 @@ type, motifs) lives in `../design-brief.md`.
 - **Supabase**: Postgres + Row Level Security, Storage, email-code auth
 - **three.js / react-three-fiber** for `/explore`; **SunCalc**,
   **astronomy-engine** and **satellite.js** for `/astronomy`
+- **mediabunny** (cuts videos) and **client-zip** (packs backups), both only
+  in the admin's browser
 - Hosted on **Vercel**; pushing to `main` deploys
 
 > Next 16 differs from older docs you may remember (async `params`,
@@ -38,7 +40,8 @@ npm run dev                    # http://localhost:3000
 Pages detect a missing table and show a "run migration NNNN" hint
 instead of crashing. Optional seed data: `supabase/seed_*.sql`.
 
-**Storage:** two public buckets, `photos` and `astrophotos`.
+**Storage:** three public buckets: `photos`, `astrophotos`, and `videos`,
+which `0036_videos.sql` makes by itself.
 
 **Admin sign-in:** `/login` emails a 6-digit code (not a magic link —
 mail scanners pre-open links and burn them). The Supabase email
@@ -74,6 +77,10 @@ lib/
   astronomy/, meals/, …     domain logic, no React
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
+  video.ts                  cutting videos and making them smaller
+  backup.ts, restore.ts     the ZIP: packing it, and bringing things back
+public/globe/1/             maps, stars and names of the globe
+scripts/globe/              how those were made
 supabase/migrations/        numbered SQL, applied by hand
 content/blog/               the first post, for when there is no posts table
 tests/                      automatic checks (`npm test`)
@@ -98,6 +105,13 @@ Conventions worth keeping:
   ~4.5 MB): a server action signs an upload URL, the browser uploads
   straight to Storage (after `toWebSafeImage`, which turns HEIC/TIFF into
   JPEG), then a second action inserts the row.
+- **Videos** are photos with a film (`photos.video_url`): `image_url` is a
+  still from it, so everything that shows photos works with them too.
+  `lib/video.ts` cuts the film and turns it into an MP4 in the admin's
+  browser, without the place, the date and the phone that are written in
+  the original. At most five minutes and 47 MB, because Supabase's free
+  plan takes no file over 50 MB. Copies share one film; it goes with the
+  last of them.
 - **Images shown to visitors** go through `optimizedSrc` /
   `optimizedSrcSet` (`lib/image-url.ts`) → `/_next/image`. Allowed hosts
   are listed in `next.config.ts` `images.remotePatterns`.
@@ -105,7 +119,8 @@ Conventions worth keeping:
   with `lockBodyScroll()` (ref-counted) in a mount-only effect.
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
   visibility…) live in the `app_settings` table (`lib/supabase/settings.ts`).
-  So does everything on the bio page (`lib/bio.ts`, edited at `/admin/bio`).
+  So does everything on the bio page (`lib/bio.ts`, edited at `/admin/bio`)
+  and the order of the albums (“arrange”, `albumOrderKey`).
 - **Deleting** a photo, astrophoto, pet, post or pin only stamps it with
   `removed_at`. `/admin/deleted` brings it back or deletes it for good;
   files are removed only then, and only when nothing else uses them
@@ -115,7 +130,8 @@ Conventions worth keeping:
   `image_url` (`lib/versions.ts`); “make a copy” adds one. Uploading the
   same file twice is fine too: that gives two separate originals.
 - **Dates** of photos are days in the site's own time zone, whoever looks:
-  use `lib/photo-date.ts`, never `toLocaleDateString`.
+  use `lib/photo-date.ts`, never `toLocaleDateString`. Times of day and
+  durations are written by `lib/clock.ts`.
 - **Blog posts** are Markdown in the `blog_posts` table, written at
   `/admin/blog`. Text is rendered by `app/components/Markdown.tsx`, which
   lets no HTML through. Pictures in it are files of their own (folders
@@ -125,6 +141,13 @@ Conventions worth keeping:
   read them with `picturesOn` in `lib/supabase/pins.ts`). Their pictures
   can be chosen on the globe, or the other way round: select pictures,
   “globe…”.
+- **The globe** (`app/explore/globe/`) starts with a tiny map that is part
+  of the code, then loads sharper ones as one comes closer
+  (`app/explore/surfaces.ts`). Browsers keep `public/globe/1/` for a year,
+  so a changed file needs a new folder (`2`), named in `surfaces.ts`,
+  `FeaturedExplorerTile.tsx`, `lib/astronomy/constellations.ts` and
+  `scripts/globe/zodiac.mjs`. Without its maps, or without WebGL, the page
+  still works, and so must whatever is added to it.
 - **What a spot is called** comes from its time zone, which the weather
   service knows (`lib/places.ts`, `lib/place-names.ts`); right at a border
   that can be the neighbour. When nobody answers there is no name, and
@@ -143,6 +166,10 @@ Conventions worth keeping:
   every picture into one ZIP. A new table has to be added to
   `BACKUP_TABLES` in `lib/backup.ts` (a test reminds you), and pictures it
   uses to `filesIn`, which gives them a folder and a readable name.
+- **Bringing things back** (same page, `lib/restore.ts`) compares such a ZIP
+  with the site and offers what the site no longer has. It only ever adds:
+  what is there stays as it is. A new table also goes into `ORDER`, after
+  the tables it refers to (a test reminds you of that as well).
 - **The icon** is `app/icon.svg`. `app/favicon.ico` is the same flower for
   older programs; `app/apple-icon.png` and `public/icon-*.png` (named in
   `app/manifest.ts`) are for home screens, which cut the corners off.
@@ -154,15 +181,25 @@ Conventions worth keeping:
   (`Promise.all`), and load what only the admin needs on demand (such as
   `composer/LazyComposer.tsx`, `sendToStorage`). `tests/site/rounds.mjs`
   and `weight.mjs` fail when a page gets slower or heavier.
-- **Styles / themes** (`lib/theme.ts`, `app/components/theme/`): the 🎨
-  picker in the nav sets a colour theme, handwriting + body font, corners
+- **The top of a page** is a `<PageHeader>`, if it can be with a drawing
+  from `app/components/drawings.tsx`. Small signs come from `Icon.tsx`
+  rather than emoji, which look different on every system.
+- **Colours**: use only the shades that `app/globals.css` defines
+  (`tests/unit/palette.test.mjs` checks it). Tailwind has more of its own,
+  but those stay as they are when somebody picks another theme.
+- **The photo editor** draws with `lib/compose/render.ts`, on screen and for
+  the saved picture alike. `LookPicker` uses it too, for the filters and
+  frames shown on the photo itself.
+- **Styles / themes** (`lib/theme.ts`, `app/components/theme/`): the palette
+  button in the nav sets a colour theme, handwriting + body font, corners
   and an ambient effect. Visitors' picks live in `mw_*` cookies (so the
   server renders the right look on first paint); the admin's "make this
   the site default" stores `site_style` in `app_settings`. A theme is just
   new values for the palette CSS variables in `app/globals.css`
   (`html[data-theme=…]`). To add one: add it to `THEMES` and add a
   `html[data-theme="<id>"]` block. Add `theme-keep` to anything that must
-  keep its real colours in the dark theme (photo frames, the editor).
+  keep its real colours in the dark theme (photo frames, the editor), and
+  `night` to panels that are navy in every theme.
 - **“new ✦” tab** (temporary, `app/whats-new/`): a tour page where the
   recent additions can be tried in place. The admin hides / shows it for
   everyone from the strip on that page or the card on `/admin` (setting
@@ -171,7 +208,7 @@ Conventions worth keeping:
   `app/whats-new/page.tsx`.
 - **Keyboard**: ⌘K / Ctrl+K or `/` opens the quick-jump palette
   (`app/components/ui/CommandPalette.tsx`); in the photo viewer, space
-  plays / pauses the slideshow.
+  plays / pauses the slideshow, or the video that is open.
 
 ---
 
@@ -202,7 +239,7 @@ Say you want a **/music** page.
    ```
 
    Run it in the SQL editor, and add the table to `BACKUP_TABLES` in
-   `lib/backup.ts`.
+   `lib/backup.ts` and to `ORDER` in `lib/restore.ts`.
 
 2. **Reads** — `lib/supabase/music.ts`: copy `lib/supabase/pets.ts`
    (`listPets` / `listAllPetsAsAdmin` / `getPet`). Keep its error
@@ -211,6 +248,7 @@ Say you want a **/music** page.
 3. **Page** — `app/music/page.tsx`:
 
    ```tsx
+   import { PageHeader } from "../components/PageHeader";
    import { PageShell } from "../components/PageShell";
    export const dynamic = "force-dynamic";
    export default async function MusicPage() {
@@ -218,12 +256,7 @@ Say you want a **/music** page.
      const result = admin ? await listAllMusicAsAdmin() : await listMusic();
      return (
        <PageShell>
-         <header className="mt-2">
-           <p className="label text-lavender-600 mb-2">music ✦</p>
-           <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-             on repeat
-           </h1>
-         </header>
+         <PageHeader label="music ✦" title="on repeat" intro="what i listen to" />
          {/* schema-missing → show the migration hint; else your grid */}
        </PageShell>
      );
@@ -251,6 +284,38 @@ Say you want a **/music** page.
 7. **Check**: add the page to `PAGES` in `tests/site/pages.mjs` and to the
    limits in `weight.mjs` and `rounds.mjs`, run `npm test`, and try it at
    phone width (375 px) — no sideways scrolling, tap targets ≥ 24 px.
+
+---
+
+## Where the maps, the stars and the rest come from
+
+| What | From | Terms |
+|---|---|---|
+| Earth by day, city lights | NASA Blue Marble and Black Marble (2016), through [GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | free to use; NASA and GIBS want to be named, which `/explore` does |
+| Clouds | [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/collections/blue-marble/) | same |
+| Moon, its colours and heights | NASA's Scientific Visualization Studio, [CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) | same |
+| Milky Way | NASA's Scientific Visualization Studio, [Deep Star Maps 2020](https://science.nasa.gov/svs/deep-star-maps-2020/) | same |
+| Stars | Yale Bright Star Catalogue, 5th edition | free to use |
+| Lines of the constellations | [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn | BSD; `sky-license.txt` has to stay beside `sky.json` |
+| Countries, cities, borders | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
+| Places that are searched for | OpenStreetMap | “© OpenStreetMap” has to be visible |
+| How dark the sky is | David Lorenz's light pollution atlas | see above |
+| Weather | Open-Meteo | named on `/astronomy` |
+
+`scripts/globe/` makes all files in `public/globe/1/` from the originals
+(about 130 MB; Python with NumPy and Pillow, and ffmpeg for the Milky Way):
+
+```bash
+bash scripts/globe/fetch.sh ~/globe-sources
+python3 -I scripts/globe/maps.py ~/globe-sources public/globe/1
+python3 -I scripts/globe/names.py ~/globe-sources public/globe/1
+python3 -I scripts/globe/stars.py ~/globe-sources public/globe/1
+python3 -I scripts/globe/home.py public/globe/1 public/globe/1/home   # the earth on the home page
+```
+
+(`earth-day-tiny` and `moon-tiny` belong into `app/explore/surfaces.ts`, not
+into the folder; `scripts/globe/zodiac.mjs` draws the twelve signs for
+`/divination`.)
 
 ---
 
