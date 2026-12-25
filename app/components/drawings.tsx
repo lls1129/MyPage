@@ -384,3 +384,30 @@ export const HeartKey = () => (
     <Spark x={22} y={16} r={5} fill={lavender(400)} />
   </Art>
 );
+
+/** Something to play with: a little console with a cat in it. */
+export const Playroom = () => (
+  <Art>
+    <ellipse cx="100" cy="139" rx="66" ry="5" fill={pink(100)} fillOpacity=".7" />
+    <g transform="rotate(-5 100 78)">
+      <rect x="52" y="18" width="96" height="118" rx="20" fill={pink(200)} stroke={pink(400)} />
+      <rect x="62" y="28" width="76" height="58" rx="10" fill={lavender(400)} stroke={pink(400)} />
+      <path d="M62 74c18-10 34-6 48-2s20 2 28-2v6a10 10 0 0 1-10 10H72a10 10 0 0 1-10-10Z" fill={lavender(200)} />
+      <circle cx="122" cy="42" r="6.5" fill={amber(100)} />
+      <g transform="translate(94 63) scale(.62)">
+        <path d={CAT_HEAD} fill={amber(100)} stroke={amber(400)} strokeWidth="3" />
+        <Ears />
+        <path d="M-14 0q4-5 8 0M6 0q4-5 8 0" stroke={pink(800)} strokeWidth="2.6" />
+        <Muzzle />
+      </g>
+      <path d="M71 101h7v-7h8v7h7v8h-7v7h-8v-7h-7Z" fill={PAPER} stroke={pink(400)} />
+      <path d={HEART} transform="translate(112 112) scale(.62)" fill={amber(400)} />
+      <path d={HEART} transform="translate(128 101) scale(.62)" fill={amber(400)} />
+      <path d="M88 126h9M103 126h9" stroke={pink(400)} strokeWidth="3" />
+    </g>
+    <Spark x={30} y={46} r={7} />
+    <Spark x={174} y={62} r={8} fill={pink(200)} />
+    <Spark x={164} y={26} r={4.5} />
+    <Spark x={38} y={104} r={4.5} fill={lavender(200)} />
+  </Art>
+);

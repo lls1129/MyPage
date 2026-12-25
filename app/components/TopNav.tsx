@@ -13,6 +13,7 @@ const NAV = [
   { href: "/astronomy", label: "astronomy" },
   { href: "/explore", label: "explore" },
   { href: "/divination", label: "divination" },
+  { href: "/games", label: "games" },
   { href: "/bio", label: "bio" },
   { href: "/blog", label: "blog" },
   { href: "/meals", label: "meals" },
@@ -26,15 +27,17 @@ const NEW_TAB = { href: "/whats-new", label: "new" } as const;
 // The little dot shows until this visitor has opened the page. Bump the
 // value when the page gets new content to bring the dot back.
 const NEW_SEEN_KEY = "mw_seen_new";
-const NEW_SEEN_VALUE = "2026-12-25";
+const NEW_SEEN_VALUE = "2026-12-25 games";
 
 const newTabTone = (active: boolean) =>
   active
     ? "bg-lavender-400 text-[var(--mw-page,#fff)] border-lavender-400 shadow-soft"
     : "bg-lavender-50 text-lavender-800 border-lavender-200 hover:border-lavender-400";
 
-/** On a tablet held sideways all tabs fit, if they are a little narrower. */
+/** On a tablet held sideways all tabs fit, if they are a little narrower. For
+ *  the admin, who has two more, they always are. */
 const TIGHT = "md:max-[1100px]:px-2.5";
+const TIGHTER = "md:px-2.5 md:max-[1100px]:px-2";
 
 function UnseenDot() {
   return (
@@ -60,6 +63,7 @@ export function TopNav({
 }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+  const tight = admin ? TIGHTER : TIGHT;
 
   const onNew = isActive(pathname, NEW_TAB.href);
   const [unseen, setUnseen] = useState(false);
@@ -148,7 +152,7 @@ export function TopNav({
         <ul
           ref={listRef}
           // (The padding is there so that shadows aren't cut off.)
-          className="hidden md:flex items-center gap-2 max-[1100px]:gap-1.5 flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar"
+          className={`hidden md:flex items-center ${admin ? "gap-1.5" : "gap-2 max-[1100px]:gap-1.5"} flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar`}
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         >
           {items.map((item) => {
@@ -162,7 +166,7 @@ export function TopNav({
                   title={temp ? "what’s new" : undefined}
                   data-testid={temp ? "nav-new" : undefined}
                   className={
-                    `lift inline-flex items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold border whitespace-nowrap ` +
+                    `lift inline-flex items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold border whitespace-nowrap ` +
                     (temp
                       ? newTabTone(active)
                       : active
@@ -213,7 +217,7 @@ export function TopNav({
               <Link
                 href="/admin"
                 className={
-                  `hidden md:inline-flex lift items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold border ` +
+                  `hidden md:inline-flex lift items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold border ` +
                   (pathname.startsWith("/admin")
                     ? "bg-pink-200 text-white border-pink-200 shadow-soft"
                     : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
@@ -225,7 +229,7 @@ export function TopNav({
               <form action={signOut} className="hidden md:block">
                 <button
                   type="submit"
-                  className={`lift inline-flex items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
+                  className={`lift inline-flex items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
                 >
                   sign out
                 </button>
@@ -234,7 +238,7 @@ export function TopNav({
           ) : (
             <Link
               href="/login"
-              className={`hidden md:inline-flex lift items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
+              className={`hidden md:inline-flex lift items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
             >
               login
             </Link>

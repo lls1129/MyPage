@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "../components/PageShell";
 import { finishedOf } from "@/lib/compose/finished";
+import { GAMES, type Game } from "@/lib/games/list";
 import { matcher } from "@/lib/match";
 import { listAlbums, withCovers, type AlbumWithCover } from "@/lib/supabase/albums";
 import { listPhotos, type Photo } from "@/lib/supabase/photos";
@@ -43,6 +44,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
   let pins: Pin[] = [];
   let pets: Pet[] = [];
   let blog: PostMeta[] = [];
+  let games: Game[] = [];
 
   if (q) {
     const m = matcher(q);
@@ -73,10 +75,11 @@ export default async function SearchPage(props: PageProps<"/search">) {
       );
     pins = (pinr.kind === "ok" ? pinr.pins : []).filter((p) => p.note && m(p.note, p.type, p.body));
     pets = (petr.kind === "ok" ? petr.pets : []).filter((p) => m(p.name, p.breed, p.notes));
+    games = GAMES.filter((g) => m(g.name, g.words, "game"));
     blog = posts.filter((p) => m(p.title, p.excerpt, p.tags, p.body));
   }
 
-  const total = [albums, photos, astro, meals, pins, pets, blog].reduce((sum, list) => sum + list.length, 0);
+  const total = [albums, photos, astro, meals, pins, pets, blog, games].reduce((sum, list) => sum + list.length, 0);
 
   return (
     <PageShell>
@@ -106,7 +109,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
         ) : (
           <p className="text-sm text-ink/75 mt-3">
             searches albums, photo captions + tags, astrophotos, blog posts,
-            meals, pin notes and pets.
+            meals, pin notes, pets and games.
           </p>
         )}
       </PageHeader>
@@ -205,6 +208,18 @@ export default async function SearchPage(props: PageProps<"/search">) {
             {pets.map((p) => (
               <li key={p.id}>
                 <Row href={p.album_id ? `/pets/${p.id}` : "/pets"} title={p.name} meta={p.breed ?? ""} body={p.notes ?? ""} thumb={p.image_url} />
+              </li>
+            ))}
+          </ul>
+        </Group>
+      ) : null}
+
+      {games.length > 0 ? (
+        <Group title="games" count={games.length}>
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {games.map((g) => (
+              <li key={g.slug}>
+                <Row href={`/games/${g.slug}`} title={g.name} meta={g.mood} body={g.line} />
               </li>
             ))}
           </ul>

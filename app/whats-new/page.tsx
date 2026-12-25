@@ -27,6 +27,8 @@ import { listPosts } from "@/lib/supabase/posts";
 import { EditorSandbox, PhotoDemo, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
+import { GameRow } from "../games/GamePage";
+import { GAMES } from "@/lib/games/list";
 import { CrystalBall, Sprout } from "../components/drawings";
 import { Icon, type IconName } from "../components/Icon";
 
@@ -74,6 +76,7 @@ export default async function WhatsNewPage() {
   const film = visible.find((p) => p.video_url);
 
   const jumps: [string, string][] = [
+    ["#games", "games"],
     ["#sky", "earth + sky"],
     ["#styles", "styles"],
     ["#photos", "photos"],
@@ -113,6 +116,19 @@ export default async function WhatsNewPage() {
             <TabToggle visible={settings.whatsNew} />
           </aside>
         ) : null}
+
+        {/* ---- games ------------------------------------------------------ */}
+        <section id="games" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">six small games</h2>
+            <p className="label text-lavender-600 mt-0.5">games · in the menu</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              pairs and a sliding puzzle made from the photos here, moons that grow, real constellations to name, sweets to
+              swap and a cat that catches stars. with a finger, a mouse or a keyboard. your best results stay in this browser.
+            </p>
+          </div>
+          <GameRow games={GAMES} />
+        </section>
 
         {/* ---- earth + sky ------------------------------------------------ */}
         <section id="sky" className="scroll-mt-6 flex flex-col gap-3">

@@ -6,6 +6,7 @@ import { MealStrip } from "./components/home/MealStrip";
 import { MemoryStrip } from "./components/home/MemoryStrip";
 import { MoonStrip } from "./components/home/MoonStrip";
 import { DeepSkyStrip } from "./components/home/DeepSkyStrip";
+import { GamesStrip } from "./components/home/GamesStrip";
 
 export default function Home() {
   return (
@@ -19,6 +20,7 @@ export default function Home() {
         <DeepSkyStrip />
       </div>
       <MealStrip />
+      <GamesStrip />
     </PageShell>
   );
 }

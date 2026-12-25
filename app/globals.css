@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @source not "../tests";
+/* Room for something beside the board of a game: laptops, and phones held sideways. */
+@custom-variant wide (@media (min-width: 700px) and (min-aspect-ratio: 1/1));
 
 /* Palette + radius + shadow tokens — design brief locks these */
 @theme {
@@ -146,6 +148,28 @@ body {
 .blocks-rock { animation: blocks-rock 1.1s ease-in-out 3 both; }
 @media (prefers-reduced-motion: reduce) {
   .turn-over, .line-in, .stick-out, .draw-lines, .blocks-fly, .blocks-land, .blocks-rock { animation: none; }
+}
+
+/* Games: a board is as big as fits on the screen below the menu and the title
+   (`--shape`: its width for a height of 1; `--above`: how much else has to fit). */
+.game-board {
+  --room: var(--above, 232px);
+  width: min(100%, max(250px, min(640px, 100svh - var(--room)) * var(--shape, 1)));
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .game-board { --room: var(--above-wide, 118px); }
+}
+@keyframes pop-in { from { opacity: 0; scale: 0.4; } 70% { scale: 1.1; } }
+.pop-in { animation: pop-in 0.26s ease 0.06s backwards; }
+@keyframes grow-in { 40% { scale: 1.16; } }
+.grow-in { animation: grow-in 0.24s ease 0.08s; }
+@keyframes drop-in { from { translate: 0 calc(var(--fell) * -100%); } }
+.drop-in { animation: drop-in 0.32s cubic-bezier(0.3, 0.7, 0.4, 1.12) backwards; }
+@keyframes wiggle { 20%, 60% { rotate: -9deg; } 40%, 80% { rotate: 9deg; } }
+.wiggle { animation: wiggle 0.6s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .grow-in, .drop-in, .wiggle { animation: none; }
 }
 
 /* Lists to choose from: an arrow of our own instead of each system's. */

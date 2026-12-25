@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { GAMES } from "@/lib/games/list";
 import { matcher } from "@/lib/match";
 import { EFFECTS, THEMES } from "@/lib/theme";
 import { applyStyle } from "@/lib/theme-client";
@@ -73,6 +74,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       ["/astronomy", "astronomy · tonight’s sky", "✦"],
       ["/explore", "explore · earth + moon", "◍"],
       ["/divination", "divination", "☯"],
+      ["/games", "games", <Icon key="i" name="game" />],
       ["/bio", "bio", "♡"],
       ["/blog", "blog", "✎"],
       ["/meals", "meals · what to eat?", <Icon key="i" name="bowl" />],
@@ -109,6 +111,14 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
         },
       },
     ];
+    const games: Cmd[] = GAMES.map((g) => ({
+      id: "game:" + g.slug,
+      label: `play: ${g.name}`,
+      glyph: <Icon name="game" />,
+      hint: "game",
+      keywords: g.words,
+      run: go(`/games/${g.slug}`),
+    }));
     const themes: Cmd[] = THEMES.map((t) => ({
       id: "theme:" + t.id,
       label: `theme: ${t.label}`,
@@ -131,7 +141,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
         setOpen(false);
       },
     }));
-    return [...pages, ...extra, ...themes, ...effects];
+    return [...pages, ...extra, ...games, ...themes, ...effects];
   }, [router, showNew]);
 
   const query = q.trim();
