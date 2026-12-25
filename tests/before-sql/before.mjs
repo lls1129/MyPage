@@ -13,7 +13,7 @@ import { PAGES } from "../site/pages.mjs";
 
 /** The newest SQL file that has been run on the real site's database.
  *  Raise it when newer ones have been run there. */
-export const LAST_RUN = 34;
+export const LAST_RUN = 36;
 
 const FOR_ADMIN = [
   "/photos", "/photos/album/workshop", "/astronomy", "/explore", "/meals", "/pets", "/blog", "/bio", "/admin",
