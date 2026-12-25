@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DEFAULT_LOCATION, type Location } from "@/lib/astronomy/location";
+import type { Weather as Kind } from "./WeatherIcon";
 
 // Shared client state for the homepage weather card + "tonight's sky"
 // tile: the visitor's saved astronomy location (same localStorage key
@@ -108,25 +109,18 @@ export function useHomeWeather(loc: Location, enabled: boolean) {
   return { data, failed };
 }
 
-// WMO weather interpretation codes → short lowercase label + glyph.
-// Glyphs get U+FE0E (text presentation) so they render as typographic
-// flourishes in the site's ink color, not as color emoji (per brief).
-export function describeWeather(code: number, isDay: boolean): { label: string; glyph: string } {
-  const d = describeWeatherRaw(code, isDay);
-  return { label: d.label, glyph: d.glyph + "\uFE0E" };
-}
-
-function describeWeatherRaw(code: number, isDay: boolean): { label: string; glyph: string } {
-  if (code === 0) return { label: isDay ? "clear" : "clear night", glyph: isDay ? "☀" : "☾" };
-  if (code === 1) return { label: "mostly clear", glyph: isDay ? "☀" : "☾" };
-  if (code === 2) return { label: "partly cloudy", glyph: "☁" };
-  if (code === 3) return { label: "overcast", glyph: "☁" };
-  if (code === 45 || code === 48) return { label: "foggy", glyph: "≋" };
-  if (code >= 51 && code <= 57) return { label: "drizzle", glyph: "☂" };
-  if (code >= 61 && code <= 67) return { label: code >= 65 ? "heavy rain" : "rain", glyph: "☂" };
-  if (code >= 71 && code <= 77) return { label: "snow", glyph: "❄" };
-  if (code >= 80 && code <= 82) return { label: "showers", glyph: "☂" };
-  if (code === 85 || code === 86) return { label: "snow showers", glyph: "❄" };
-  if (code >= 95) return { label: "thunderstorm", glyph: "ϟ" };
-  return { label: "—", glyph: "✦" };
+/** What the forecast's number for the weather means (WMO codes). */
+export function describeWeather(code: number, isDay: boolean): { label: string; kind: Kind } {
+  if (code === 0) return { label: isDay ? "clear" : "clear night", kind: "clear" };
+  if (code === 1) return { label: "mostly clear", kind: "partly" };
+  if (code === 2) return { label: "partly cloudy", kind: "partly" };
+  if (code === 3) return { label: "overcast", kind: "cloudy" };
+  if (code === 45 || code === 48) return { label: "foggy", kind: "fog" };
+  if (code >= 51 && code <= 57) return { label: "drizzle", kind: "rain" };
+  if (code >= 61 && code <= 67) return { label: code >= 65 ? "heavy rain" : "rain", kind: "rain" };
+  if (code >= 71 && code <= 77) return { label: "snow", kind: "snow" };
+  if (code >= 80 && code <= 82) return { label: "showers", kind: "rain" };
+  if (code === 85 || code === 86) return { label: "snow showers", kind: "snow" };
+  if (code >= 95) return { label: "thunderstorm", kind: "storm" };
+  return { label: "hard to say", kind: "cloudy" };
 }

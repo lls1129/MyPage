@@ -1,7 +1,6 @@
 // I Ching — the 64 hexagrams. Glyphs are Unicode (U+4DC0..U+4DFF). Pinyin +
 // English names follow the Wilhelm/Baynes tradition; the one-line guidance
-// is written here, intentionally short. Casting is uniform-random in the
-// UI — a "modern feel" rather than yarrow-stalk fidelity.
+// is written here, intentionally short.
 
 export type Hexagram = {
   number: number;
@@ -106,3 +105,32 @@ export function tossOneLine(): LineValue {
 export function castSixLines(): LineValue[] {
   return Array.from({ length: 6 }, tossOneLine);
 }
+
+// Which hexagram six lines make: by the lower three and the upper three,
+// each counted as a number (its bottom line 1, middle 2, top 4 when solid).
+const HEAVEN = 7, LAKE = 3, FIRE = 5, THUNDER = 1, WIND = 6, WATER = 2, MOUNTAIN = 4, EARTH = 0;
+const UPPER = [HEAVEN, THUNDER, WATER, MOUNTAIN, EARTH, WIND, FIRE, LAKE];
+const NUMBERS: Record<number, number[]> = {
+  [HEAVEN]: [1, 34, 5, 26, 11, 9, 14, 43],
+  [THUNDER]: [25, 51, 3, 27, 24, 42, 21, 17],
+  [WATER]: [6, 40, 29, 4, 7, 59, 64, 47],
+  [MOUNTAIN]: [33, 62, 39, 52, 15, 53, 56, 31],
+  [EARTH]: [12, 16, 8, 23, 2, 20, 35, 45],
+  [WIND]: [44, 32, 48, 18, 46, 57, 50, 28],
+  [FIRE]: [13, 55, 63, 22, 36, 37, 30, 49],
+  [LAKE]: [10, 54, 60, 41, 19, 61, 38, 58],
+};
+const three = (solid: boolean[]) => solid.reduce((n, s, i) => n + (s ? 1 << i : 0), 0);
+
+/** The hexagram of six lines, from the bottom up: solid or broken. */
+export function hexagramOf(solid: boolean[]): Hexagram {
+  const number = NUMBERS[three(solid.slice(0, 3))][UPPER.indexOf(three(solid.slice(3)))];
+  return HEXAGRAMS[number - 1];
+}
+
+const PART_NAMES: Record<number, string> = { [HEAVEN]: "heaven", [LAKE]: "lake", [FIRE]: "fire", [THUNDER]: "thunder", [WIND]: "wind", [WATER]: "water", [MOUNTAIN]: "mountain", [EARTH]: "earth" };
+/** The names of its two halves, the upper one first: "water", "fire". */
+export const partsOf = (solid: boolean[]): string[] => [solid.slice(3), solid.slice(0, 3)].map((half) => PART_NAMES[three(half)]);
+
+/** What it turns into when its moving lines change. */
+export const changed = (lines: LineValue[]): boolean[] => lines.map((v) => isYang(v) !== isMoving(v));

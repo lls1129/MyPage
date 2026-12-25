@@ -62,7 +62,7 @@ async function clocks(ctx) {
   const [kashgar, nowhere] = [await add("earth", "astronomy", 39.5, 76, "Bazaar"), await add("earth", "astronomy", 0.3, 0.3, "Null Island")];
   const p = await open(`/explore?pin=${kashgar}`, { as: null });
   check("the sky card appears", await p.until(page("times on the clocks there")), await p.evaluate("document.querySelector('main').innerText.slice(-500)"));
-  const sunset = SunCalc.getTimes(new Date(), 39.5, 76).sunset.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Shanghai" });
+  const sunset = SunCalc.getTimes(new Date(), 39.5, 76).sunset.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Shanghai" }).replace(/\s/g, " ").toLowerCase();
   check(`sunset in Kashgar is shown in Beijing time (${sunset}), which they use there`, await p.evaluate(page(sunset)), await p.evaluate("document.body.innerText.match(/sunset.*/i)?.[0]"));
   check("the full sky tool opens with that time zone", await p.evaluate(`${byText("full sky tool", "a")}.href.includes('tz=Asia%2FShanghai')`));
   check("the panel says which country it is", await p.until(page("China")));

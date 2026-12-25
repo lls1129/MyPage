@@ -14,8 +14,10 @@ export default function Home() {
       <UtilityStrip />
       <HomeGrid />
       <MemoryStrip />
-      <MoonStrip />
-      <DeepSkyStrip />
+      <div className="grid gap-4 lg:grid-cols-2 [&>:only-child]:lg:col-span-2">
+        <MoonStrip />
+        <DeepSkyStrip />
+      </div>
       <MealStrip />
     </PageShell>
   );

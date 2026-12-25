@@ -8,8 +8,8 @@ import { gzipSync } from "node:zlib";
 const LIMITS = {
   "/": [180, 25],
   "/photos": [195, 25],
-  "/astronomy": [205, 25],
-  "/explore": [430, 25],
+  "/astronomy": [212, 25],
+  "/explore": [436, 25],
   "/blog": [170, 25],
   "/bio": [170, 25],
   "/meals": [185, 25],

@@ -1,145 +1,86 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_LOCATION, type Location } from "@/lib/astronomy/location";
-import { moonAt, type MoonSnapshot } from "@/lib/astronomy/moon";
-import type { MoonPhaseEvent } from "@/lib/astronomy/moon-events";
 import { MoonDisk } from "@/app/astronomy/components/MoonDisk";
+import { placeTitle } from "@/lib/astronomy/location";
+import { moonAt, moonLit, type MoonSnapshot } from "@/lib/astronomy/moon";
+import type { MoonPhaseEvent } from "@/lib/astronomy/moon-events";
+import { clockTime, fromNow, monthDay } from "@/lib/clock";
+import { useSavedLocation } from "./useHomeSky";
 
-const LOCATION_KEY = "myworld:astronomy:location:v1";
-const RANGE_DAYS = 7;
-const STEP_HOURS = 6;
-const STEPS = (RANGE_DAYS * 2 * 24) / STEP_HOURS; // 56 = ±7d at 6-hour resolution
-const CENTER_STEP = STEPS / 2;
+const DAYS = 15; // to either side of today
+const HOUR = 3_600_000;
 
-function relativeDay(iso: string): string {
-  const ms = new Date(iso).getTime() - Date.now();
-  const days = Math.round(ms / (24 * 60 * 60 * 1000));
-  if (days === 0) {
-    const hours = Math.round(ms / (60 * 60 * 1000));
-    if (hours === 0) return "now";
-    return hours > 0 ? `in ${hours}h` : `${-hours}h ago`;
-  }
-  if (days === 1) return "tomorrow";
-  if (days === -1) return "yesterday";
-  return days > 0 ? `in ${days}d` : `${-days}d ago`;
-}
+/** The Moon now, and a slider through its month. */
+export function MoonStripClient({ initialSnapshot, nowISO, events }: { initialSnapshot: MoonSnapshot; nowISO: string; events: MoonPhaseEvent[] }) {
+  // First for the site's own place, then for the one this visitor has chosen.
+  const { location } = useSavedLocation();
+  const now = useMemo(() => new Date(nowISO).getTime(), [nowISO]);
+  const [hours, setHours] = useState(0);
+  const [moon, setMoon] = useState(initialSnapshot);
+  useEffect(() => setMoon(moonAt(new Date(now + hours * HOUR), location)), [now, hours, location]);
 
-export function MoonStripClient({
-  initialSnapshot,
-  events,
-}: {
-  initialSnapshot: MoonSnapshot;
-  events: MoonPhaseEvent[];
-}) {
-  // Initial-render snapshot from the server (DEFAULT_LOCATION). After mount,
-  // we read localStorage to find the user's actual astronomy location and
-  // re-compute. Avoids a hydration mismatch on initial paint.
-  const [location, setLocation] = useState<Location>(DEFAULT_LOCATION);
-  const [stepIdx, setStepIdx] = useState(CENTER_STEP);
-  const [snapshot, setSnapshot] = useState<MoonSnapshot>(initialSnapshot);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(LOCATION_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Location;
-      if (
-        parsed &&
-        typeof parsed.lat === "number" &&
-        typeof parsed.lon === "number" &&
-        typeof parsed.timezone === "string"
-      ) {
-        setLocation(parsed);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Recompute the snapshot whenever the slider moves or location loads.
-  useEffect(() => {
-    const offsetHours = (stepIdx - CENTER_STEP) * STEP_HOURS;
-    const date = new Date(Date.now() + offsetHours * 60 * 60 * 1000);
-    setSnapshot(moonAt(date, location));
-  }, [stepIdx, location]);
-
-  const nextFull = useMemo(() => {
-    const now = Date.now();
-    return (
-      events.find((e) => e.kind === "full" && new Date(e.iso).getTime() > now) ??
-      null
-    );
-  }, [events]);
-
-  const isNowStep = stepIdx === CENTER_STEP;
-  const offsetLabel = isNowStep ? "right now" : relativeDay(snapshot.iso);
+  // The rail is as bright as the Moon on that day.
+  const rail = useMemo(() => {
+    const steps = Array.from({ length: 25 }, (_, i) => {
+      const lit = moonLit(new Date(now + ((i / 12 - 1) * DAYS * 24) * HOUR));
+      return `color-mix(in oklab, #15123A, #FFF1D2 ${Math.round(lit * 100)}%) ${((i / 24) * 100).toFixed(1)}%`;
+    });
+    return `linear-gradient(90deg, ${steps.join()})`;
+  }, [now]);
+  const next = events[0];
+  const at = now + hours * HOUR;
 
   return (
-    <section className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 flex flex-col gap-3">
-      <div className="flex items-center gap-4">
-        <a
-          href="/astronomy"
-          className="lift shrink-0 rounded-full overflow-hidden"
-          title="open the astronomy page"
-          aria-label="open the astronomy page"
-        >
-          <MoonDisk
-            phaseFraction={snapshot.phaseFraction}
-            size={64}
-            glow
-            southern={location.lat < 0}
-          />
-        </a>
-        <div className="min-w-0 flex-1">
-          <p className="label text-pink-200">moon ✦</p>
-          <p className="font-script text-cream text-[26px] leading-tight capitalize">
-            {snapshot.phaseName}
-          </p>
-          <p className="text-[11px] text-cream/65 font-semibold">
-            {Math.round(snapshot.illumination * 100)}% lit
-            {nextFull ? (
+    <section className="flex flex-col justify-between gap-5 rounded-lg border border-skynavy-500 bg-skynavy-700 p-5 text-cream shadow-soft sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="label text-pink-200">the moon ✦</h2>
+        <Link href="/astronomy#moon" className="-my-1 rounded-pill px-2 py-1 text-xs font-semibold text-cream/75 hover:text-cream">
+          more →
+        </Link>
+      </div>
+      <div className="flex items-center gap-5 sm:gap-7">
+        <MoonDisk phaseFraction={moon.phaseFraction} size={104} glow southern={location.lat < 0} />
+        <div className="min-w-0">
+          <p className="font-script text-[30px] leading-tight text-cream">{moon.phaseName}</p>
+          <p className="mt-1 text-[13px] font-medium leading-relaxed text-cream/75">
+            {Math.round(moon.illumination * 100)}% lit
+            <br />
+            {[["rises", moon.riseISO], ["sets", moon.setISO]].map(([word, iso]) => (iso ? `${word} ${clockTime(iso, location.timezone)}` : "")).filter(Boolean).join(", ")}
+            {next ? (
               <>
-                <span className="text-cream/40 mx-1">·</span>
-                next full {relativeDay(nextFull.iso)}
+                <br />
+                {next.name} {fromNow((new Date(next.iso).getTime() - now) / 60_000)}
               </>
             ) : null}
           </p>
         </div>
-        <a
-          href="/astronomy"
-          className="lift rounded-pill bg-cream/10 border border-cream/20 hover:bg-cream/20 text-cream px-3 py-1.5 text-xs font-semibold whitespace-nowrap self-start"
-        >
-          full view →
-        </a>
       </div>
-
-      <div className="flex items-center gap-2">
+      <div>
         <input
           type="range"
-          min={0}
-          max={STEPS}
+          min={-DAYS * 24}
+          max={DAYS * 24}
           step={1}
-          value={stepIdx}
-          onChange={(e) => setStepIdx(parseInt(e.target.value, 10))}
+          value={hours}
+          onChange={(e) => setHours(Number(e.target.value))}
           aria-label="walk the moon forward or back"
-          className="flex-1 accent-pink-200"
+          aria-valuetext={`${monthDay(at, location.timezone)}, ${moon.phaseName}`}
+          className="slider-sky w-full"
+          style={{ "--sky": rail } as React.CSSProperties}
         />
-        <button
-          type="button"
-          onClick={() => setStepIdx(CENTER_STEP)}
-          disabled={isNowStep}
-          className="rounded-pill px-2 py-0.5 text-[10px] uppercase tracking-wider bg-cream/10 border border-cream/20 hover:bg-cream/20 text-cream disabled:opacity-40"
-        >
-          ↺ now
-        </button>
+        <div className="mt-1 flex min-h-7 items-center justify-between gap-3 text-xs font-medium text-cream/65">
+          <span>
+            {hours === 0 ? "right now" : `${monthDay(at, location.timezone)}, ${fromNow(hours * 60)}`} · {placeTitle(location.name)}
+          </span>
+          {hours ? (
+            <button type="button" onClick={() => setHours(0)} className="rounded-pill border border-cream/20 bg-cream/10 px-2.5 py-1 text-[11px] font-semibold text-cream hover:bg-cream/20">
+              ↺ now
+            </button>
+          ) : null}
+        </div>
       </div>
-
-      <p className="text-[10px] text-cream/55 font-semibold text-center">
-        {offsetLabel}
-        <span className="text-cream/35 mx-1.5">·</span>
-        <span className="capitalize">{location.name}</span>
-      </p>
     </section>
   );
 }

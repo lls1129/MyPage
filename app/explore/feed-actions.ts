@@ -1,7 +1,9 @@
 "use server";
 
 import { listPhotos } from "@/lib/supabase/photos";
-import { tonightSky, formatTime } from "@/lib/astronomy/sky";
+import SunCalc from "suncalc";
+import { moonAt } from "@/lib/astronomy/moon";
+import { clockTime } from "@/lib/clock";
 import { fetchTonightWeather } from "@/lib/astronomy/weather";
 import { latLonOf } from "@/lib/pin-position";
 import { zoneAt } from "@/lib/places";
@@ -137,14 +139,15 @@ export async function getPinFeed(pin: Pin): Promise<PinFeed> {
     const tz = zone ?? approxTimezoneFromLon(lon);
     const location = { name: "pin", lat, lon, timezone: tz };
     const now = new Date();
-    const sky = tonightSky(now, location);
+    const sun = SunCalc.getTimes(now, lat, lon);
+    const moon = moonAt(now, location);
     const weather = await fetchTonightWeather(location);
     return {
       kind: "earth-astronomy",
-      sunset: formatTime(sky.sunset, tz),
-      sunrise: formatTime(sky.sunrise, tz),
-      moonPhase: sky.moon.phaseName,
-      moonIllumination: sky.moon.illumination,
+      sunset: clockTime(sun.sunset, tz),
+      sunrise: clockTime(sun.sunrise, tz),
+      moonPhase: moon.phaseName,
+      moonIllumination: moon.illumination,
       cloudCoverPct: weather.cloudCoverPct,
       timezone: tz,
       timezoneKnown: zone !== null,

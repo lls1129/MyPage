@@ -86,6 +86,54 @@ body {
   transform: translateY(-2px);
 }
 
+/* A star now and then. */
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
+.twinkle {
+  animation: twinkle 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .twinkle {
+    animation: none;
+  }
+}
+
+/* Divination: a card turns over, lines appear one by one, a stick comes up,
+   blocks are tossed. All of them end where they would be without moving. */
+@keyframes turn-over { from { opacity: 0; transform: perspective(700px) rotateY(100deg) translateY(10px); } }
+.turn-over { animation: turn-over 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes line-in { from { opacity: 0; transform: translateX(-10px); } }
+.line-in { animation: line-in 0.35s ease both; }
+@keyframes stick-out { from { transform: translateY(120px); } 30% { transform: translateY(112px) rotate(-3deg); } 45% { transform: translateY(120px) rotate(3deg); } 60% { transform: translateY(108px) rotate(-2deg); } }
+.stick-out { animation: stick-out 0.95s cubic-bezier(0.3, 0.6, 0.3, 1) both; }
+@keyframes draw-lines { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 0; } }
+.draw-lines { animation: draw-lines 1.4s ease-out both; }
+.blocks-fly, .blocks-land, .blocks-rock { rotate: var(--lean); }
+@keyframes blocks-fly { 50% { transform: translateY(-64px) rotate(200deg) scale(1.08); } to { transform: rotate(360deg); } }
+.blocks-fly { animation: blocks-fly 0.52s ease-in-out both; }
+@keyframes blocks-land { from { transform: translateY(-14px); } 45% { transform: translateY(0); } 70% { transform: translateY(-5px); } }
+.blocks-land { animation: blocks-land 0.4s ease-in both; }
+@keyframes blocks-rock { 0%, 100% { transform: none; } 12%, 62% { transform: rotate(9deg); } 37%, 87% { transform: rotate(-7deg); } }
+.blocks-rock { animation: blocks-rock 1.1s ease-in-out 3 both; }
+@media (prefers-reduced-motion: reduce) {
+  .turn-over, .line-in, .stick-out, .draw-lines, .blocks-fly, .blocks-land, .blocks-rock { animation: none; }
+}
+
+/* Lists to choose from: an arrow of our own instead of each system's. */
+select {
+  appearance: none;
+  padding-right: 1.9em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23D4537E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75em center;
+  background-size: 0.75em;
+  text-overflow: ellipsis;
+}
+
 /* Sliders. The rail takes the colour of the text around it, so that it fits
    on white cards and on the night-sky panels. */
 input[type="range"] {
@@ -126,6 +174,20 @@ input[type="range"]::-moz-range-thumb {
 }
 input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.12);
+}
+/* On a slider through the night the rail shows how light it is. */
+input[type="range"].slider-sky::-webkit-slider-runnable-track {
+  height: 12px;
+  background: var(--sky);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 243, 0.22);
+}
+input[type="range"].slider-sky::-moz-range-track {
+  height: 12px;
+  background: var(--sky);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 243, 0.22);
+}
+input[type="range"].slider-sky::-webkit-slider-thumb {
+  margin-top: -4px;
 }
 input[type="range"]:disabled {
   opacity: 0.5;

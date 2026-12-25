@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Location } from "@/lib/astronomy/location";
+import { placeTitle, type Location } from "@/lib/astronomy/location";
 import { BORTLE, SKY_STORAGE_KEY } from "@/lib/astronomy/bortle";
 import type { SkyBrightness } from "@/lib/astronomy/sky-brightness";
 
@@ -177,30 +177,22 @@ export function LocationPicker({
 
   return (
     <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-5 flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 justify-between">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 justify-between">
         <p className="text-sm font-semibold text-pink-800">
-          📍 <span className="capitalize">{current.name}</span>
-          <span className="text-xs text-lavender-600 font-medium ml-2">
-            {current.lat.toFixed(2)}°, {current.lon.toFixed(2)}°
+          📍 {placeTitle(current.name)}
+          <span className="text-xs text-lavender-600 font-medium ml-2 whitespace-nowrap">
+            {current.lat.toFixed(2)}°, {current.lon.toFixed(2).replace("-", "−")}°
           </span>
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={useMyLocation}
-            disabled={geoState === "loading"}
-            className="lift rounded-pill bg-pink-200 text-white border border-pink-200 shadow-soft hover:border-pink-400 px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
-          >
-            {geoState === "loading" ? "locating…" : "use my location"}
-          </button>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-pink-800">
+        <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
+          <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-pink-800">
             <span title="how bright the night sky is here (higher = darker) — sets how faint tonight's deep-sky targets can be">
               sky
             </span>
             <select
               value={bortle ?? ""}
               onChange={(e) => applySky(e.target.value)}
-              className="rounded-pill bg-white border border-pink-100 hover:border-pink-200 px-2 py-1.5 text-xs text-pink-800 focus:outline-none"
+              className="min-w-0 flex-1 rounded-pill bg-white border border-pink-100 hover:border-pink-200 pl-3 py-1.5 text-xs text-pink-800 focus:outline-none"
             >
               <option value="">
                 {sky ? `looked up · ${sky.mag.toFixed(1)} mag/arcsec²` : "not known here"}
@@ -217,21 +209,34 @@ export function LocationPicker({
           <button
             type="button"
             onClick={refresh}
-            className="lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold"
+            title="look everything up again"
+            aria-label="refresh"
+            className="lift flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-pink-800 border border-pink-100 hover:border-pink-200 text-sm font-semibold"
           >
-            ↻ refresh
+            ↻
           </button>
         </div>
       </div>
 
       <div className="relative">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="search a city…"
-          className="w-full bg-pink-50 border border-pink-100 rounded-sm px-3 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
-        />
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="search a city…"
+            aria-label="search a city"
+            className="min-w-0 flex-1 bg-pink-50 border border-pink-100 rounded-sm px-3 py-2 text-[16px] sm:text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
+          />
+          <button
+            type="button"
+            onClick={useMyLocation}
+            disabled={geoState === "loading"}
+            className="lift shrink-0 rounded-pill bg-pink-200 text-white border border-pink-200 shadow-soft hover:border-pink-400 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-60"
+          >
+            {geoState === "loading" ? "locating…" : "use my location"}
+          </button>
+        </div>
         {results.length > 0 ? (
           <ul className="absolute z-10 mt-1 left-0 right-0 max-h-64 overflow-auto bg-white border border-pink-100 rounded-md shadow-soft">
             {results.map((hit) => (

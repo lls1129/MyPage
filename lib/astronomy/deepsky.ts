@@ -1,4 +1,3 @@
-import SunCalc from "suncalc";
 import { Horizon, Observer } from "astronomy-engine";
 import type { Location } from "./location";
 import catalog from "./deepsky-catalog.json";
@@ -19,29 +18,42 @@ export type DSO = {
 
 export const CATALOG: DSO[] = catalog as DSO[];
 
-// Human-readable type labels + a glyph for the UI.
-const TYPE_INFO: Record<string, { label: string; glyph: string }> = {
-  G: { label: "galaxy", glyph: "🌌" },
-  GPair: { label: "galaxy pair", glyph: "🌌" },
-  GTrpl: { label: "galaxy triplet", glyph: "🌌" },
-  GGroup: { label: "galaxy group", glyph: "🌌" },
-  OCl: { label: "open cluster", glyph: "✦" },
-  GCl: { label: "globular cluster", glyph: "●" },
-  PN: { label: "planetary nebula", glyph: "💫" },
-  Neb: { label: "nebula", glyph: "🌫" },
-  HII: { label: "emission nebula", glyph: "🌫" },
-  EmN: { label: "emission nebula", glyph: "🌫" },
-  RfN: { label: "reflection nebula", glyph: "🌫" },
-  "Cl+N": { label: "cluster + nebulosity", glyph: "✧" },
-  SNR: { label: "supernova remnant", glyph: "💥" },
-};
+/** "M31", "NGC 752" */
+export const shortName = ({ m, id }: DSO) => (m ? `M${m}` : id.replace(/(\D)(\d)/, "$1 $2"));
 
-export function dsoTypeLabel(type: string): string {
-  return TYPE_INFO[type]?.label ?? type;
-}
-export function dsoTypeGlyph(type: string): string {
-  return TYPE_INFO[type]?.glyph ?? "✦";
-}
+// Better known by another name than the catalogue's.
+const KNOWN_AS: Record<string, string> = {
+  "30 Dor Cluster": "tarantula nebula",
+  "47 Tuc Cluster": "47 tucanae",
+  "h Persei Cluster": "double cluster, west half",
+  "chi Persei Cluster": "double cluster, east half",
+  "lam Cen Nebula": "running chicken nebula",
+  "omi Vel Cluster": "omicron velorum cluster",
+  "rho Oph Nebula": "rho ophiuchi cloud",
+  "S Nor Cluster": "s normae cluster",
+  "Upper Sword": "upper end of orion's sword",
+  "Lower Sword": "lower end of orion's sword",
+};
+/** "andromeda galaxy". Some of the catalogue's names only repeat what it is
+ *  and where ("Open cluster in Perseus"); those aren't names. */
+export const properName = ({ name }: DSO) => (name && !/ in \p{Lu}/u.test(name) ? (KNOWN_AS[name] ?? name.toLowerCase()) : null);
+
+const TYPES: Record<string, string> = {
+  G: "galaxy",
+  GPair: "pair of galaxies",
+  GTrpl: "three galaxies",
+  GGroup: "group of galaxies",
+  OCl: "open cluster",
+  GCl: "globular cluster",
+  PN: "planetary nebula",
+  Neb: "nebula",
+  HII: "glowing nebula",
+  EmN: "glowing nebula",
+  RfN: "reflection nebula",
+  "Cl+N": "cluster with a nebula",
+  SNR: "supernova remnant",
+};
+export const dsoTypeLabel = (type: string) => TYPES[type] ?? type;
 
 // Lightweight RA/Dec → altitude (degrees) for the time slider's live
 // per-row alt. No astronomy-engine in the client bundle — accurate to
@@ -75,41 +87,6 @@ export function altAtTime(
   return (Math.asin(Math.max(-1, Math.min(1, sinAlt))) * 180) / Math.PI;
 }
 
-// Tonight's astronomical-dark window for `location` (sun below −18°).
-// Returns null on polar nights/summer where there's no true dark.
-export function darkWindowTonight(
-  now: Date,
-  location: Location
-): { start: Date; end: Date; hours: number } | null {
-  const today = SunCalc.getTimes(now, location.lat, location.lon);
-  const tomorrow = SunCalc.getTimes(
-    new Date(now.getTime() + 24 * 60 * 60 * 1000),
-    location.lat,
-    location.lon
-  );
-  const start = today.night; // evening: sun goes below −18°
-  const end = tomorrow.nightEnd; // morning: sun rises above −18°
-  if (!start || !end || isNaN(start.getTime()) || isNaN(end.getTime())) {
-    return null;
-  }
-  if (end.getTime() <= start.getTime()) return null;
-  return {
-    start,
-    end,
-    hours: (end.getTime() - start.getTime()) / (1000 * 60 * 60),
-  };
-}
-
-// Altitude (degrees) of a DSO at a specific date/location.
-export function dsoAltitude(
-  dso: DSO,
-  date: Date,
-  location: Location
-): number {
-  const observer = new Observer(location.lat, location.lon, 0);
-  return Horizon(date, observer, dso.ra, dso.dec, "normal").altitude;
-}
-
 export type DSOObservability = {
   dso: DSO;
   peakAltDeg: number;
@@ -123,7 +100,6 @@ export type DSOObservability = {
 // increments and find the peak. Returns DSOs sorted by score (best
 // first), filtered to those above `minPeakAlt`.
 export function computeTonightDSOs(
-  now: Date,
   location: Location,
   dark: { start: Date; end: Date },
   opts: {

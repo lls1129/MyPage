@@ -36,6 +36,8 @@ export const MAPS = {
   relief: `${FOLDER}/moon-relief-2k.webp`,
   milkyWay: `${FOLDER}/milky-way.webp`,
   stars: `${FOLDER}/stars.bin`,
+  /** Names of bright stars, and the constellations. */
+  sky: `${FOLDER}/sky.json`,
   names: `${FOLDER}/names.json`,
   borders: `${FOLDER}/borders.bin`,
 };

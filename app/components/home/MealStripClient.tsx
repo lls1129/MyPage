@@ -149,13 +149,13 @@ export function MealStripClient({ meals }: { meals: Meal[] }) {
           {hasImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={optimizedSrc(displayedImage as string, 256)}
+              src={optimizedSrc(displayedImage as string, 384)}
               alt={meal.name}
               loading="lazy"
-              className="w-14 h-14 shrink-0 rounded-lg object-cover border border-pink-100"
+              className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-md object-cover border border-pink-100"
             />
           ) : (
-            <div className="w-14 h-14 shrink-0 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center text-2xl">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-md bg-pink-50 border border-pink-100 flex items-center justify-center text-4xl">
               {meal.glyph}
             </div>
           )}

@@ -1,67 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { moonAt, type MoonSnapshot } from "@/lib/astronomy/moon";
+import { moonAt, moonLit, type MoonSnapshot } from "@/lib/astronomy/moon";
 import type { MoonPhaseEvent } from "@/lib/astronomy/moon-events";
-import type { Location } from "@/lib/astronomy/location";
+import { placeTitle, type Location } from "@/lib/astronomy/location";
+import { clockTime, fromNow, monthDay } from "@/lib/clock";
 import { MoonDisk } from "./MoonDisk";
 
-function fmtTime(iso: string | null, tz: string): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: tz,
-  });
-}
+// Five minutes between two positions of the slider. Each one is worked out
+// when it's reached (SunCalc, cheap).
+const STEP = 5 * 60_000;
+const PHASE = { new: 0, "first-quarter": 0.25, full: 0.5, "last-quarter": 0.75 } as Record<string, number>;
 
-function fmtDate(iso: string, tz: string): string {
-  return new Date(iso).toLocaleDateString([], {
-    month: "short",
-    day: "numeric",
-    timeZone: tz,
-  });
-}
-
-// Custom join: toLocaleString in some locales inserts the word "at"
-// between the date and time ("May 7 at 14:47"), which makes the string
-// long enough to wrap inside the narrow metric cards on mobile. We
-// keep the natural look but drop the "at" — plain space.
-function fmtDayTime(iso: string, tz: string): string {
-  return `${fmtDate(iso, tz)} ${fmtTime(iso, tz)}`;
-}
-
-function relativeDay(iso: string): string {
-  const ms = new Date(iso).getTime() - Date.now();
-  const days = Math.round(ms / (24 * 60 * 60 * 1000));
-  if (days === 0) {
-    const hours = Math.round(ms / (60 * 60 * 1000));
-    if (hours === 0) return "now";
-    return hours > 0 ? `in ${hours}h` : `${-hours}h ago`;
-  }
-  if (days === 1) return "tomorrow";
-  if (days === -1) return "yesterday";
-  return days > 0 ? `in ${days} days` : `${-days} days ago`;
-}
-
-function relativeSliderLabel(minutes: number): string {
-  const abs = Math.abs(minutes);
-  if (abs < 30) return "now";
-  if (abs < 60 * 24) {
-    const hrs = Math.round(abs / 60);
-    return minutes < 0 ? `${hrs}h ago` : `in ${hrs}h`;
-  }
-  const days = Math.round(abs / (60 * 24));
-  if (days === 1) return minutes < 0 ? "yesterday" : "tomorrow";
-  return minutes < 0 ? `${days}d ago` : `in ${days}d`;
-}
-
-// Slider granularity: minutes per tick. 5 = scrubbable in 5-min steps
-// across a ~30-day window (≈8700 ticks), smoother than any reasonable
-// pre-computed grid, computed on the fly so we don't ship snapshots.
-const STEP_MINUTES = 5;
-
+/** The Moon now, and over the coming month. */
 export function MoonPanel({
   initialSnapshot,
   startISO,
@@ -77,248 +28,111 @@ export function MoonPanel({
   events: MoonPhaseEvent[];
   location: Location;
 }) {
-  const timezone = location.timezone;
-  const startMs = useMemo(() => new Date(startISO).getTime(), [startISO]);
-  const endMs = useMemo(() => new Date(endISO).getTime(), [endISO]);
-  const nowMs = useMemo(() => new Date(nowISO).getTime(), [nowISO]);
-  const maxTick = Math.round((endMs - startMs) / 60_000 / STEP_MINUTES);
-  const nowTick = Math.round((nowMs - startMs) / 60_000 / STEP_MINUTES);
+  const [start, end, now] = [startISO, endISO, nowISO].map((iso) => new Date(iso).getTime());
+  const { timezone } = location;
+  // The moment that's shown. Tapping an event gives its exact minute.
+  const [at, setAt] = useState(now);
+  const moon = useMemo(() => (at === now ? initialSnapshot : moonAt(new Date(at), location)), [at, now, initialSnapshot, location]);
 
-  const [tick, setTick] = useState(nowTick);
-  // When set, takes precedence over the slider-derived snapshot — used
-  // when the user taps a phase pill so "at" / illumination / disk all
-  // reflect the EXACT event time. The slider snaps to the nearest tick
-  // visually.
-  const [override, setOverride] = useState<MoonSnapshot | null>(null);
-
-  // Compute the snapshot for the slider's current position. moonAt is
-  // pure suncalc — already in the bundle, cheap per call.
-  const liveSnapshot = useMemo<MoonSnapshot>(() => {
-    if (tick === nowTick) {
-      // Use the server-rendered initial snapshot for the SSR/hydration
-      // pass so there's no mismatch.
-      return initialSnapshot;
-    }
-    const date = new Date(startMs + tick * STEP_MINUTES * 60_000);
-    const snap = moonAt(date, location);
-    snap.minutesFromNow = Math.round((date.getTime() - nowMs) / 60_000);
-    return snap;
-  }, [tick, nowTick, startMs, location, nowMs, initialSnapshot]);
-
-  const current = override ?? liveSnapshot;
-
-  const startLabel = useMemo(
-    () =>
-      new Date(startMs).toLocaleDateString([], {
-        month: "short",
-        day: "numeric",
-        timeZone: timezone,
-      }),
-    [startMs, timezone]
-  );
-  const endLabel = useMemo(
-    () =>
-      new Date(endMs).toLocaleDateString([], {
-        month: "short",
-        day: "numeric",
-        timeZone: timezone,
-      }),
-    [endMs, timezone]
-  );
-
-  function snapToNow() {
-    setTick(nowTick);
-    setOverride(null);
-  }
-
-  function snapToEvent(targetISO: string) {
-    const target = new Date(targetISO);
-    const targetMs = target.getTime();
-    const targetTick = Math.round(
-      (targetMs - startMs) / 60_000 / STEP_MINUTES
-    );
-    setTick(Math.max(0, Math.min(maxTick, targetTick)));
-    // The slider can only land on STEP_MINUTES ticks; override carries
-    // the exact-time snapshot so the display matches the event minute.
-    const exact = moonAt(target, location);
-    exact.minutesFromNow = Math.round((targetMs - Date.now()) / 60_000);
-    setOverride(exact);
-  }
-
-  function onDragSlider(next: number) {
-    setTick(next);
-    setOverride(null);
-  }
+  // The rail is as bright as the Moon on that day.
+  const rail = useMemo(() => {
+    const steps = Array.from({ length: 41 }, (_, i) => {
+      const lit = moonLit(new Date(start + ((end - start) * i) / 40));
+      return `color-mix(in oklab, #15123A, #FFF1D2 ${Math.round(lit * 100)}%) ${(i * 2.5).toFixed(1)}%`;
+    });
+    return `linear-gradient(90deg, ${steps.join()})`;
+  }, [start, end]);
 
   return (
-    <section className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-6 md:p-8 flex flex-col gap-8">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
+    <section id="moon" className="scroll-mt-6 rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 sm:p-6 md:p-8 flex flex-col gap-7">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <p className="label text-pink-200">moon ✦</p>
-          <p className="font-script text-cream text-3xl leading-none mt-1">
-            {current.phaseName}
-          </p>
-          <p className="text-[11px] text-cream/55 font-semibold mt-0.5 capitalize">
-            {location.name}
-          </p>
+          <h2 className="label text-pink-200">the moon ✦</h2>
+          <p className="font-script text-cream text-[34px] leading-none mt-1.5">{moon.phaseName}</p>
         </div>
-        <p className="text-xs text-cream/60 font-semibold">
-          {relativeSliderLabel(current.minutesFromNow)}
+        <p className="text-xs text-cream/70 font-semibold sm:text-right">
+          <span className="text-cream">
+            {monthDay(at, timezone)}, {clockTime(at, timezone)}
+          </span>
+          <br className="max-sm:hidden" />
+          <span className="sm:hidden"> · </span>
+          {fromNow((at - now) / 60_000)}
         </p>
       </header>
 
       <div className="flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
-        <div className="self-center md:self-start shrink-0">
-          <MoonDisk
-            phaseFraction={current.phaseFraction}
-            size={200}
-            glow
-            southern={location.lat < 0}
-          />
+        <div className="self-center shrink-0">
+          <MoonDisk phaseFraction={moon.phaseFraction} size={220} glow southern={location.lat < 0} />
         </div>
-
-        <div className="grid grid-cols-2 gap-3 flex-1 min-w-0">
-          <Metric
-            label="illumination"
-            value={`${Math.round(current.illumination * 100)}%`}
-          />
-          <Metric label="moon age" value={`${current.ageDays.toFixed(1)} d`} />
-          <Metric
-            label="moonrise"
-            value={fmtTime(current.riseISO, timezone)}
-          />
-          <Metric
-            label="moonset"
-            value={fmtTime(current.setISO, timezone)}
-          />
-          <Metric
-            label="position"
-            value={
-              current.aboveHorizon
-                ? `${Math.round(current.altDeg)}° up`
-                : "below"
-            }
-            sub={current.aboveHorizon ? "above horizon" : "below horizon"}
-          />
-          <Metric
-            label="at"
-            value={fmtDate(current.iso, timezone)}
-            sub={fmtTime(current.iso, timezone)}
-          />
-        </div>
+        <dl className="grid w-full flex-1 min-w-0 grid-cols-2 gap-3 lg:grid-cols-3">
+          <Metric label="lit" value={`${Math.round(moon.illumination * 100)}%`} sub="of the side we see" />
+          <Metric label="age" value={`${moon.ageDays.toFixed(1)} days`} sub="since new moon" />
+          <Metric label="distance" value={`${(Math.round(moon.distanceKm / 1000) * 1000).toLocaleString("en-US")} km`} sub={howFar(moon.distanceKm)} />
+          <Metric label="rises" value={clockTime(moon.riseISO, timezone)} sub="on that day" />
+          <Metric label="sets" value={clockTime(moon.setISO, timezone)} sub="on that day" />
+          <Metric label="height" value={moon.aboveHorizon ? `${Math.round(moon.altDeg)}° up` : "below"} sub={`in ${placeTitle(location.name)}`} />
+        </dl>
       </div>
 
-      {/* Slider */}
-      <div className="flex flex-col gap-2">
+      <div>
         <input
           type="range"
           min={0}
-          max={maxTick}
+          max={Math.round((end - start) / STEP)}
           step={1}
-          value={tick}
-          onChange={(e) => onDragSlider(parseInt(e.target.value, 10))}
-          aria-label="moon-phase time slider"
-          className="w-full accent-pink-200"
+          value={Math.round((at - start) / STEP)}
+          onChange={(e) => setAt(start + Number(e.target.value) * STEP)}
+          aria-label="day of the moon"
+          aria-valuetext={`${monthDay(at, timezone)}, ${moon.phaseName}`}
+          className="slider-sky w-full"
+          style={{ "--sky": rail } as React.CSSProperties}
         />
-        <div className="flex items-center justify-between text-[11px] text-cream/55 font-semibold">
-          <span>{startLabel}</span>
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-cream/60 font-semibold">
+          <span>{monthDay(start, timezone)}</span>
           <button
             type="button"
-            onClick={snapToNow}
-            className="rounded-pill px-2 py-0.5 text-[10px] uppercase tracking-wider bg-cream/10 border border-cream/20 hover:bg-cream/20 text-cream"
+            onClick={() => setAt(now)}
+            disabled={at === now}
+            className="rounded-pill border border-cream/20 bg-cream/10 px-3 py-1 text-[11px] text-cream hover:bg-cream/20 disabled:opacity-40"
           >
             ↺ now
           </button>
-          <span>{endLabel}</span>
+          <span>{monthDay(end, timezone)}</span>
         </div>
       </div>
 
-      {/* Phase + eclipse events — tap any pill to jump the slider there.
-          Eclipse pills (lunar / solar) get an amber accent so they read
-          as separate from the regular quarter phases. */}
       <div>
-        <p className="label text-pink-200 mb-3">
-          next phases &amp; eclipses
-          <span className="text-cream/40 normal-case tracking-normal ml-2 font-normal">
-            tap to jump
-          </span>
-        </p>
-        <ul className="flex flex-wrap gap-2">
+        <h3 className="label text-pink-200 mb-3">coming up</h3>
+        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {events.map((ev) => {
-            const isEclipse =
-              ev.kind === "lunar-eclipse" || ev.kind === "solar-eclipse";
+            const eclipse = ev.kind === "lunar-eclipse" || ev.kind === "solar-eclipse";
+            const time = new Date(ev.iso).getTime();
             return (
               <li key={ev.iso + ev.kind}>
                 <button
                   type="button"
-                  onClick={() => snapToEvent(ev.iso)}
+                  onClick={() => setAt(Math.min(end, time))}
+                  aria-pressed={at === time}
                   className={
-                    // Eclipse pills carry a visibility badge and can be
-                    // too wide for a phone in one line — let them wrap
-                    // (max-w-full keeps them inside the panel).
-                    "lift rounded-pill px-3 py-1.5 text-xs font-semibold flex items-center gap-x-2 gap-y-0.5 border max-w-full " +
-                    (isEclipse ? "flex-wrap text-left rounded-2xl " : "whitespace-nowrap ") +
-                    (isEclipse
-                      ? "bg-amber-100/15 border-amber-100/40 hover:bg-amber-100/25 hover:border-amber-100/60"
-                      : "bg-cream/10 border-cream/20 hover:bg-cream/20 hover:border-cream/40")
+                    "lift flex h-full w-full items-center gap-3 rounded-md border px-3.5 py-2.5 text-left text-[13px] font-semibold " +
+                    (eclipse ? "border-amber-100/35 bg-amber-100/10 text-amber-100 hover:bg-amber-100/20 " : "border-cream/15 bg-cream/5 text-cream hover:bg-cream/10 ") +
+                    (at === time ? "outline-2 outline-pink-200" : "")
                   }
                 >
-                  <span aria-hidden className="text-base leading-none">
-                    {ev.glyph}
-                  </span>
-                  <span
-                    className={
-                      "capitalize " +
-                      (isEclipse ? "text-amber-100" : "text-cream")
-                    }
-                  >
+                  {eclipse ? <EclipseIcon solar={ev.kind === "solar-eclipse"} /> : <MoonDisk phaseFraction={PHASE[ev.kind]} size={30} southern={location.lat < 0} />}
+                  <span className="min-w-0">
                     {ev.name}
-                    {ev.detail ? (
-                      <span
-                        className={
-                          "ml-1 normal-case " +
-                          (isEclipse ? "text-amber-100/70" : "text-cream/60")
-                        }
-                      >
-                        ({ev.detail})
+                    {ev.detail ? <span className="font-medium opacity-75">, {ev.detail}</span> : null}
+                    <span className="block text-[11.5px] font-medium opacity-75">
+                      {fromNow((time - now) / 60_000)} · {monthDay(time, timezone)}, {clockTime(time, timezone)}
+                    </span>
+                    {ev.localNote ? (
+                      <span className={"block text-[11.5px] font-medium " + (ev.visibleHere ? "" : "text-cream/55")}>
+                        {ev.visibleHere ? "✓ " : ""}
+                        {ev.localNote}
                       </span>
                     ) : null}
                   </span>
-                  <span
-                    className={
-                      isEclipse ? "text-amber-100/60" : "text-cream/60"
-                    }
-                  >
-                    ·
-                  </span>
-                  <span
-                    className={
-                      isEclipse ? "text-amber-100/80" : "text-cream/70"
-                    }
-                  >
-                    {relativeDay(ev.iso)}
-                  </span>
-                  <span
-                    className={
-                      "text-[10px] " +
-                      (isEclipse ? "text-amber-100/55" : "text-cream/50")
-                    }
-                  >
-                    {fmtDayTime(ev.iso, timezone)}
-                  </span>
-                  {isEclipse && ev.localNote ? (
-                    <span
-                      className={
-                        "text-[10px] rounded-pill px-1.5 py-[1px] border " +
-                        (ev.visibleHere
-                          ? "text-amber-100 border-amber-100/50 bg-amber-100/15"
-                          : "text-cream/45 border-cream/20")
-                      }
-                      title={ev.localNote}
-                    >
-                      {ev.visibleHere ? `✓ ${ev.localNote}` : ev.localNote}
-                    </span>
-                  ) : null}
                 </button>
               </li>
             );
@@ -329,24 +143,38 @@ export function MoonPanel({
   );
 }
 
-function Metric({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-}) {
+/** It comes as close as 356,000 km and goes as far as 407,000. */
+const howFar = (km: number) => (km < 367_000 ? "close, and a little bigger" : km > 397_000 ? "far, and a little smaller" : "from the Earth");
+
+function EclipseIcon({ solar }: { solar: boolean }) {
   return (
-    <div className="rounded-md bg-skynavy-900/60 border border-skynavy-500 px-3 py-2">
-      <p className="label text-pink-200">{label}</p>
-      <p className="font-script text-cream text-2xl leading-tight mt-1">
+    <svg aria-hidden width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
+      {solar ? (
+        <>
+          <circle cx="15" cy="15" r="14" fill="#FAC775" opacity=".3" />
+          <circle cx="15" cy="15" r="11.5" fill="#FAC775" />
+          <circle cx="15" cy="15" r="9.5" fill="#0F0D2E" />
+        </>
+      ) : (
+        <>
+          <circle cx="15" cy="15" r="13" fill="#A4543C" />
+          <circle cx="11" cy="11" r="3" fill="#7C3B30" opacity=".7" />
+          <circle cx="18" cy="17" r="4" fill="#7C3B30" opacity=".6" />
+          <path d="M3.5 21A13 13 0 0 0 26 22 15 12 0 0 1 3.5 21Z" fill="#F6D3A4" opacity=".75" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-md bg-skynavy-900/60 border border-skynavy-500 px-3.5 py-2.5">
+      <dt className="label text-pink-200">{label}</dt>
+      <dd className="mt-1 font-script text-[23px] leading-tight text-cream">
         {value}
-      </p>
-      {sub ? (
-        <p className="text-[10px] text-cream/55 font-semibold mt-0.5">{sub}</p>
-      ) : null}
+        {sub ? <span className="block font-sans text-[11px] font-medium text-cream/60">{sub}</span> : null}
+      </dd>
     </div>
   );
 }

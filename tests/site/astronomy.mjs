@@ -11,12 +11,14 @@ const link = (site, name, more = "") => {
   const { lat, lon, tz } = PLACES[name];
   return `${site}/astronomy?lat=${lat}&lon=${lon}&tz=${encodeURIComponent(tz)}&name=${encodeURIComponent(name)}${more}`;
 };
-const clock = (ms, zone) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: zone });
+/** "9pm" */
+const clock = (ms, zone) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: zone }).replace(/\s/g, "").toLowerCase();
 const hour24 = (label) => (parseInt(label) % 12) + (/pm/i.test(label) ? 12 : 0);
+const SKY = "document.querySelector('[data-testid=sky-map]')";
 const text = (html) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'");
 
 export default async function (ctx) {
-  await ctx.together(forecast, brightness, picker);
+  await ctx.together(forecast, brightness, picker, map, mapByDay);
 }
 
 /** The stand-in forecast's humidity is 40 + the hour on the clock there. */
@@ -24,7 +26,9 @@ async function forecast({ site, check }) {
   for (const name of Object.keys(PLACES)) {
     const before = Date.now();
     const html = text(await (await fetch(link(site, name))).text());
-    const cells = [...html.matchAll(/title="humid · ([^:"]+): (\d+)/g)].map((m) => ({ label: m[1], value: +m[2] }));
+    const heads = [...html.matchAll(/<th scope="col"[^>]*>(?:<[^>]+>)*(\d+[ap]m)/g)].map((m) => m[1]);
+    const row = html.match(/<tr data-row="humid"[^>]*>(.*?)<\/tr>/s)?.[1] ?? "";
+    const cells = [...row.matchAll(/<td[^>]*>(?:<[^>]+>)*(\d+)/g)].map((m, i) => ({ label: heads[i], value: +m[1] }));
     const wrong = cells.filter((c) => c.value !== 40 + hour24(c.label));
     check(`${name}: the forecast covers two days`, cells.length === 49, cells.length);
     check(`${name}: every hour shows its own forecast`, cells.length && !wrong.length, wrong.slice(0, 3));
@@ -55,6 +59,84 @@ async function brightness({ site, check }) {
   const arctic = await (await fetch(`${site}/astronomy?lat=78.2&lon=15.6&tz=Arctic%2FLongyearbyen&name=Svalbard`)).text();
   check("places outside the atlas work too", arctic.includes("not known here"));
   check("the atlas is credited", none.includes("djlorenz.github.io") && none.includes("David Lorenz"));
+}
+
+/** A place at 35° north where the Sun is highest, or lowest, just now. */
+function placeWhere(what) {
+  const now = new Date();
+  const lon = ((((what === "noon" ? 12 : 24) - now.getUTCHours() - now.getUTCMinutes() / 60) * 15 + 540) % 360) - 180;
+  const hours = Math.round(lon / 15);
+  return { lat: 35, lon, tz: hours ? `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}` : "Etc/GMT" };
+}
+const slider = "document.querySelector('[aria-label=\"time of night\"]')";
+const shown = `${SKY}.getAttribute('aria-label')`;
+const button = (name) => `[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(name)}))`;
+/** Goes straight up from the middle, to the north, until something has this name. */
+async function findTo(p, name) {
+  const r = await p.evaluate(`(()=>{const r=${SKY}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2}})()`);
+  for (let far = 0; far < r.r; far += 5) {
+    await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y - far });
+    if (await p.evaluate(`!!document.querySelector('p[role=status]')?.textContent.includes(${JSON.stringify(name)})`)) return { x: r.x, y: r.y - far, far: far / r.r };
+  }
+  return null;
+}
+
+async function map({ site, check, tab, shot }) {
+  const { lat, lon, tz } = placeWhere("midnight");
+  const url = `${site}/astronomy?lat=${lat}&lon=${lon.toFixed(3)}&tz=${encodeURIComponent(tz)}&name=Somewhere`;
+  const p = await tab({ width: 1280, height: 900 });
+  await p.goto(url);
+  await p.evaluate(`${SKY}.scrollIntoView({block:'center'})`);
+  check("at night the map shows the sky as it is now", (await p.evaluate("document.body.innerText")).includes("right now") && (await p.evaluate(`!!${button("↺ now")}?.disabled`)));
+  // The pole star stands as high as the latitude, exactly in the north.
+  await p.until("performance.getEntriesByType('resource').some(e=>/stars/.test(e.name)&&e.responseEnd)");
+  const polaris = await eventually(() => findTo(p, "polaris"));
+  const said = await p.evaluate("document.querySelector('p[role=status]')?.textContent ?? ''");
+  check("the pole star is where it should be", !!polaris && /polaris, in ursa minor3[456]° up, north/.test(said), [polaris, said]);
+  const light = polaris && (await p.evaluate(`(()=>{const c=${SKY},r=c.getBoundingClientRect(),k=c.width/r.width,g=c.getContext('2d');const max=(x,y,s)=>{const d=g.getImageData((x-r.x-s)*k,(y-r.y-s)*k,2*s*k,2*s*k).data;let m=0;for(let i=0;i<d.length;i+=4)m=Math.max(m,d[i]+d[i+1]+d[i+2]);return m};return max(${polaris?.x},${polaris?.y},12)})()`));
+  check("and it's drawn there", light > 450, light);
+  await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  await shot(p, "map");
+
+  const start = await p.evaluate(shown);
+  const last = await p.evaluate(`+${slider}.max`);
+  await p.choose(slider, last);
+  check("the slider goes to the end of the night", await p.until(`${shown}!==${JSON.stringify(start)}`), await p.evaluate(shown));
+  // At the end, it plays from the beginning.
+  await p.click(button("play the night"));
+  await p.until(`+${slider}.value<${last}`);
+  const evening = await p.evaluate(shown);
+  check("the night can be played", await p.until(`+${slider}.value>30`), await p.evaluate(`${slider}.value`));
+  await p.click(button("pause"));
+  const paused = await p.evaluate(shown);
+  await sleep(400);
+  check("and stopped", paused !== evening && (await p.evaluate(shown)) === paused, [evening, paused]);
+  await p.click(button("↺ now"));
+  check("and brought back to now", await p.until("document.body.innerText.includes('right now')"));
+  check("no errors with the map", !p.problems.length, p.problems.slice(0, 3));
+
+  const phone = await tab({ width: 360, height: 760, phone: true });
+  await phone.goto(url);
+  await phone.evaluate(`${SKY}.scrollIntoView({block:'center'})`);
+  const r = await phone.evaluate(`(()=>{const r=${SKY}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2}})()`);
+  const tapped = await eventually(async () => {
+    const point = { x: r.x, y: r.y - (polaris?.far ?? 0.6) * r.r };
+    await phone.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await phone.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return phone.evaluate("document.querySelector('p[role=status]')?.textContent.includes('polaris')");
+  });
+  check("tapping a star names it on a phone", tapped, await phone.evaluate("document.querySelector('p[role=status]')?.textContent"));
+  check("the astronomy page fits on a phone", (await phone.evaluate("document.documentElement.scrollWidth")) <= 360, await phone.evaluate("document.documentElement.scrollWidth"));
+  await shot(phone, "phone");
+}
+
+async function mapByDay({ site, check, tab }) {
+  const { lat, lon, tz } = placeWhere("noon");
+  const p = await tab();
+  await p.goto(`${site}/astronomy?lat=${lat}&lon=${lon.toFixed(3)}&tz=${encodeURIComponent(tz)}&name=Somewhere`);
+  const heading = await p.evaluate(`${slider}.closest('.grid').innerText`);
+  check("by day it opens with the coming evening", /in\s\d+(\.5)?\sh/.test(heading) && !heading.includes("↺ now"), heading.slice(0, 120));
+  check("when it's dark", /stars|night|dark/.test(heading), heading.slice(0, 120));
 }
 
 async function picker({ site, check, tab, shot }) {

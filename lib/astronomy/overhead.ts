@@ -73,6 +73,13 @@ export function earthOverMoon(at: Date): Overhead {
   return { lat: -moon.lat, lon: around(moon.lon - meanMoon(d)) };
 }
 
+/** How far away the Moon is, in kilometres. */
+export function moonDistance(at: Date): number {
+  const t = days(at) / 36525;
+  const [sun, moon, apart] = [357.53 + 35999.05 * t, 134.96 + 477198.87 * t, 297.85 + 445267.11 * t];
+  return 385001 - 20905 * cos(moon) - 3699 * cos(2 * apart - moon) - 2956 * cos(2 * apart) - 570 * cos(2 * moon) + 246 * cos(2 * apart - 2 * moon) - 205 * cos(2 * apart - sun) - 171 * cos(2 * apart + moon);
+}
+
 /**
  * How to turn a ball of stars, laid out like a globe with right ascension as
  * longitude, so that each star is over the right spot: first `tilt` around the

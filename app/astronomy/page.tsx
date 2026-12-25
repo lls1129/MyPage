@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/PageShell";
-import { locationFromSearchParams } from "@/lib/astronomy/location";
-import {
-  tonightSky,
-  tonightSnapshots,
-  nearestSnapshotIndex,
-  formatTime,
-} from "@/lib/astronomy/sky";
+import { locationFromSearchParams, placeTitle, type Location } from "@/lib/astronomy/location";
+import { clockTime } from "@/lib/clock";
+import { altitudeOf, seenFrom, standingAt } from "@/lib/astronomy/chart";
+import { constellationName } from "@/lib/astronomy/constellations";
+import { nightBetween, type Night } from "@/lib/astronomy/night";
+import { darkNear, moonRiseAndSet, moonUpShare, nightNear } from "@/lib/astronomy/times";
 import { moonAt } from "@/lib/astronomy/moon";
 import { nextPhaseEvents, nextEclipses } from "@/lib/astronomy/moon-events";
-import {
-  computeTonightDSOs,
-  darkWindowTonight,
-} from "@/lib/astronomy/deepsky";
+import { computeTonightDSOs } from "@/lib/astronomy/deepsky";
 import SunCalc from "suncalc";
 import { fetchTonightWeather, fetchHourlyForecast } from "@/lib/astronomy/weather";
 import { pickRecommendation } from "@/lib/astronomy/recommendation";
@@ -22,8 +18,9 @@ import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
 import { countDeleted } from "@/lib/supabase/deleted";
 import { LocationPicker } from "./LocationPicker";
-import { TimeSlider } from "./components/TimeSlider";
+import { SkyPanel } from "./components/SkyPanel";
 import { WeatherGrid } from "./components/WeatherGrid";
+import { MoonDisk } from "./components/MoonDisk";
 import { MoonPanel } from "./components/MoonPanel";
 import { DeepSkyPanel } from "./components/DeepSkyPanel";
 import { AstrophotoGrid } from "./components/AstrophotoGrid";
@@ -80,25 +77,14 @@ export default async function AstronomyPage(
   ]);
 
   const bortle = parseBortle(pickFirst(sp?.sky));
-  const sky = tonightSky(now, location);
-
-  // Snapshot range: 30 min before sunset → next sunrise + 30 min, every 30 min.
-  // Falls back to a 14-hour window centered on now if SunCalc returns null
-  // (extreme latitudes / polar nights).
-  const sunsetTs = sky.sunset?.getTime() ?? now.getTime() - 60 * 60_000;
-  // SunCalc.getTimes returns today's sunrise (which is in the past at night).
-  // Compute tomorrow's sunrise by asking SunCalc with a date 24h later.
-  const tomorrowSky = tonightSky(new Date(now.getTime() + 24 * 60 * 60_000), location);
-  const sunriseTs =
-    tomorrowSky.sunrise?.getTime() ?? now.getTime() + 12 * 60 * 60_000;
-
-  const snapshotStart = new Date(Math.min(sunsetTs - 30 * 60_000, now.getTime()));
-  const snapshotEnd = new Date(Math.max(sunriseTs + 30 * 60_000, now.getTime() + 60_000));
-  // 5-min snapshot resolution for a smooth slider. ~12h of dark gives
-  // ~140 snapshots × ~700 bytes each ≈ 100KB raw / ~15KB gzipped — a
-  // worthwhile trade for the feel.
-  const snapshots = tonightSnapshots(snapshotStart, snapshotEnd, 5, location, now);
-  const initialIndex = nearestSnapshotIndex(snapshots, now);
+  // Tonight, from half an hour before sunset to half an hour after sunrise.
+  // Near the poles, where the Sun may do neither: the next twelve hours.
+  const sun = nightNear(now, location);
+  const start = sun ? new Date(sun.start.getTime() - 30 * 60_000) : now;
+  const end = sun ? new Date(sun.end.getTime() + 30 * 60_000) : new Date(now.getTime() + 12 * HOUR);
+  const night = nightBetween(start, end, location);
+  // Moonrise around this night, even if it's after midnight.
+  const moonTimes = moonRiseAndSet(new Date(start.getTime() - 5 * HOUR), location);
 
   // Moon: ship just an initial snapshot + bounds + events; MoonPanel
   // computes the slider snapshots on the fly (5-minute granularity)
@@ -122,69 +108,33 @@ export default async function AstronomyPage(
   const moonEnd = new Date(lastEventTs + 3 * 24 * 60 * 60_000);
   const moonInitialSnapshot = moonAt(now, location);
 
-  // Deep sky tonight: dark window, then rank DSOs by composite
-  // observability score across that window. Moon penalty is scaled by
-  // the moon's illumination × the fraction of the dark window it's
-  // above the horizon (a full moon that sets early is much less of a
-  // problem than one that stays up all night).
   const [atlasSky, weather, hourly, gridSort, pictures, iss] = await fetched;
   const [isAdmin, astrophotosResult, astrophotoAlbums, deletedCount] = pictures;
+
+  // Deep sky: what climbs high while it's dark, and is bright enough for
+  // this sky. A Moon that's up for most of the night counts against it.
   // How faint a target can be: the visitor's own word first, then the atlas.
   const maxMag = bortle?.dsoMaxMag ?? atlasSky?.faintest ?? 10;
-  const dark = darkWindowTonight(now, location);
-  let topTargets: ReturnType<typeof computeTonightDSOs> = [];
-  let photographicCount = 0;
-  let moonNote: string | null = null;
-  if (dark) {
-    // Sample moon altitude across the dark window in ~30-min chunks.
-    let moonUp = 0;
-    let moonSamples = 0;
-    const step = 30 * 60_000;
-    for (let t = dark.start.getTime(); t <= dark.end.getTime(); t += step) {
-      const pos = SunCalc.getMoonPosition(
-        new Date(t),
-        location.lat,
-        location.lon
-      );
-      moonSamples++;
-      if (pos.altitude > 0) moonUp++;
-    }
-    const moonAboveFrac = moonSamples > 0 ? moonUp / moonSamples : 0;
-    const ill = sky.moon.illumination;
-    const impact = ill * moonAboveFrac;
-    if (impact > 0.55) {
-      moonNote = `${Math.round(ill * 100)}% lit, up for ${Math.round(moonAboveFrac * 100)}% of dark — bright sky, faint targets are tough`;
-    } else if (impact > 0.25) {
-      moonNote = `${Math.round(ill * 100)}% lit, up for ${Math.round(moonAboveFrac * 100)}% of dark — partial moonlight`;
-    } else if (ill < 0.15 || moonAboveFrac < 0.1) {
-      moonNote = `${Math.round(ill * 100)}% lit — minimal moon, great for faint nebulae`;
-    }
-    const ranked = computeTonightDSOs(now, location, dark, {
-      minPeakAlt: 25,
-      maxMag,
-      moonIllumination: ill,
-      moonAboveHorizonFraction: moonAboveFrac,
-    });
-    topTargets = ranked.slice(0, 8);
-    photographicCount = ranked.filter(
-      (r) =>
-        r.peakAltDeg >= 35 &&
-        r.dso.mag !== null &&
-        r.dso.mag < maxMag
-    ).length;
-  }
+  const dark = darkNear(now, location);
+  const lit = moonInitialSnapshot.illumination;
+  const moonUp = dark ? moonUpShare(dark, location) : 1;
+  const ranked = dark ? computeTonightDSOs(location, dark, { minPeakAlt: 25, maxMag, moonIllumination: lit, moonAboveHorizonFraction: moonUp }) : [];
+  const topTargets = ranked.slice(0, 8).map((t) => ({ ...t, constellation: constellationName(t.dso.con) }));
+  const photographicCount = ranked.filter((r) => r.peakAltDeg >= 35 && r.dso.mag !== null && r.dso.mag < maxMag).length;
+  const moonNote = moonWords(lit, moonUp);
+
+  const nightHours = hourly.filter((h) => dark && h.cloudCoverPct !== null && new Date(h.iso) >= dark.start && new Date(h.iso) <= dark.end);
+  const rec = pickRecommendation({
+    cloudPct: nightHours.length ? nightHours.reduce((sum, h) => sum + h.cloudCoverPct!, 0) / nightHours.length : weather.cloudCoverPct,
+    moonLit: lit,
+    moonUp,
+    planets: planetsOf(night, location),
+  });
 
   const allAstrophotos =
     astrophotosResult.kind === "ok" ? astrophotosResult.astrophotos : [];
   const astrophotos = allAstrophotos.filter((a) => !a.album_id);
   const astrophotoAlbumsWithCovers = withCovers(astrophotoAlbums, allAstrophotos);
-  const rec = pickRecommendation(sky, weather);
-
-  const cloudLabel =
-    weather.cloudCoverPct === null
-      ? "—"
-      : `${Math.round(weather.cloudCoverPct)}%`;
-
   return (
     <PageShell>
       <header className="mt-2">
@@ -193,58 +143,65 @@ export default async function AstronomyPage(
           tonight&apos;s sky
         </h1>
         <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          live snapshot — sun/moon via SunCalc, planets via astronomy-engine,
-          weather via Open-Meteo, sky brightness via the{" "}
-          <a
-            href="https://djlorenz.github.io/astronomy/lp/"
-            target="_blank"
-            rel="noreferrer"
-            className="text-pink-600 underline decoration-pink-200 underline-offset-2 hover:decoration-pink-400"
-          >
-            light pollution atlas {ATLAS_YEAR}
-          </a>{" "}
-          by David Lorenz. drag the slider to walk through tonight, or hit
-          refresh in the picker for fresh data.
+          what&apos;s up there, worked out live for one spot on Earth. walk
+          through the night with the slider, or point at something to see what
+          it is.
         </p>
+        <nav aria-label="on this page" className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+          {[
+            ["#moon", "☾ the moon"],
+            ["#deep-sky", "✺ deep sky"],
+            ["#station", "✧ space station"],
+            ["#photos", "✿ astrophotos"],
+          ].map(([href, name]) => (
+            <a key={href} href={href} className="lift rounded-pill border border-lavender-200 bg-white/70 px-3 py-1.5 text-lavender-800 hover:border-lavender-400">
+              {name}
+            </a>
+          ))}
+        </nav>
       </header>
 
-      <LocationPicker current={location} bortle={bortle?.bortle ?? null} sky={atlasSky} />
+      <div className="flex flex-col gap-4">
+        <LocationPicker current={location} bortle={bortle?.bortle ?? null} sky={atlasSky} />
+        <section className="rounded-lg border-2 border-amber-100 bg-[linear-gradient(135deg,rgba(250,199,117,0.18)_0%,rgba(239,159,39,0.10)_100%)] px-5 py-4 md:flex md:items-baseline md:gap-6 md:px-6">
+          <h2 className="shrink-0 font-script text-[28px] leading-tight text-amber-800">
+            <span className="sr-only">tonight&apos;s recommendation: </span>
+            {rec.headline}
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink/85">{rec.body}</p>
+        </section>
+      </div>
 
       {/* Dark navy panel */}
-      <section className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-6 md:p-8 flex flex-col gap-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <p className="label text-pink-200 capitalize">{location.name}</p>
-            <p className="font-script text-cream text-3xl leading-none mt-1">
-              {formatTime(now, location.timezone)}
-            </p>
-            <p className="text-[11px] text-cream/55 font-semibold mt-0.5">
-              local time
-            </p>
-          </div>
-        </div>
-
-        {/* 4 metric cards (static for the night) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Metric label="sunset" value={formatTime(sky.sunset, location.timezone)} />
+      <section id="tonight" className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-4 sm:p-6 md:p-8 flex flex-col gap-7">
+        {/* static for the night */}
+        <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Metric label="sunset" value={clockTime(sun?.start, location.timezone)} sub={sun ? `up again ${clockTime(sun.end, location.timezone)}` : "not today, this far north or south"} />
+          <Metric label="moonrise" value={clockTime(moonTimes.rise, location.timezone)} sub={moonTimes.set ? `sets ${clockTime(moonTimes.set, location.timezone)}` : undefined} />
+          <Metric label="the moon" value={moonInitialSnapshot.phaseName} sub={`${Math.round(lit * 100)}% lit`}>
+            <MoonDisk phaseFraction={moonInitialSnapshot.phaseFraction} size={34} southern={location.lat < 0} />
+          </Metric>
           <Metric
-            label="moonrise"
-            value={formatTime(
-              sky.moon.riseISO ? new Date(sky.moon.riseISO) : null,
-              location.timezone
-            )}
+            label="clouds now"
+            value={weather.cloudCoverPct === null ? "—" : `${Math.round(weather.cloudCoverPct)}%`}
+            sub={weather.temperatureC === null ? undefined : `${Math.round(weather.temperatureC)} °C, ${Math.round(weather.temperatureC * 1.8 + 32)} °F`}
           />
-          <Metric
-            label="moon phase"
-            value={sky.moon.phaseName}
-            sub={`${Math.round(sky.moon.illumination * 100)}% lit`}
-          />
-          <Metric label="cloud now" value={cloudLabel} />
-        </div>
+        </dl>
 
-        <TimeSlider snapshots={snapshots} initialIndex={initialIndex} />
+        <SkyPanel night={night} nowISO={now.toISOString()} location={location} faintest={bortle?.nelm ?? atlasSky?.nakedEye ?? null} />
 
-        <WeatherGrid hours={hourly} nowISO={now.toISOString()} />
+        <WeatherGrid
+          hours={hourly}
+          dark={hourly.map((h) => (SunCalc.getPosition(new Date(h.iso), location.lat, location.lon).altitude * 180) / Math.PI < -12)}
+          timezone={location.timezone}
+        />
+
+        <p className="-mb-2 text-[11px] leading-relaxed text-cream/50">
+          for {placeTitle(location.name)}. stars: Yale Bright Star Catalogue · constellations:{" "}
+          <Credit href="https://github.com/ofrohn/d3-celestial">d3-celestial</Credit> · milky way: NASA · weather:{" "}
+          <Credit href="https://open-meteo.com/">Open-Meteo</Credit> · city lights:{" "}
+          <Credit href="https://djlorenz.github.io/astronomy/lp/">light pollution atlas {ATLAS_YEAR}</Credit> by David Lorenz
+        </p>
       </section>
 
       <MoonPanel
@@ -259,7 +216,6 @@ export default async function AstronomyPage(
       <DeepSkyPanel
         darkStartISO={dark ? dark.start.toISOString() : null}
         darkEndISO={dark ? dark.end.toISOString() : null}
-        darkHours={dark ? dark.hours : null}
         nowISO={now.toISOString()}
         topTargets={topTargets}
         photographicCount={photographicCount}
@@ -277,23 +233,8 @@ export default async function AstronomyPage(
 
       <IssPanel result={iss} timezone={location.timezone} nowISO={now.toISOString()} />
 
-      {/* Recommendation card */}
-      <section
-        className="rounded-lg p-5 md:p-6 border-2 border-amber-100"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(250,199,117,0.18) 0%, rgba(239,159,39,0.10) 100%)",
-        }}
-      >
-        <p className="label text-amber-600 mb-2">tonight&apos;s recommendation</p>
-        <p className="font-script text-amber-800 text-3xl leading-tight">
-          {rec.headline}
-        </p>
-        <p className="text-sm text-ink/85 mt-2 leading-relaxed">{rec.body}</p>
-      </section>
-
       {/* Astrophoto album */}
-      <section className="mt-2 flex flex-col gap-5">
+      <section id="photos" className="mt-2 flex scroll-mt-6 flex-col gap-5">
         <header>
           <p className="label text-lavender-600 mb-2">astrophotos ✦</p>
           <h2 className="font-script text-pink-600 text-[32px] md:text-[40px] leading-none">
@@ -338,27 +279,51 @@ export default async function AstronomyPage(
   );
 }
 
+const HOUR = 3_600_000;
+
+function moonWords(lit: number, up: number): string {
+  const share = up > 0.97 ? "all night" : up < 0.03 ? "" : `for ${Math.round(up * 100)}% of the night`;
+  if (!share || lit < 0.1) return `the moon hardly disturbs${lit < 0.1 ? ` (${Math.round(lit * 100)}% lit)` : ", it isn't up"}: great for faint nebulae`;
+  return `the moon is ${Math.round(lit * 100)}% lit and up ${share}${lit * up > 0.5 ? ": faint ones will be hard to see" : ""}`;
+}
+
+/** Planets one can see with the naked eye at some time of the night. */
+function planetsOf(night: Night, { lat, lon }: Location): string[] {
+  const start = new Date(night.startISO).getTime();
+  const high = (id: string, hour: number) => {
+    const path = night.wanderers.find((w) => w.id === id)!.path;
+    return altitudeOf(seenFrom(standingAt(start + hour * HOUR, lat, lon), path[hour]));
+  };
+  return night.wanderers
+    .filter((w) => w.id !== "sun" && w.id !== "moon" && w.magnitude < 1.6 && w.path.some((_, hour) => high("sun", hour) < -5 && high(w.id, hour) > 10))
+    .sort((a, b) => a.magnitude - b.magnitude)
+    .map((w) => w.id);
+}
+
 function describeSky(times: number): string {
   if (times < 1.1) return "the sky here is as dark as it gets";
   return `city lights make the sky here ${times < 10 ? times.toFixed(1) : Math.round(times)}× as bright as a natural night`;
 }
 
-function Metric({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-}) {
+function Credit({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md bg-skynavy-900/60 border border-skynavy-500 px-4 py-3">
-      <p className="label text-pink-200">{label}</p>
-      <p className="font-script text-cream text-2xl leading-tight mt-1">{value}</p>
-      {sub ? (
-        <p className="text-[11px] text-cream/60 font-semibold mt-0.5">{sub}</p>
-      ) : null}
+    <a href={href} target="_blank" rel="noreferrer" className="underline decoration-cream/30 underline-offset-2 hover:text-cream">
+      {children}
+    </a>
+  );
+}
+
+function Metric({ label, value, sub, children }: { label: string; value: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md bg-skynavy-900/60 border border-skynavy-500 px-3.5 py-3 sm:px-4">
+      <div className="min-w-0">
+        <dt className="label text-pink-200">{label}</dt>
+        <dd className="mt-1 font-script text-[22px] leading-tight text-cream sm:text-2xl">
+          {value}
+          {sub ? <span className="block font-sans text-[11px] font-semibold text-cream/60">{sub}</span> : null}
+        </dd>
+      </div>
+      {children}
     </div>
   );
 }

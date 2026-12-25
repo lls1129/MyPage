@@ -58,42 +58,39 @@ export async function MemoryStrip() {
   if (!pic) return null;
   const when = photoDateLabel(dateOf(photo), "short")?.toLowerCase();
 
+  const wide = (pic.w ?? 4) >= (pic.h ?? 3);
+
   return (
     <Link
       href={`/photos?photo=${encodeURIComponent(photo.id)}`}
-      className="lift rounded-lg bg-white border border-pink-100 shadow-soft p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:gap-6 items-stretch hover:border-pink-200"
+      className="group lift relative grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-6 overflow-hidden rounded-lg border border-pink-100 bg-[radial-gradient(circle_at_12%_18%,#FBEAF0_0,transparent_46%),radial-gradient(circle_at_88%_86%,#EEEDFE_0,transparent_52%)] bg-white px-5 py-8 shadow-soft hover:border-pink-200 sm:grid-cols-[auto_minmax(0,1fr)] sm:px-10 sm:py-8"
       data-testid="memory-strip"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={optimizedSrc(pic.src, 828)}
-        srcSet={optimizedSrcSet(pic.src, [384, 640, 828, 1200])}
-        sizes="(min-width: 640px) 320px, 100vw"
-        alt={photo.caption || ""}
-        width={pic.w ?? undefined}
-        height={pic.h ?? undefined}
-        loading="lazy"
-        decoding="async"
-        className="w-full sm:w-80 max-h-64 sm:max-h-56 object-cover rounded-md border border-pink-50"
-      />
-      <div className="flex flex-col gap-2 min-w-0 justify-center">
-        <div className="label text-pink-600">
-          {kind === "this-day" ? "on this day" : "memory of the day"}
-        </div>
-        <div className="font-script text-pink-800 text-[28px] leading-tight">
-          {kind === "this-day"
-            ? yearsAgo === 1
-              ? "one year ago today"
-              : `${yearsAgo} years ago today`
-            : "a little moment, back again"}
-        </div>
-        {photo.caption ? (
-          <p className="text-sm text-ink/75 line-clamp-2">{photo.caption}</p>
-        ) : null}
-        <div className="text-xs text-lavender-600 font-semibold mt-1">
-          {when} · open →
-        </div>
-      </div>
+      {/* A print with a strip of tape. */}
+      <span className={"relative mx-auto block max-w-full -rotate-[1.6deg] rounded-[6px] bg-white p-2.5 pb-9 shadow-[0_6px_22px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none " + (wide ? "w-[360px]" : "w-[230px]")}>
+        <span aria-hidden className="absolute -top-3 left-1/2 h-6 w-24 -translate-x-1/2 rotate-2 bg-pink-100/85 shadow-[0_1px_3px_rgba(153,53,86,0.15)] [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgba(255,255,255,0.6)_6px_9px)]" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={optimizedSrc(pic.src, 828)}
+          srcSet={optimizedSrcSet(pic.src, [384, 640, 828, 1200])}
+          sizes="(min-width: 640px) 360px, 90vw"
+          alt={photo.caption || ""}
+          width={pic.w ?? undefined}
+          height={pic.h ?? undefined}
+          loading="lazy"
+          decoding="async"
+          className="max-h-[300px] w-full rounded-[3px] object-cover"
+        />
+        <span className="absolute inset-x-3 bottom-1.5 truncate text-center font-script text-[19px] leading-tight text-pink-800">{when}</span>
+      </span>
+      <span className="block min-w-0 max-sm:text-center">
+        <span className="label block text-pink-600">{kind === "this-day" ? "on this day" : "memory of the day"}</span>
+        <span className="mt-2 block font-script text-[32px] leading-tight text-pink-800 md:text-[38px]">
+          {kind === "this-day" ? (yearsAgo === 1 ? "one year ago today" : `${yearsAgo} years ago today`) : "a little moment, back again"}
+        </span>
+        {photo.caption ? <span className="mt-2 line-clamp-3 block text-[15px] leading-relaxed text-ink/80">{photo.caption}</span> : null}
+        <span className="mt-4 inline-block text-xs font-semibold text-pink-600">open it →</span>
+      </span>
     </Link>
   );
 }

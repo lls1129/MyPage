@@ -3,9 +3,9 @@
 //
 // Conventional readings (Hokkien temple practice):
 //   聖筊 (sing bwa) — one flat up, one curved up: yes / agreement
-//   笑筊 (chio bwa) — both curved up: laughing — the question or the asker
-//                     needs refining, ask again differently
-//   陰筊 (im bwa)  — both flat up: no / not now
+//   笑筊 (chio bwa) — both flat up, rocking on their round sides: laughing,
+//                     the question or the asker needs refining, ask again
+//   陰筊 (im bwa)  — both curved up (the curved face is the yin one): no / not now
 
 export type Face = "flat" | "curved";
 
@@ -32,7 +32,7 @@ export function readJiaoBei(left: Face, right: Face): JiaoBeiOutcome {
       prompt: "what would you do today if you trusted that yes?",
     };
   }
-  if (flats === 0) {
+  if (flats === 2) {
     return {
       kind: "laughing",
       chinese: "笑筊",

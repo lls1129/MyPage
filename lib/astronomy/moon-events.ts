@@ -23,7 +23,6 @@ export type MoonPhaseEventKind =
 export type MoonPhaseEvent = {
   kind: MoonPhaseEventKind;
   name: string;
-  glyph: string;
   iso: string;
   /** Free-text detail (eclipse kind like "total", "partial") for display. */
   detail?: string;
@@ -92,11 +91,11 @@ function solarVisibility(
   return { visibleHere: false, localNote: "not visible from here" };
 }
 
-const QUARTER_DEFS: { kind: MoonPhaseEventKind; name: string; glyph: string }[] = [
-  { kind: "new", name: "new moon", glyph: "🌑" },
-  { kind: "first-quarter", name: "first quarter", glyph: "🌓" },
-  { kind: "full", name: "full moon", glyph: "🌕" },
-  { kind: "last-quarter", name: "last quarter", glyph: "🌗" },
+const QUARTER_DEFS: { kind: MoonPhaseEventKind; name: string }[] = [
+  { kind: "new", name: "new moon" },
+  { kind: "first-quarter", name: "first quarter" },
+  { kind: "full", name: "full moon" },
+  { kind: "last-quarter", name: "last quarter" },
 ];
 
 // Next `count` lunar quarter phase events starting from `fromDate`.
@@ -112,7 +111,6 @@ export function nextPhaseEvents(
     out.push({
       kind: def.kind,
       name: def.name,
-      glyph: def.glyph,
       iso: mq.time.date.toISOString(),
     });
     mq = NextMoonQuarter(mq);
@@ -138,7 +136,6 @@ export function nextEclipses(
     lunar = {
       kind: "lunar-eclipse",
       name: "lunar eclipse",
-      glyph: "🌚",
       iso: le.peak.date.toISOString(),
       detail: le.kind,
       ...(location
@@ -158,7 +155,6 @@ export function nextEclipses(
     solar = {
       kind: "solar-eclipse",
       name: "solar eclipse",
-      glyph: "🌝",
       iso: se.peak.date.toISOString(),
       detail: se.kind,
       ...(location

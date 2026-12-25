@@ -1,4 +1,4 @@
-import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
+import { optimizedSrc } from "@/lib/image-url";
 import Link from "next/link";
 import { listPhotos } from "@/lib/supabase/photos";
 
@@ -9,6 +9,9 @@ const SWATCHES = [
   "bg-pink-200",
 ];
 
+// Laid down by hand, like prints on a table.
+const TILTS = ["-rotate-2", "rotate-[1.5deg]", "rotate-1", "-rotate-[1.5deg]"];
+
 export async function PhotosTile() {
   const result = await listPhotos();
   const photos = result.kind === "ok" ? result.photos.slice(0, 4) : [];
@@ -17,18 +20,16 @@ export async function PhotosTile() {
   return (
     <Link
       href="/photos"
-      className="lift col-span-1 row-span-1 md:row-span-2 rounded-lg bg-white border border-pink-100 shadow-soft p-6 flex flex-col gap-4 hover:border-pink-200"
+      className="group lift col-span-1 row-span-1 md:row-span-2 rounded-lg bg-white border border-pink-100 shadow-soft p-6 flex flex-col gap-4 hover:border-pink-200"
     >
       <div className="flex items-baseline justify-between">
         <span className="label text-pink-600">photos</span>
-        <span className="text-xs text-lavender-600 font-semibold">
-          {total > 0 ? total : "—"}
-        </span>
+        {total > 0 ? <span className="text-xs text-lavender-600 font-semibold">{total} so far</span> : null}
       </div>
       <div className="font-script text-pink-800 text-[28px] leading-none">
         little moments ❤
       </div>
-      <div className="grid grid-cols-2 gap-2 mt-auto">
+      <div className="grid grid-cols-2 gap-2.5 my-auto">
         {Array.from({ length: 4 }).map((_, i) => {
           const photo = photos[i];
           if (photo) {
@@ -39,14 +40,14 @@ export async function PhotosTile() {
                 src={optimizedSrc(photo.rendered_url || photo.image_url, 384)}
                 alt={photo.caption || ""}
                 loading="lazy"
-                className="aspect-square w-full object-cover rounded-sm border border-white/60"
+                className={`${TILTS[i]} aspect-square w-full rounded-sm border-[3px] border-white object-cover shadow-[0_2px_8px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none`}
               />
             );
           }
           return (
             <div
               key={`swatch-${i}`}
-              className={`${SWATCHES[i % SWATCHES.length]} aspect-square rounded-sm border border-white/60`}
+              className={`${SWATCHES[i % SWATCHES.length]} ${TILTS[i]} aspect-square rounded-sm border-[3px] border-white shadow-[0_2px_8px_rgba(153,53,86,0.12)]`}
             />
           );
         })}

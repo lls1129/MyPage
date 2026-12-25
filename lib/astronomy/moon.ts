@@ -1,38 +1,28 @@
 import SunCalc from "suncalc";
 import type { Location } from "./location";
+import { moonDistance } from "./overhead";
+import { dayStart, moonHeight, moonRiseAndSet } from "./times";
+
+// (Also used in the browser, so without astronomy-engine. The search for
+// phases and eclipses, which needs it, is in moon-events.ts.)
 
 export type MoonSnapshot = {
-  iso: string;
-  minutesFromNow: number;
-  /** SunCalc convention: 0 = new, 0.25 = first quarter, 0.5 = full,
-   *  0.75 = last quarter. Wraps in [0, 1). */
+  /** 0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter. */
   phaseFraction: number;
-  /** Fraction of disk that's illuminated (0..1). */
+  /** How much of the side we see is lit (0…1). */
   illumination: number;
-  /** Approximate days since the most recent new moon (0..29.53). */
+  /** Days since the last new moon (0…29.5), roughly. */
   ageDays: number;
   phaseName: string;
-  glyph: string;
-  /** True when the moon is above the horizon at `location` at this time. */
+  distanceKm: number;
   aboveHorizon: boolean;
   altDeg: number;
-  /** That day's moonrise / moonset at `location`. */
+  /** Moonrise and moonset of that day, as the days are counted there. */
   riseISO: string | null;
   setISO: string | null;
 };
 
-const SYNODIC_MONTH_DAYS = 29.530588853;
-
-const PHASE_GLYPHS: Record<string, string> = {
-  "new moon": "🌑",
-  "waxing crescent": "🌒",
-  "first quarter": "🌓",
-  "waxing gibbous": "🌔",
-  "full moon": "🌕",
-  "waning gibbous": "🌖",
-  "last quarter": "🌗",
-  "waning crescent": "🌘",
-};
+const MONTH_DAYS = 29.530588853;
 
 export function moonPhaseName(fraction: number): string {
   const f = ((fraction % 1) + 1) % 1;
@@ -46,66 +36,21 @@ export function moonPhaseName(fraction: number): string {
   return "waning crescent";
 }
 
-export function moonPhaseGlyph(name: string): string {
-  return PHASE_GLYPHS[name] ?? "🌙";
-}
+export const moonLit = (at: Date) => SunCalc.getMoonIllumination(at).fraction;
 
-// Pure SunCalc-based current snapshot — safe to import in client bundles
-// (no astronomy-engine). Phase event search lives in moon-events.ts so
-// the homepage widget doesn't have to pull astronomy-engine into its
-// client bundle just to render the disk + small slider.
-export function moonAt(date: Date, location: Location): MoonSnapshot {
-  const ill = SunCalc.getMoonIllumination(date);
-  const pos = SunCalc.getMoonPosition(date, location.lat, location.lon);
-  const times = SunCalc.getMoonTimes(date, location.lat, location.lon);
-  const altDeg = (pos.altitude * 180) / Math.PI;
-  const name = moonPhaseName(ill.phase);
+export function moonAt(at: Date, location: Location): MoonSnapshot {
+  const { phase, fraction } = SunCalc.getMoonIllumination(at);
+  const { rise, set } = moonRiseAndSet(dayStart(at, location.timezone), location);
+  const altDeg = moonHeight(at, location);
   return {
-    iso: date.toISOString(),
-    minutesFromNow: 0,
-    phaseFraction: ill.phase,
-    illumination: ill.fraction,
-    ageDays: ill.phase * SYNODIC_MONTH_DAYS,
-    phaseName: name,
-    glyph: moonPhaseGlyph(name),
-    aboveHorizon: altDeg > 0,
+    phaseFraction: phase,
+    illumination: fraction,
+    ageDays: phase * MONTH_DAYS,
+    phaseName: moonPhaseName(phase),
+    distanceKm: moonDistance(at),
+    aboveHorizon: altDeg > -0.83,
     altDeg,
-    riseISO: times.rise ? times.rise.toISOString() : null,
-    setISO: times.set ? times.set.toISOString() : null,
+    riseISO: rise?.toISOString() ?? null,
+    setISO: set?.toISOString() ?? null,
   };
-}
-
-export function moonSnapshots(
-  startDate: Date,
-  endDate: Date,
-  stepMinutes: number,
-  location: Location,
-  now: Date
-): MoonSnapshot[] {
-  const out: MoonSnapshot[] = [];
-  const stepMs = stepMinutes * 60_000;
-  for (let t = startDate.getTime(); t <= endDate.getTime(); t += stepMs) {
-    const d = new Date(t);
-    const snap = moonAt(d, location);
-    snap.minutesFromNow = Math.round((d.getTime() - now.getTime()) / 60_000);
-    out.push(snap);
-  }
-  return out;
-}
-
-export function nearestMoonSnapshotIndex(
-  snapshots: MoonSnapshot[],
-  date: Date
-): number {
-  let best = 0;
-  let bestDiff = Number.POSITIVE_INFINITY;
-  const t = date.getTime();
-  for (let i = 0; i < snapshots.length; i++) {
-    const diff = Math.abs(new Date(snapshots[i].iso).getTime() - t);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = i;
-    }
-  }
-  return best;
 }

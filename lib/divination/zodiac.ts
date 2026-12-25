@@ -120,11 +120,11 @@ export const ZODIAC: ZodiacSign[] = [
   },
 ];
 
-export function sunSignFromDate(dateInput: string | Date): ZodiacSign | null {
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (Number.isNaN(date.getTime())) return null;
-  const m = date.getMonth() + 1;
-  const d = date.getDate();
+/** The sign for a birthday as a date field gives it: "2000-03-21". */
+export function sunSignFromDate(birthday: string): ZodiacSign | null {
+  // (Not through Date: that's midnight in England, still the day before in America.)
+  const [, m, d] = (/^\d{4}-(\d\d)-(\d\d)$/.exec(birthday) ?? []).map(Number);
+  if (!m || !d) return null;
   for (const sign of ZODIAC) {
     if (
       (m === sign.start.month && d >= sign.start.day) ||
@@ -149,6 +149,20 @@ function greenwichSiderealHours(date: Date): number {
   return gmst / 15; // hours
 }
 
+/** The moment when the clocks of a place show this. */
+export function momentThere(date: string, time: string, timeZone: string): Date {
+  const wanted = Date.parse(`${date}T${time}:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+  /** What those clocks show then, as if it were a time in UTC. */
+  const shown = (at: number) => {
+    const p = Object.fromEntries(parts.formatToParts(at).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  };
+  // Twice, for the days when the clocks change.
+  const first = wanted - (shown(wanted) - wanted);
+  return new Date(first - (shown(first) - wanted));
+}
+
 export type AscendantResult = {
   sign: ZodiacSign;
   degInSign: number; // 0..30
@@ -166,10 +180,12 @@ export function ascendantFromBirth(
   const lstRad = (lstHours * Math.PI) / 12;
   const obliquity = (23.4393 * Math.PI) / 180;
   const latRad = (latitudeDeg * Math.PI) / 180;
-  const y = -Math.cos(lstRad);
-  const x =
+  // (With both signs the other way round this is the point that sets.)
+  const y = Math.cos(lstRad);
+  const x = -(
     Math.sin(lstRad) * Math.cos(obliquity) +
-    Math.tan(latRad) * Math.sin(obliquity);
+    Math.tan(latRad) * Math.sin(obliquity)
+  );
   let ascRad = Math.atan2(y, x);
   if (ascRad < 0) ascRad += 2 * Math.PI;
   const ascDeg = (ascRad * 180) / Math.PI;
@@ -196,8 +212,7 @@ const ELEMENT_PAIRS: Record<string, string> = {
 
 function elementRelation(a: Element, b: Element): string {
   if (a === b) return "shared element — deeply familiar, possibly insular.";
-  const key = [a, b].sort().join("+");
-  return ELEMENT_PAIRS[key] ?? "complex elemental dance.";
+  return ELEMENT_PAIRS[`${a}+${b}`] ?? ELEMENT_PAIRS[`${b}+${a}`];
 }
 
 export function pairReading(a: ZodiacSign, b: ZodiacSign): PairReading {

@@ -46,3 +46,21 @@ export function locationFromSearchParams(params: {
 
   return { name, lat, lon, timezone: tz };
 }
+
+const SMALL = new Set("of the and de del della di da do dos du la le les el al der den am an im sur upon y e".split(" "));
+
+/** Places are kept in lower case. For showing: "Santa Clara, CA". */
+export function placeTitle(name: string): string {
+  if (!/\p{L}/u.test(name) || name === "my location") return name;
+  return name
+    .split(", ")
+    .map((part, i, all) => {
+      // "ca", "uk", "usa": a state or a country in short.
+      if (i > 0 && i === all.length - 1 && part.length <= 3) return part.toUpperCase();
+      return part
+        .split(" ")
+        .map((word, k) => (k > 0 && SMALL.has(word) ? word : word.replace(/(^|-|['’(])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())))
+        .join(" ");
+    })
+    .join(", ");
+}
