@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { posts as FIRST_POSTS } from "@/content/blog/posts";
 import { requireAdmin } from "@/lib/auth";
 import { BACKUP_TABLES, type BackupRow, type BackupTable } from "@/lib/backup";
 import { IN_ALBUMS, type InAlbums } from "@/lib/restore";
@@ -107,6 +108,7 @@ async function makeFit(admin: Admin, table: BackupTable, rows: BackupRow[]): Pro
     }
   }
   if (table === "blog_posts") {
+    await clearFirstPosts(admin, rows);
     const taken = new Set<unknown>();
     for (const r of rows) {
       if (r.removed_at) continue;
@@ -117,6 +119,20 @@ async function makeFit(admin: Admin, table: BackupTable, rows: BackupRow[]): Pro
     }
   }
   return rows;
+}
+
+/** The SQL gives every new database the blog's first post. As long as nobody
+ *  has changed it there, it makes room for the one from the backup. */
+async function clearFirstPosts(admin: Admin, rows: BackupRow[]) {
+  for (const first of FIRST_POSTS) {
+    const own = rows.find((r) => r.slug === first.slug && !r.removed_at);
+    if (!own) continue;
+    const { data } = await admin.from("blog_posts").select("id,title,posted_on,created_at,updated_at").eq("slug", first.slug).is("removed_at", null).neq("id", own.id);
+    for (const p of data ?? []) {
+      const untouched = p.title === first.title && p.posted_on === first.date && p.created_at === p.updated_at;
+      if (untouched) await admin.from("blog_posts").delete().eq("id", p.id);
+    }
+  }
 }
 
 /** Adds the rows that aren't there. Returns what went wrong, if something did. */

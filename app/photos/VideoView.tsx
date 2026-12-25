@@ -14,10 +14,15 @@ export function VideoView({ src, cover, label, inSlideshow, onEnded }: { src: st
     const el = video.current;
     if (!inSlideshow || !el) return;
     el.muted = true;
+    let over = false;
     let late = 0;
-    // When it can't be played, the slideshow goes on after a moment.
-    el.play().catch(() => (late = window.setTimeout(next, 4000)));
+    // When it can't be played, the slideshow goes on after a moment. (Being
+    // stopped while it still loads looks the same from here.)
+    el.play().catch(() => {
+      if (!over) late = window.setTimeout(next, 4000);
+    });
     return () => {
+      over = true;
       window.clearTimeout(late);
       el.pause();
       el.muted = false;

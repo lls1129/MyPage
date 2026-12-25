@@ -24,7 +24,7 @@ type State =
   | { step: "choose"; error?: string }
   | { step: "busy"; what: string; share: number | null; note?: string }
   | { step: "list"; found: Found }
-  | { step: "done"; found: Found; count: number; failed: { name: string; error: string }[] };
+  | { step: "done"; backup: Backup; more: boolean; count: number; failed: { name: string; error: string }[] };
 
 /** Files on their way at the same time. */
 const AT_ONCE = 3;
@@ -62,24 +62,27 @@ export function Restore({ ready }: { ready: boolean }) {
       if (!list?.length) return;
       show({ step: "busy", what: "opening the backup…", share: null });
       const site = new URL(readSupabaseEnv().url!).origin;
-      const backup = await readBackup(await entriesOf(Array.from(list)), site);
-      show({ step: "busy", what: "comparing it with your site…", share: null });
-      const now = await loadData(signal);
-      const groups = missingFrom(backup, now);
-      const lost = await lostFiles(filesToLookFor(backup, now), signal, (share) =>
-        show({ step: "busy", what: "looking whether every picture is still there…", share })
-      );
-      if (lost.length) {
-        groups.unshift({
-          title: "lost files",
-          things: [{ key: LOST, name: `${lost.length === 1 ? "a file" : `${lost.length} files`} your site shows, but can’t find any more`, picture: null, seconds: null, rows: [], files: lost, joins: [], album: null }],
-        });
-      }
-      // Nobody deletes only the file on purpose; anything else may be gone
-      // because it was meant to be.
-      setChosen(new Set(lost.length ? [LOST] : []));
-      show({ step: "list", found: { backup, groups } });
+      await compare(await readBackup(await entriesOf(Array.from(list)), site), signal, show);
     });
+
+  async function compare(backup: Backup, signal: AbortSignal, show: (s: State) => void) {
+    show({ step: "busy", what: "comparing it with your site…", share: null });
+    const now = await loadData(signal);
+    const groups = missingFrom(backup, now);
+    const lost = await lostFiles(filesToLookFor(backup, now), signal, (share) =>
+      show({ step: "busy", what: "looking whether every picture is still there…", share })
+    );
+    if (lost.length) {
+      groups.unshift({
+        title: "lost files",
+        things: [{ key: LOST, name: `${lost.length === 1 ? "a file" : `${lost.length} files`} your site shows, but can’t find any more`, picture: null, seconds: null, rows: [], files: lost, joins: [], album: null }],
+      });
+    }
+    // Nobody deletes only the file on purpose; anything else may be gone
+    // because it was meant to be.
+    setChosen(new Set(lost.length ? [LOST] : []));
+    show({ step: "list", found: { backup, groups } });
+  }
 
   const bring = (found: Found) =>
     run(async (signal, show) => {
@@ -92,7 +95,8 @@ export function Restore({ ready }: { ready: boolean }) {
       setChosen(new Set());
       show({
         step: "done",
-        found: { ...found, groups: found.groups.map((g) => ({ ...g, things: g.things.filter((t) => !back.has(t.key)) })).filter((g) => g.things.length) },
+        backup: found.backup,
+        more: found.groups.some((g) => g.things.some((t) => !back.has(t.key))),
         count: back.size,
         failed: things.flatMap((t) => (failed.has(t.key) ? [{ name: t.name, error: failed.get(t.key)! }] : [])),
       });
@@ -180,8 +184,9 @@ export function Restore({ ready }: { ready: boolean }) {
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            {state.found.groups.length ? (
-              <button type="button" className={quiet} onClick={() => setState({ step: "list", found: state.found })}>
+            {state.more ? (
+              // (Compared anew: what came back may belong together with the rest.)
+              <button type="button" className={quiet} onClick={() => run((signal, show) => compare(state.backup, signal, show))}>
                 what else is missing
               </button>
             ) : null}

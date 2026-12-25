@@ -21,7 +21,7 @@ import {
 } from "@/lib/upload-utils";
 import { pinPositionAt } from "@/lib/pin-position";
 import { convertVideo, isVideoFile, MAX_SECONDS, type Clip, type VideoInfo } from "@/lib/video";
-import { signPhotoUpload, signVideoUpload, insertPhotoRow, type PhotoMetadata } from "./actions";
+import { forgetUpload, signPhotoUpload, signVideoUpload, insertPhotoRow, type PhotoMetadata } from "./actions";
 import { ClipEditor } from "./ClipEditor";
 import { createPin, linkPinPhotos } from "@/app/explore/admin-actions";
 import {
@@ -57,6 +57,20 @@ function composeTransform(
   if (flipped) parts.push("scaleX(-1)");
   if (parts.length === 0) return undefined;
   return { transform: parts.join(" ") };
+}
+
+function Failures({ list, className = "" }: { list: string[]; className?: string }) {
+  if (!list.length) return null;
+  return (
+    <div role="alert" className={`rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-[12px] text-amber-900 ${className}`}>
+      <p className="font-semibold">{list.length === 1 ? "one thing didn’t work:" : `${list.length} things didn’t work:`}</p>
+      <ul className="mt-1 list-disc pl-4 break-words">
+        {list.map((f, i) => (
+          <li key={i}>{f}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function UploadForm({
@@ -101,6 +115,8 @@ export function UploadForm({
   }, [pending]);
   const [stageNote, setStageNote] = useState<string>("");
   const [error, setError] = useState<string | null>(initialError ?? null);
+  // Files that didn't make it, and why.
+  const [failures, setFailures] = useState<string[]>([]);
   // Success state — list of items, one per successful upload. The
   // form is replaced by the success view as soon as the batch
   // finishes (or the first one succeeds for single-file uploads).
@@ -155,6 +171,7 @@ export function UploadForm({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setFailures([]);
     const formEl = e.currentTarget;
     const formData = new FormData(formEl);
     if (selectedFiles.length === 0) {
@@ -188,7 +205,9 @@ export function UploadForm({
     const pinsBySpot = new Map<string, { position: [number, number, number]; photoIds: string[] }>();
 
     const uploaded: SuccessItem[] = [];
-    let failed = 0;
+    // One bad file doesn't stop the others.
+    const fail = (what: string, err: unknown) =>
+      setFailures((list) => [...list, `${what}: ${err instanceof Error ? err.message : String(err)}`]);
     try {
       for (let i = 0; i < selectedFiles.length; i++) {
         const { file, previewUrl } = selectedFiles[i];
@@ -196,6 +215,8 @@ export function UploadForm({
           selectedFiles.length === 1
             ? ""
             : ` (${i + 1}/${selectedFiles.length})`;
+        let picture: string | null = null;
+        let film: PhotoMetadata["film"] = null;
         try {
           setStageNote(`reading file…${labelN}`);
           const chosen = clips.get(file);
@@ -215,18 +236,20 @@ export function UploadForm({
               : await readImageDimensions(upFile as File));
 
           setStageNote(`signing…${labelN}`);
-          const sign = await signPhotoUpload(video ? "jpg" : extension((upFile as File).name));
-          if (!sign.ok) throw new Error(sign.error);
-
-          setStageNote(`uploading…${labelN}`);
-          await sendToStorage(BUCKET, sign, upFile);
-          let film: PhotoMetadata["film"] = null;
+          // (The film goes first. It takes longest, so that's where a
+          // connection breaks off.)
           if (video) {
             const place = await signVideoUpload();
             if (!place.ok) throw new Error(place.error);
             await sendBigFile("videos", place, video.film, (done) => setStageNote(`uploading… ${Math.round(done * 100)}%${labelN}`), signal);
             film = { path: place.path, url: place.publicUrl, seconds: video.seconds };
           }
+          const sign = await signPhotoUpload(video ? "jpg" : extension((upFile as File).name));
+          if (!sign.ok) throw new Error(sign.error);
+
+          setStageNote(`uploading…${labelN}`);
+          await sendToStorage(BUCKET, sign, upFile);
+          picture = sign.publicUrl;
 
           setStageNote(`saving metadata…${labelN}`);
           // Shared caption only applies to the first file when
@@ -293,18 +316,9 @@ export function UploadForm({
             crop_h: 1,
           });
         } catch (err) {
+          if (picture || film) await forgetUpload(picture, film?.url ?? null).catch(() => {});
           if (signal.aborted) return;
-          failed += 1;
-          // Track the first failure to surface inline; continue with
-          // remaining files so a single bad upload doesn't abort the
-          // whole batch.
-          if (!error) {
-            setError(
-              `${file.name}: ${
-                err instanceof Error ? err.message : String(err)
-              }`
-            );
-          }
+          fail(file.name, err);
         }
       }
       // Diary pins for photos that carried GPS (one per spot).
@@ -313,9 +327,9 @@ export function UploadForm({
         try {
           const pin = await createPin({ body: "earth", type: "diary", position: spot.position });
           if (pin.ok) await linkPinPhotos(pin.id, spot.photoIds);
-          else if (!error) setError(`pin: ${pin.error}`);
+          else fail("pin", pin.error);
         } catch (err) {
-          if (!error) setError(`pin: ${err instanceof Error ? err.message : String(err)}`);
+          fail("pin", err);
         }
       }
       if (uploaded.length > 0) {
@@ -324,9 +338,6 @@ export function UploadForm({
         setJustUploadedList(uploaded);
         setUploadedAsBatch(selectedFiles.length > 1);
         router.refresh();
-      }
-      if (uploaded.length === 0 && failed > 0 && !error) {
-        setError("All uploads failed. Check file types and try again.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -342,6 +353,7 @@ export function UploadForm({
     setTagList([]);
     setTagDraft("");
     setError(null);
+    setFailures([]);
     setJustUploadedList([]);
     setUploadedAsBatch(false);
     if (fileInput.current) fileInput.current.value = "";
@@ -355,35 +367,41 @@ export function UploadForm({
   // back to the single-card layout mid-edit would feel jarring.
   if (justUploadedList.length === 1 && !uploadedAsBatch) {
     return (
-      <UploadSuccessCard
-        item={justUploadedList[0]}
-        albums={albums}
-        existingTags={existingTags}
-        notice={deleteNotice}
-        onDismissNotice={() => setDeleteNotice(null)}
-        onUpdate={(next) => setJustUploadedList([next])}
-        onDeleted={(info) => {
-          setDeleteNotice(info);
-          resetForAnother();
-        }}
-        onResetForAnother={resetForAnother}
-        undoable={undoable}
-      />
+      <>
+        <Failures list={failures} className="mt-6" />
+        <UploadSuccessCard
+          item={justUploadedList[0]}
+          albums={albums}
+          existingTags={existingTags}
+          notice={deleteNotice}
+          onDismissNotice={() => setDeleteNotice(null)}
+          onUpdate={(next) => setJustUploadedList([next])}
+          onDeleted={(info) => {
+            setDeleteNotice(info);
+            resetForAnother();
+          }}
+          onResetForAnother={resetForAnother}
+          undoable={undoable}
+        />
+      </>
     );
   }
   if (justUploadedList.length > 0) {
     return (
-      <UploadSuccessGrid
-        items={justUploadedList}
-        albums={albums}
-        existingTags={existingTags}
-        notice={deleteNotice}
-        onDismissNotice={() => setDeleteNotice(null)}
-        onSetNotice={(info) => setDeleteNotice(info)}
-        onUpdate={(next) => setJustUploadedList(next)}
-        onResetForAnother={resetForAnother}
-        undoable={undoable}
-      />
+      <>
+        <Failures list={failures} className="mt-6" />
+        <UploadSuccessGrid
+          items={justUploadedList}
+          albums={albums}
+          existingTags={existingTags}
+          notice={deleteNotice}
+          onDismissNotice={() => setDeleteNotice(null)}
+          onSetNotice={(info) => setDeleteNotice(info)}
+          onUpdate={(next) => setJustUploadedList(next)}
+          onResetForAnother={resetForAnother}
+          undoable={undoable}
+        />
+      </>
     );
   }
 
@@ -609,8 +627,9 @@ export function UploadForm({
       </div>
 
       {error ? (
-        <p className="text-xs text-pink-600 font-semibold">{error}</p>
+        <p role="alert" className="text-xs text-pink-600 font-semibold">{error}</p>
       ) : null}
+      <Failures list={failures} />
 
       <div className="flex items-center gap-3 flex-wrap">
         <button

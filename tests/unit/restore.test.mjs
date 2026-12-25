@@ -50,6 +50,14 @@ test("things come with their files and edits", async () => {
   assert.deepEqual(a.rows.map((r) => [r.table, r.row.id, r.row.rendered_key]), [["photos", "a", undefined], ["edit_versions", "v1", "k1"], ["edit_versions", "v2", null]]);
 });
 
+test("a finished picture the backup doesn't have is made again, not missed", async () => {
+  const row = photo("a", { rendered_url: at("photos/rendered/photo/a/1.jpg"), rendered_key: "k", rendered_w: 5, rendered_h: 5 });
+  const backup = await readBackup(pack({ photos: [row] }, ["photos/a.jpg"]), SITE);
+  const [{ things: [a] }] = missingFrom(backup, { photos: [] });
+  assert.deepEqual(a.rows[0].row, { ...row, rendered_url: null, rendered_key: null, rendered_w: null, rendered_h: null });
+  assert.equal(a.picture, at("photos/a.jpg"));
+});
+
 test("an album knows what was in it, and a photo which album it's from", async () => {
   const data = {
     albums: [{ id: "cats", name: "Cats" }, { id: "old", name: "Old" }],

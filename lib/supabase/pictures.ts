@@ -115,6 +115,12 @@ async function removeUnusedFilms(admin: Admin, urls: string[]) {
   }
 }
 
+/** Files that were uploaded for a photo that then didn't come about. */
+export async function forgetFiles(admin: Admin, picture: string | null, film: string | null) {
+  if (film) await removeUnusedFilms(admin, [film]);
+  if (picture && !(await filesStillInUse(admin, [picture], { table: "photos", ids: [] })).has(picture)) await removeUploadedFile(admin, picture);
+}
+
 /** Delete an uploaded file by its public address. Addresses outside this
  *  site's storage (sample pictures) are left alone. */
 export async function removeUploadedFile(admin: Admin, url: string) {

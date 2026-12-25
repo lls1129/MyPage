@@ -2,9 +2,11 @@
 // The practice clip (tests/support/files/clip.mp4) is five seconds long and
 // says it was filmed at 12.3456, 65.4321 on May 4, 2026.
 
+import fs from "node:fs";
 import path from "node:path";
 import { byText } from "../support/browser.mjs";
 import { eventually } from "../support/patience.mjs";
+import { OUTPUT } from "../support/site.mjs";
 
 const CLIP = path.resolve(import.meta.dirname, "../support/files/clip.mp4");
 const LENGTH = "document.querySelector('[data-testid=clip-length]')?.textContent";
@@ -35,6 +37,7 @@ export default async function ({ site, tab, check, db, backend, shot }) {
   const film = fileOf(row?.video_url);
   const still = fileOf(row?.image_url);
   check("the film is an MP4", film?.type === "video/mp4" && film.body.subarray(4, 8).toString() === "ftyp", film?.type);
+  check("with its sound, in the format that plays everywhere", film?.body.includes("mp4a") && !film.body.includes("Opus"));
   check("that no longer says where it was filmed", film && !/12\.34|065\.4|ISO6709|2026-05/.test(film.body.toString("latin1")));
   check("the still is a picture of the same size", still?.body[0] === 0xff && row.width === 320 && row.height === 180, [row?.width, row?.height]);
 
@@ -61,6 +64,15 @@ export default async function ({ site, tab, check, db, backend, shot }) {
   check("in a slideshow it plays without sound and then goes on", (await v.until("document.querySelector('[role=dialog] video')?.muted&&!document.querySelector('[role=dialog] video').paused")) && (await v.until("!document.querySelector('[role=dialog] video')", 15000)));
   check("no errors while watching", !v.problems.length, v.problems.slice(0, 3));
 
+  // Stopped while the video still loads: play() then fails, a little late.
+  await v.click(byText("pause", "[role=dialog] button"));
+  await v.key("ArrowLeft");
+  await v.until("document.querySelector('[role=dialog] video')");
+  await v.evaluate("HTMLMediaElement.prototype.play=function(){return new Promise((_,no)=>{this.pause=()=>no(new DOMException('stopped','AbortError'))})}");
+  await v.click(byText("▶ slideshow", "[role=dialog] button"));
+  await v.click(byText("pause", "[role=dialog] button"));
+  const stopped = Date.now();
+
   // two versions share one film
   await p.goto(`${site}/photos`);
   check("a video isn't rotated or moved to the astrophotos", !(await p.evaluate(`!!${tile}.querySelector('[aria-label="rotate left"]')`)));
@@ -76,6 +88,45 @@ export default async function ({ site, tab, check, db, backend, shot }) {
   };
   check("deleting one for good keeps the film for the other", (await forever(row.id)) && !!fileOf(row.video_url));
   check("deleting the last one takes the film along", (await forever(twin.id)) && (await eventually(() => !fileOf(row.video_url))));
+
+  check("a slideshow that was stopped doesn't jump on", (await new Promise((ok) => setTimeout(ok, Math.max(0, stopped + 4600 - Date.now()))), await v.evaluate("!!document.querySelector('[role=dialog] video')")));
+
+  // A browser that can't make this sound, and a connection that breaks off.
+  const again = async (file, prepare = "0") => {
+    await p.goto(`${site}/admin/photos/upload`);
+    await p.evaluate(prepare);
+    await p.attach("#file", [file]);
+    await p.until(`${LENGTH}?.includes('of 0:05')`, 20000);
+    await p.click(SEND);
+  };
+  const alert = "[...document.querySelectorAll('form p,[role=alert]')].map(e=>e.textContent).join(' ')";
+  const stored = () => [...backend.files.keys()].filter((k) => !k.includes("rendered/")).sort().join();
+  await again(CLIP, "(()=>{const o=AudioEncoder.isConfigSupported;AudioEncoder.isConfigSupported=async c=>/^mp4a/.test(c.codec)?{supported:false,config:c}:o.call(AudioEncoder,c);return 0})()");
+  const plain = await eventually(async () => (await videos())[0], 40000);
+  check("where the sound can't be made, it's taken over as it is", fileOf(plain?.video_url)?.body.includes("mp4a") && !fileOf(plain.video_url).body.includes("Opus"));
+  const strange = path.join(OUTPUT, "strange-sound.mp4");
+  const bytes = fs.readFileSync(CLIP);
+  for (const box of ["mp4a", "esds"]) bytes.write("zzzz", bytes.indexOf(box), "latin1");
+  fs.writeFileSync(strange, bytes);
+  const full = stored();
+  await again(strange);
+  check("a video never loses its sound without a word", await p.until(`${alert}.includes('can’t read the sound')`, 20000), await p.evaluate(alert));
+  p.problems.length = 0;
+  for (const [bucket, what] of [["videos", "film"], ["photos", "still"]]) {
+    await p.block(`*/upload/sign/${bucket}/*`);
+    await again(CLIP);
+    check(`when the ${what} doesn't arrive, that is said`, await p.until(`/${bucket === "videos" ? "connection broke off" : "clip.mp4: "}/.test(${alert})`, 40000), await p.evaluate(alert));
+    check("and nothing stays behind", (await eventually(() => stored() === full)) && (await videos()).length === 1, stored());
+    await p.block();
+  }
+  await p.goto(`${site}/admin/photos/upload`);
+  await p.attach("#file", [strange, CLIP]);
+  await p.until("document.querySelectorAll('[data-testid=clip] canvas').length===18", 20000);
+  await p.click(SEND);
+  check("one that fails doesn't stop the others", !!(await eventually(async () => (await videos()).length === 2, 40000)));
+  check("and is named next to those that arrived", await p.until("document.querySelector('[role=alert]')?.textContent.includes('strange-sound.mp4: this browser can’t read the sound')"), await p.evaluate("document.querySelector('[role=alert]')?.textContent"));
+  await shot(p, "one-failed");
+  p.problems.length = 0; // (the browser reports what was cut off on purpose)
 
   // files that aren't what they seem
   await p.goto(`${site}/admin/photos/upload`);

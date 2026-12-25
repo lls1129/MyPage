@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth";
+import { forgetFiles } from "@/lib/supabase/pictures";
 
 const BUCKET = "photos";
 const VIDEOS = "videos";
@@ -41,6 +42,12 @@ export async function signVideoUpload(): Promise<SignedUploadResult> {
   const { data, error } = await storage.createSignedUploadUrl(path);
   if (error) return { ok: false, error: error.message };
   return { ok: true, path, token: data.token, publicUrl: storage.getPublicUrl(path).data.publicUrl };
+}
+
+/** The upload broke off: what has already arrived shouldn't stay behind. */
+export async function forgetUpload(picture: string | null, film: string | null): Promise<void> {
+  await requireAdmin();
+  await forgetFiles(createAdminClient(), picture, film);
 }
 
 export type PhotoMetadata = {

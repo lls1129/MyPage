@@ -122,21 +122,22 @@ export function missingFrom({ data, files }: Backup, now: BackupData): Group[] {
     IN_ALBUMS.map((table) => [table, new Set((now[table] ?? []).filter((r) => r.album_id === null).map((r) => r.id))])
   );
 
+  // A finished picture the backup doesn't have: the site makes it again, as
+  // long as the row doesn't claim to have one.
+  const fresh = (r: BackupRow): BackupRow =>
+    !r.rendered_url || files.has(address(r.rendered_url)) ? r : { ...r, rendered_url: null, rendered_key: null, rendered_w: null, rendered_h: null };
+
   const things = ({ table, versions: kind, about }: (typeof KINDS)[number], late: boolean): Thing[] =>
     gone(table)
       .filter((r) => !!r.removed_at === late)
       .map((row) => {
         const id = String(row[BACKUP_TABLES[table]]);
         // (Whoever brings back a deleted thing wants to see it.)
-        const rows: Thing["rows"] = [{ table, row: late ? { ...row, removed_at: null } : row }];
-        // Its earlier edits come along. Their finished pictures aren't in the
-        // backup, but the site can make them again.
+        const rows: Thing["rows"] = [{ table, row: fresh(late ? { ...row, removed_at: null } : row) }];
+        // Its earlier edits come along. (Their finished pictures are never in
+        // the backup.)
         for (const v of versions) {
-          if (!kind || v.target_kind !== kind || v.target_id !== id) continue;
-          rows.push({
-            table: "edit_versions",
-            row: files.has(address(v.rendered_url)) ? v : { ...v, rendered_url: null, rendered_key: null, rendered_w: null, rendered_h: null },
-          });
+          if (kind && v.target_kind === kind && v.target_id === id) rows.push({ table: "edit_versions", row: fresh(v) });
         }
         const { name, pictures = [] } = about(row);
         const joins = table !== "albums" ? [] : IN_ALBUMS.map((t) => ({

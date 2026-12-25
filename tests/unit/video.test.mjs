@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { clipTime } from "../../lib/clock.ts";
 import { filesIn } from "../../lib/backup.ts";
-import { MAX_SECONDS, placeOf, planFor, takenAtOf } from "../../lib/video.ts";
+import { MAX_SECONDS, goodAsIs, placeOf, planFor, takenAtOf } from "../../lib/video.ts";
 
 const bytes = (plan, seconds) => ((plan.bits + 128_000) * seconds) / 8;
 
@@ -23,6 +23,22 @@ test("a converted video always fits into 50 MB", () => {
 test("long ones get smaller rather than blurry", () => {
   assert.deepEqual([30, 180, 290].map((s) => planFor(s, 3840, 2160).width), [1920, 1280, 960]);
   assert.ok(planFor(290, 3840, 2160).bits > 1_000_000);
+});
+
+test("a film is only kept as it is when it plays everywhere and fits", () => {
+  const film = { kind: "avc1.640028", bits: 3_000_000, sound: 128_000, width: 1280, bright: false };
+  const keeps = (more = {}, clip = { start: 0, end: 60, still: 1 }, [w, h] = [1280, 720]) => goodAsIs({ ...film, ...more }, clip, planFor(clip.end - clip.start, w, h));
+  assert.equal(keeps(), true);
+  assert.equal(keeps({ kind: "hvc1.1.6.L93.B0" }), false, "an iPhone's own format");
+  assert.equal(keeps({ kind: "avc1.7a0028" }), false, "H.264 as only big cameras write it");
+  assert.equal(keeps({ bright: true }), false);
+  assert.equal(keeps({ bits: 9_000_000 }), false, "much bigger than it needs to be");
+  assert.equal(keeps({}, { start: 5, end: 60, still: 6 }), false, "cut at the beginning");
+  assert.equal(keeps({ width: 3840 }, undefined, [3840, 2160]), false, "too large");
+  // Five minutes at 1.4 Mbit/s are more than 50 MB together with the sound.
+  const long = { start: 0, end: 300, still: 1 };
+  assert.equal(keeps({ bits: 1_400_000, width: 960 }, long, [960, 540]), false);
+  assert.equal(keeps({ bits: 1_000_000, width: 960 }, long, [960, 540]), true);
 });
 
 test("the place a phone writes into a video", () => {

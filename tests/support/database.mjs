@@ -30,9 +30,10 @@ export async function createDatabase({ upTo = Infinity } = {}) {
       grant all on tables to anon, authenticated, service_role;
     create schema storage;
     create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
-    insert into storage.buckets (id, name, public) values ('photos', 'photos', true), ('astrophotos', 'astrophotos', true);
   `);
   await migrate(db, { upTo });
+  // Before 0036 made them, these were made by hand.
+  if (upTo < 36) await db.exec("insert into storage.buckets (id, name, public) values ('photos', 'photos', true), ('astrophotos', 'astrophotos', true)");
   return db;
 }
 

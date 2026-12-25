@@ -223,6 +223,8 @@ async function placing(ctx) {
   await p.fill(FIELD, "kyoto");
   await p.click(byText("find", "[data-testid=place-search] button"));
   await p.until(`!!${found("Kyoto Tower")}`);
+  const signs = "[...document.querySelectorAll('[data-testid=place-search] li button')].map(b=>(b.querySelector('svg')?'':'no sign: ')+b.textContent.trim())";
+  check("what is found starts with its name, behind a little sign", await p.evaluate(`${signs}.every(t=>!/^(no sign|earth|moon|place)/.test(t))`), await p.evaluate(signs));
   await shot(p, "place-found");
   await p.click(found("Kyoto Japan"));
   check("photos get a pin at the place that was typed", await eventually(async () => (await at("Kyoto"))[0]?.photo_ids.join() === [one, two].join()), await at("Kyoto"));

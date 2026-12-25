@@ -3,11 +3,13 @@
 // browsers can't play, the free Supabase plan takes no file over 50 MB, and a
 // video straight from a phone also says where it was filmed.
 
-import type { ConversionVideoOptions, Input, InputVideoTrack } from "mediabunny";
+import type { ConversionAudioOptions, ConversionVideoOptions, Input, InputAudioTrack, InputVideoTrack } from "mediabunny";
 
 /** The longest part of a video that still looks good within MAX_BYTES. */
 export const MAX_SECONDS = 300;
 const MAX_BYTES = 47_000_000;
+/** What may really come out: encoders take the wanted size as a suggestion. */
+const TOO_BIG = MAX_BYTES * 1.04;
 const SOUND_BITS = 128_000;
 
 /** Seconds from the start of the original: the part to keep, and the moment
@@ -34,8 +36,8 @@ export function isVideoFile(file: File): boolean {
 }
 
 /** What a file becomes: as sharp as fits, never larger than it was. */
-export function planFor(seconds: number, width: number, height: number): { width: number; height: number; bits: number } {
-  const room = (MAX_BYTES * 8 * 0.96) / Math.max(1, seconds) - SOUND_BITS;
+export function planFor(seconds: number, width: number, height: number, sound = SOUND_BITS): { width: number; height: number; bits: number } {
+  const room = (MAX_BYTES * 8 * 0.96) / Math.max(1, seconds) - sound;
   const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
   for (const side of [1920, 1280, 960]) {
     const scale = Math.min(1, side / Math.max(width, height));
@@ -45,6 +47,21 @@ export function planFor(seconds: number, width: number, height: number): { width
     }
   }
   throw new Error("unreachable");
+}
+
+/** Is a film good as it is? Then only the notes in the file are left out.
+ *  `kind` is its exact format: "avc1.640028" plays everywhere, "avc1.7a…" and
+ *  the like (from big cameras) only in some programs. */
+export function goodAsIs(film: { kind: string; bits: number; sound: number; width: number; bright: boolean }, clip: Clip, plan: { width: number; bits: number }): boolean {
+  const bytes = ((film.bits + film.sound) * (clip.end - clip.start)) / 8;
+  return (
+    /^avc[13]\.(42|4d|58|64)/i.test(film.kind) &&
+    !film.bright &&
+    film.width <= plan.width + 1 &&
+    clip.start < 0.05 &&
+    film.bits < plan.bits * 1.4 &&
+    bytes < MAX_BYTES
+  );
 }
 
 type Raw = Record<string, unknown>;
@@ -111,31 +128,47 @@ export async function openVideo(file: File) {
   };
 }
 
+/** The sound that belongs to a film: the main track, or the first one that
+ *  can be read. (Newer iPhones write a second one that only Apple reads.) */
+async function soundOf(input: Input): Promise<InputAudioTrack | null> {
+  const main = await input.getPrimaryAudioTrack();
+  if (!main) return null;
+  for (const track of [main, ...(await input.getAudioTracks())]) {
+    if ((await track.getCodec()) === "aac" || (await track.canDecode())) return track;
+  }
+  throw new VideoProblem("this browser can’t read the sound of this video. try Safari or Chrome on a Mac or iPhone, or export it as MP4 first.");
+}
+
 /** The chosen part of a file, ready to upload, and its still. */
 export async function convertVideo(file: File, clip: Clip, onProgress: (share: number) => void, signal?: AbortSignal): Promise<ReadyVideo> {
   const m = await library();
   const { input, track } = await read(file);
   try {
     const first = Math.max(0, await track.getFirstTimestamp());
-    const seconds = clip.end - clip.start;
-    const plan = planFor(seconds, await track.getDisplayWidth(), await track.getDisplayHeight());
+    const [width, height] = [await track.getDisplayWidth(), await track.getDisplayHeight()];
     const { averageBitrate, averagePacketRate: rate } = await track.computePacketStats(240);
     const bright = await track.hasHighDynamicRange();
-    const same = plan.width >= (await track.getDisplayWidth()) - 1;
-    // Good as it is: only the notes in the file are left out.
-    const keep = (await track.getCodec()) === "avc" && same && !bright && clip.start < 0.05 && averageBitrate < plan.bits * 1.4;
-    if (!keep && !(await track.canDecode())) {
-      throw new VideoProblem("this browser can’t read this kind of video. try Safari or Chrome on a Mac or iPhone, or export it as MP4 first.");
-    }
-    const aac = await m.canEncodeAudio("aac");
-    const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 1;
 
-    const convert = async (bits: number) => {
+    // AAC is the sound that plays everywhere. Not every browser can make it,
+    // but where the video has it already, it only needs to be copied.
+    const sound = await soundOf(input);
+    const hasAac = (await sound?.getCodec()) === "aac";
+    const makesAac = await m.canEncodeAudio("aac");
+    if (sound && !hasAac && !makesAac) throw new VideoProblem("this browser can’t convert the sound of this video. try Chrome or Safari.");
+    const soundBits = !sound ? 0 : hasAac ? (await sound.computePacketStats(240)).averageBitrate : SOUND_BITS;
+
+    const plan = planFor(clip.end - clip.start, width, height, hasAac && !makesAac ? soundBits : SOUND_BITS);
+    const kind = (await track.getDecoderConfig())?.codec ?? "";
+
+    const convert = async (bits: number, asIs: boolean) => {
       const quality = new m.Quality({ bitrate: bits });
-      if (!keep && !(await m.canEncodeVideo("avc", { width: plan.width, height: plan.height, quality }))) {
+      if (!asIs && !(await track.canDecode())) {
+        throw new VideoProblem("this browser can’t read this kind of video. try Safari or Chrome on a Mac or iPhone, or export it as MP4 first.");
+      }
+      if (!asIs && !(await m.canEncodeVideo("avc", { width: plan.width, height: plan.height, quality }))) {
         throw new VideoProblem("this browser can’t convert videos. try Chrome or Safari.");
       }
-      const video: ConversionVideoOptions = keep
+      const video: ConversionVideoOptions = asIs
         ? { codec: "avc" }
         : {
             codec: "avc",
@@ -149,19 +182,25 @@ export async function convertVideo(file: File, clip: Clip, onProgress: (share: n
             ...(rate > 31 ? { frameRate: 30 } : {}),
             ...(bright ? { process: calmer(plan.width, plan.height) } : {}),
           };
+      const audio: ConversionAudioOptions =
+        hasAac && (asIs || !makesAac)
+          ? { codec: "aac" }
+          : { codec: "aac", quality: new m.Quality({ bitrate: SOUND_BITS }), ...(((await sound?.getNumberOfChannels()) ?? 1) > 2 ? { numberOfChannels: 2 } : {}) };
       const output = new m.Output({ format: new m.Mp4OutputFormat({ fastStart: "in-memory" }), target: new m.BufferTarget() });
       const conversion = await m.Conversion.init({
         input,
         output,
-        tracks: "primary",
-        video,
-        audio: { codec: aac ? "aac" : "opus", ...(channels > 2 ? { numberOfChannels: 2 } : {}), ...(keep ? {} : { quality: new m.Quality({ bitrate: SOUND_BITS }) }) },
+        tracks: "all",
+        video: (t) => (t === track ? video : { discard: true }),
+        audio: (t) => (t === sound ? audio : { discard: true }),
         trim: { start: first + clip.start, end: first + clip.end },
         // Nothing about the place, the phone or the day.
         tags: { creationTime: null },
         showWarnings: false,
       });
-      if (!conversion.isValid) throw new VideoProblem("this video can’t be converted in this browser. try Chrome or Safari.");
+      if (!conversion.isValid || conversion.discardedTracks.some((d) => d.track === track || d.track === sound)) {
+        throw new VideoProblem("this video can’t be converted in this browser. try Chrome or Safari.");
+      }
       conversion.onProgress = (share) => onProgress(Math.min(1, share));
       const stop = () => void conversion.cancel();
       signal?.addEventListener("abort", stop, { once: true });
@@ -173,11 +212,17 @@ export async function convertVideo(file: File, clip: Clip, onProgress: (share: n
       return output.target.buffer!;
     };
 
-    signal?.throwIfAborted();
-    let film = await convert(plan.bits);
-    // Encoders take the wanted size as a suggestion.
-    if (film.byteLength > MAX_BYTES * 1.04 && !keep) film = await convert(Math.round((plan.bits * 0.85 * MAX_BYTES) / film.byteLength));
-    if (film.byteLength > MAX_BYTES * 1.04) throw new VideoProblem("this part is too big to store. choose a shorter one.");
+    let asIs = goodAsIs({ kind, bits: averageBitrate, sound: soundBits, width, bright }, clip, plan);
+    let bits = plan.bits;
+    let film: ArrayBuffer;
+    for (let attempt = 1; ; attempt++) {
+      signal?.throwIfAborted();
+      film = await convert(bits, asIs);
+      if (film.byteLength <= TOO_BIG) break;
+      if (attempt === 3) throw new VideoProblem("this part is too big to store. choose a shorter one.");
+      if (!asIs) bits = Math.round((bits * 0.85 * MAX_BYTES) / film.byteLength);
+      asIs = false; // (only its beginning was measured)
+    }
     const blob = new Blob([film], { type: "video/mp4" });
     return { film: blob, ...(await stillOf(blob, clip.still - clip.start)) };
   } finally {

@@ -6,6 +6,7 @@ import path from "node:path";
 import { downloadZip } from "client-zip";
 import { byText } from "../support/browser.mjs";
 import { ids } from "../support/content.mjs";
+import { createDatabase } from "../support/database.mjs";
 import { eventually } from "../support/patience.mjs";
 import { OUTPUT } from "../support/site.mjs";
 
@@ -47,6 +48,7 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   // Something of everything, all pictures finished, and a backup of it.
   await db.query("update photos set removed_at = '2026-12-01' where id = $1", [ids.photo(6)]);
   await db.query("insert into app_settings (key, value) values ('photos_album_order', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify([ids.albums.travels, ids.albums.cats])]);
+  await db.query("update blog_posts set body = body || ' (and something added later)', updated_at = now() where slug = 'staying-soft'");
   const p = await tab({ as: "admin", width: 1000, height: 1100 });
   await p.goto(`${site}/admin/deleted`);
   await p.until("!document.body.textContent.includes('updating pictures')&&document.readyState==='complete'");
@@ -101,12 +103,21 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await p.evaluate("document.querySelector('[data-group=photos]').scrollIntoView()");
   await shot(p, "list");
 
-  // One photo, with the album it was in.
+  // One photo. The album it was in is brought back later.
   await p.click(tick("photos", "from “Cats”"));
   await p.click(button("bring the album back, too"));
+  check("it offers the album a photo was in", await p.evaluate(`${tick("albums", "Cats")}.checked`));
+  await p.click(tick("albums", "Cats"));
   await p.click(button("bring back"));
-  check("chosen things come back", await p.until(says("3 things are back on your site"), 20000), await p.evaluate(`${BOX}.textContent`));
+  check("chosen things come back", await p.until(says("2 things are back on your site"), 20000), await p.evaluate(`${BOX}.textContent`));
   await shot(p, "done");
+  check("a photo without its album is in none", (await one("photos", cat.id))?.album_id === null);
+  await p.click(button("what else is missing"));
+  await p.until("document.querySelector('[data-group=albums]')", 20000);
+  check("a second look knows what has come back", await p.evaluate("document.querySelector('[data-group=albums]').textContent.includes('4 photos go back into it')") && !(await groups(p)).photos.some((n) => n !== "Harbour"), await groups(p));
+  await p.click(tick("albums", "Cats"));
+  await p.click(button("bring back"));
+  await p.until(says("it’s back on your site"), 20000);
   const album = await one("albums", ids.albums.cats);
   check("the album gets another address, as its own is taken now", album?.name === "Cats" && album.slug === "cats-2" && (await one("albums", newer)).slug === "cats", album?.slug);
   check("the photo is what it was", JSON.stringify(await one("photos", cat.id)) === JSON.stringify(cat), await one("photos", cat.id));
@@ -116,6 +127,7 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
 
   // Without a connection.
   await p.click(button("what else is missing"));
+  await p.until("document.querySelector('[data-group=photos]')", 20000);
   await p.click(tick("photos", "Harbour"));
   await p.block("*/storage/v1/object/upload/*");
   await p.click(button("bring back"));
@@ -143,14 +155,17 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   check("so are its files", !different().length, different().slice(0, 5));
 
   await p.click(button("what else is missing"));
+  await p.until(tick(LATE, "photo:"), 20000);
   await p.click(tick(LATE, "photo:"));
   await p.click(button("bring back"));
   await p.until(says("it’s back on your site"), 20000);
   check("something that had been deleted before comes back visible", (await one("photos", ids.photo(6)))?.removed_at === null);
 
-  // The worst case.
+  // The worst case: a new project, with the first post its SQL puts there.
   await db.query(`truncate ${tables.join(", ")}`);
   backend.files.clear();
+  const [first] = (await (await createDatabase({ upTo: 33 })).query("select row_to_json(p)::text as j from blog_posts p")).rows;
+  await db.query("insert into blog_posts select * from json_populate_record(null::blog_posts, $1::json)", [first.j]);
   await p.goto(`${site}/admin/backup`);
   await p.attach(INPUT, [backup]);
   await p.until(button("choose everything"), 20000);

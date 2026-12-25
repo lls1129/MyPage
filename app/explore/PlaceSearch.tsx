@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { matcher } from "@/lib/match";
 import type { PinBody } from "@/lib/supabase/pins";
-import { findOnEarth, findOnMoon, kmBetween, type PinChoice, type Spot } from "./spots";
 import { Icon, type IconName } from "../components/Icon";
+import { findOnEarth, findOnMoon, kmBetween, type PinChoice, type Spot } from "./spots";
 
 const PLACEHOLDER = { both: "kyoto, tycho…", earth: "kyoto, yosemite…", moon: "tycho, sea of rains…" };
 
@@ -165,7 +165,7 @@ function Choice({
         onClick={onClick}
         className="flex w-full items-baseline gap-1.5 rounded-sm px-1.5 py-1 text-left text-[12px] font-semibold text-pink-800 hover:bg-pink-50 disabled:opacity-60"
       >
-        <span aria-hidden>{icon}</span>
+        <Icon name={icon} className="translate-y-[0.2em] text-pink-400" />
         <span className="min-w-0">
           {name} {about ? <span className="font-normal text-ink/60">{about}</span> : null}
         </span>

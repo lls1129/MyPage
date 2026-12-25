@@ -18,5 +18,11 @@ insert into storage.buckets (id, name, public, allowed_mime_types)
 values ('videos', 'videos', true, array['video/mp4'])
 on conflict (id) do nothing;
 
+-- The two for pictures were made by hand when the site was young. This is for
+-- a new project; where they exist, nothing happens.
+insert into storage.buckets (id, name, public)
+values ('photos', 'photos', true), ('astrophotos', 'astrophotos', true)
+on conflict (id) do nothing;
+
 -- Tell the API about the new columns right away.
 notify pgrst, 'reload schema';

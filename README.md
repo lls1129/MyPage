@@ -40,8 +40,8 @@ npm run dev                    # http://localhost:3000
 Pages detect a missing table and show a "run migration NNNN" hint
 instead of crashing. Optional seed data: `supabase/seed_*.sql`.
 
-**Storage:** three public buckets: `photos`, `astrophotos`, and `videos`,
-which `0036_videos.sql` makes by itself.
+**Storage:** three public buckets, `photos`, `astrophotos` and `videos`.
+`0036_videos.sql` makes those that aren't there.
 
 **Admin sign-in:** `/login` emails a 6-digit code (not a magic link —
 mail scanners pre-open links and burn them). The Supabase email
