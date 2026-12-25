@@ -2,6 +2,7 @@
 
 import type { PostMeta } from "@/content/blog/posts";
 import { slugify } from "./slug";
+import { parseTags as splitTags } from "./tags";
 
 /** Only drafts can be without a title. */
 export type Post = PostMeta & {
@@ -45,11 +46,7 @@ export function isAutoSlug(slug: string, title: string): boolean {
 
 /** "Soft, night sky ,soft" → ["soft", "night sky"] */
 export function parseTags(text: string): string[] {
-  const tags = text
-    .split(/[,，、\n]/)
-    .map((t) => t.trim().toLowerCase().slice(0, 40))
-    .filter(Boolean);
-  return Array.from(new Set(tags)).slice(0, 12);
+  return Array.from(new Set(splitTags(text).map((t) => t.slice(0, 40).trim()))).slice(0, 12);
 }
 
 /** Markdown → the words a reader sees. */

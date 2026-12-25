@@ -2,6 +2,9 @@ import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "../components/PageShell";
+import { finishedOf } from "@/lib/compose/finished";
+import { matcher } from "@/lib/match";
+import { listAlbums, withCovers, type AlbumWithCover } from "@/lib/supabase/albums";
 import { listPhotos, type Photo } from "@/lib/supabase/photos";
 import { listAstrophotos, type Astrophoto } from "@/lib/supabase/astrophotos";
 import { listMeals, listExternalMeals, type Meal } from "@/lib/supabase/meals";
@@ -20,22 +23,8 @@ export const dynamic = "force-dynamic";
 // Site-wide search behind the homepage "find a memory…" box. The
 // libraries are small (≈100 rows each), so this loads the PUBLIC lists
 // (RLS already hides hidden rows) and matches in memory: every word of
-// the query must appear somewhere in an item's text (case-insensitive,
-// accent-insensitive). No admin-only content is ever searched.
-
-function norm(s: string): string {
-  return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-}
-
-function matcher(q: string) {
-  const words = norm(q).split(/\s+/).filter(Boolean);
-  return (...fields: (string | null | undefined | string[])[]) => {
-    const hay = norm(
-      fields.flat().filter((f): f is string => typeof f === "string").join(" \u0001 ")
-    );
-    return words.length > 0 && words.every((w) => hay.includes(w));
-  };
-}
+// the query must appear somewhere in an item's text (lib/match.ts). No
+// admin-only content is ever searched.
 
 const MAX_PER_GROUP = 24;
 
@@ -44,6 +33,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
   const raw = typeof sp.q === "string" ? sp.q : Array.isArray(sp.q) ? sp.q[0] : "";
   const q = raw.trim().slice(0, 100);
 
+  let albums: AlbumWithCover[] = [];
   let photos: Photo[] = [];
   let astro: Astrophoto[] = [];
   let meals: Meal[] = [];
@@ -53,7 +43,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
   if (q) {
     const m = matcher(q);
-    const [pr, ar, mr, ext, pinr, petr, posts] = await Promise.all([
+    const [pr, ar, mr, ext, pinr, petr, posts, photoAlbums, astroAlbums] = await Promise.all([
       listPhotos(),
       listAstrophotos(),
       listMeals(),
@@ -61,7 +51,13 @@ export default async function SearchPage(props: PageProps<"/search">) {
       listPins(),
       listPets(),
       searchablePosts(),
+      listAlbums("photos"),
+      listAlbums("astrophotos"),
     ]);
+    albums = [
+      ...withCovers(photoAlbums.filter((a) => m(a.name)), pr.kind === "ok" ? pr.photos : []),
+      ...withCovers(astroAlbums.filter((a) => m(a.name)), ar.kind === "ok" ? ar.astrophotos : []),
+    ];
     photos = (pr.kind === "ok" ? pr.photos : []).filter((p) => m(p.caption, p.tags));
     astro = (ar.kind === "ok" ? ar.astrophotos : []).filter((a) =>
       m(a.object_name, a.caption, a.telescope, a.camera, a.location, a.processing)
@@ -77,7 +73,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
     blog = posts.filter((p) => m(p.title, p.excerpt, p.tags, p.body));
   }
 
-  const total = photos.length + astro.length + meals.length + pins.length + pets.length + blog.length;
+  const total = [albums, photos, astro, meals, pins, pets, blog].reduce((sum, list) => sum + list.length, 0);
 
   return (
     <PageShell>
@@ -110,11 +106,31 @@ export default async function SearchPage(props: PageProps<"/search">) {
           </p>
         ) : (
           <p className="text-sm text-ink/75 mt-3">
-            searches photo captions + tags, astrophotos, blog posts, meals,
-            pin notes and pets.
+            searches albums, photo captions + tags, astrophotos, blog posts,
+            meals, pin notes and pets.
           </p>
         )}
       </header>
+
+      {albums.length > 0 ? (
+        <Group title="albums" count={albums.length}>
+          <ul className="flex flex-col gap-2">
+            {albums.slice(0, MAX_PER_GROUP).map((a) => {
+              const [base, what] = a.kind === "photos" ? ["/photos/album", "photo"] : ["/astronomy/album", "astrophoto"];
+              return (
+                <li key={a.id}>
+                  <Row
+                    href={`${base}/${encodeURIComponent(a.slug)}`}
+                    title={a.name}
+                    meta={`${a.count} ${what}${a.count === 1 ? "" : "s"}`}
+                    thumb={finishedOf(a, a.cover_image_url)?.src}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </Group>
+      ) : null}
 
       {photos.length > 0 ? (
         <Group title="photos" count={photos.length}>

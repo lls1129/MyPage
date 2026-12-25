@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
 import { applyQuickEdit, makeCopy, requestRenderRepair } from "@/lib/compose/jobs";
@@ -23,6 +24,9 @@ import {
 import { setGridSort } from "../../admin/sort-actions";
 import type { GridSortMode } from "@/lib/supabase/settings";
 
+// Only the admin selects things, so visitors don't have to download it.
+const SelectionBar = dynamic(() => import("../../components/SelectionBar").then((m) => m.SelectionBar));
+
 const SORT_OPTIONS: { id: GridSortMode; label: string }[] = [
   { id: "uploaded", label: "uploaded" },
   { id: "taken", label: "taken" },
@@ -44,7 +48,6 @@ function sortAstrophotos(list: Astrophoto[], mode: GridSortMode): Astrophoto[] {
   }
   return out;
 }
-import { SelectionBar } from "../../components/SelectionBar";
 
 function quickDetail(p: Astrophoto): string {
   const parts: string[] = [];

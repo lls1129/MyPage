@@ -11,6 +11,7 @@ import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
 import { finishedOf } from "@/lib/compose/finished";
 import { linkPreview } from "@/lib/preview";
+import { countTags } from "@/lib/tags";
 import { PhotoGrid } from "../../photos/PhotoGrid";
 
 export const dynamic = "force-dynamic";
@@ -105,6 +106,7 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
           isAdmin={isAdmin}
           albums={allAlbums}
           albumId={album.id}
+          knownTags={isAdmin && result.kind === "ok" ? countTags(result.photos).map(([t]) => t) : undefined}
         />
       ) : (
         <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">

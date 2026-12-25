@@ -8,5 +8,7 @@ import dynamic from "next/dynamic";
  */
 export const Composer = dynamic(() => import("./Composer").then((m) => m.Composer), {
   ssr: false,
-  loading: () => <p className="py-16 text-center text-sm text-ink/60">loading the editor…</p>,
+  // About as tall as the editor, so that nothing around it moves (away from
+  // under somebody's finger) when it arrives.
+  loading: () => <p className="min-h-[860px] pt-16 text-center text-sm text-ink/60">loading the editor…</p>,
 });

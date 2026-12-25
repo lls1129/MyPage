@@ -12,6 +12,7 @@ import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
 import { countDeleted } from "@/lib/supabase/deleted";
 import { albumPreview, photoPreview } from "@/lib/preview";
+import { countTags } from "@/lib/tags";
 import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "../../PhotoGrid";
 import { PhotoAlbumPageAdminWrapper } from "./PhotoAlbumPageAdminWrapper";
@@ -86,6 +87,7 @@ export default async function PhotoAlbumPage(
           albumId={album.id}
           deletedCount={deletedCount}
           versions={versionsOf("photo", photos, allPhotos, allAlbums)}
+          knownTags={isAdmin ? countTags(allPhotos).map(([t]) => t) : undefined}
         />
       ) : (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">

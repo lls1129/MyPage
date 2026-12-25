@@ -70,6 +70,7 @@ async function albumSource(admin: Admin, album: Row): Promise<string | null> {
       .eq("album_id", album.id as string)
       .eq("hidden", false)
       .order("created_at", { ascending: false })
+      .order("id")
       .limit(1);
     return skipDeleted ? q.is("removed_at", null) : q;
   });
@@ -139,12 +140,13 @@ export async function loadAllTargets(admin: Admin): Promise<TargetState[]> {
   for (const r of astros ?? []) out.push(photoState("astrophoto", r, albumById.get(r.album_id as string) ?? null));
   // Auto-picked covers: newest non-hidden row per album, from the lists
   // we already have (same rule as withCovers).
-  const newest = new Map<string, { url: string; at: string }>();
+  const newest = new Map<string, { url: string; at: string; id: string }>();
   for (const r of [...(photos ?? []), ...(astros ?? [])]) {
     if (!r.album_id || r.hidden) continue;
     const cur = newest.get(r.album_id as string);
-    if (!cur || (r.created_at as string) > cur.at) {
-      newest.set(r.album_id as string, { url: r.image_url as string, at: r.created_at as string });
+    const [at, id] = [r.created_at as string, r.id as string];
+    if (!cur || at > cur.at || (at === cur.at && id < cur.id)) {
+      newest.set(r.album_id as string, { url: r.image_url as string, at, id });
     }
   }
   for (const a of albums ?? []) {

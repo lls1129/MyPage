@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { byText } from "../support/browser.mjs";
+import { ids } from "../support/content.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 import { picture, withCameraNotes } from "../support/pictures.mjs";
 import { previewOf } from "../support/preview.mjs";
@@ -25,7 +26,7 @@ const add = (db, p) => {
 };
 
 export default async function (ctx) {
-  await ctx.together(moved, writing, safety, twoPlaces, pictures, deleting, access, phone);
+  await ctx.together(moved, writing, safety, twoPlaces, pictures, fromTheSite, deleting, access, phone);
 }
 
 /** The post that used to be a file is still there, word for word. */
@@ -215,6 +216,50 @@ async function pictures({ site, check, tab, db, backend }) {
   check("deleting a post forever removes its pictures", (await eventually(() => !file(urls[1]))) && !(await post(db, "with-pictures")));
   check("except those another post still shows", !!file(urls[0]));
   check("no errors with pictures", !p.problems.length, p.problems.slice(0, 3));
+}
+
+/** Photos that are already on the site, copied into a post. */
+async function fromTheSite({ site, check, tab, db, backend, shot }) {
+  const add = async (caption, more = {}) => {
+    const row = { caption, created_at: "2020-01-01", ...more };
+    const keys = Object.keys(row);
+    return (await db.query(`insert into photos (image_url, ${keys}) select image_url || '?' || length($2), ${keys.map((_, i) => `$${i + 2}`)} from photos where id = $1 returning *`, [ids.photo(5), ...Object.values(row)])).rows[0];
+  };
+  await add("Pier [at] dawn", { tags: ["seaside"] });
+  const p = await tab({ as: "admin" });
+  await p.goto(`${site}/admin/blog/edit`);
+  await p.fill(TITLE, "From the site");
+  await p.fill(TEXT, "Look:");
+  // Cropped a moment ago, its finished picture may not be there yet.
+  const cropped = await add("Just cropped", { crop_x: 0.5, crop_y: 0.5, crop_w: 0.5, crop_h: 0.5 });
+
+  const BOX = "document.querySelector('[data-testid=photo-picker]')";
+  const names = `[...${BOX}.querySelectorAll('[data-pick]')].map(b=>b.getAttribute('aria-label'))`;
+  await p.click(tool("my photos"));
+  check("the photos of the site can be chosen", await p.until(`${names}.length>20`), await p.evaluate(`${BOX}?.textContent`));
+  check("astrophotos too", (await p.evaluate(names)).includes("Orion Nebula"));
+  check("hidden ones aren't offered, and it says so", !(await p.evaluate(names)).some((n) => /Only for me|secret|Blurry/.test(n)) && (await p.evaluate(`/not in this list: \\d+ hidden/.test(${BOX}.textContent)`)), await p.evaluate(names));
+  const tile = `${BOX}.querySelector('[data-pick="${cropped.id}"] img')`;
+  check("nor is what has just been cropped away", !(await p.evaluate(`${tile}&&decodeURIComponent(${tile}.src).includes(${JSON.stringify(cropped.image_url)})`)));
+  await p.type("SEASIDE");
+  check("the search field is ready, and finds tags", await p.until(`${names}.join()==='Pier [at] dawn'`), await p.evaluate(names));
+  await p.click(`${BOX}.querySelector('[data-pick]')`);
+  await p.fill(`${BOX}.querySelector('input')`, "cats sun");
+  check("and albums", await p.until(`${names}.join()==='Cat in the sun'`), await p.evaluate(names));
+  await p.click(`${BOX}.querySelector('[data-pick]')`);
+  await shot(p, "my-photos");
+  await p.click(byText("add 2 photos"));
+  const text = `${TEXT}.value`;
+  check("they come into the text with their captions, in the order they were chosen", await p.until(`/^Look:\\n\\n!\\[Pier at dawn\\]\\(\\S+\\/photos\\/blog\\/\\S+\\.png#480x640\\)\\n\\n!\\[Cat in the sun\\]\\(\\S+\\/photos\\/blog\\/\\S+\\.png#480x640\\)/.test(${text})`), await p.evaluate(text));
+  const copies = [...(await p.evaluate(text)).matchAll(/\/photos\/(blog\/\S+?)#/g)].map((m) => backend.files.get(`photos/${m[1]}`)?.body);
+  check("as files of their own", copies.length === 2 && copies[0].equals(backend.files.get("photos/photo-5.png").body) && copies[1].equals(backend.files.get("photos/photo-9.png").body));
+  check("the preview shows them", await p.until(`[...${PREVIEW}.querySelectorAll('img')].filter(i=>i.complete&&i.naturalWidth>0).length===2&&${PREVIEW}.textContent.includes('Pier at dawn')`));
+  check("the cursor is back in the text", !(await p.evaluate(`!!${BOX}`)) && (await p.evaluate(`document.activeElement===${TEXT}`)));
+  await p.click(tool("my photos"));
+  await p.until(BOX);
+  await p.key("Escape");
+  check("escape closes the window and changes nothing", (await p.until(`!${BOX}`)) && (await p.evaluate(`${text}.split('![').length`)) === 3);
+  check("no errors with photos from the site", !p.problems.length, p.problems.slice(0, 3));
 }
 
 async function deleting({ site, check, tab, db }) {

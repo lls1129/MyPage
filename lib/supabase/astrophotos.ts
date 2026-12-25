@@ -77,7 +77,8 @@ export async function listAstrophotos(): Promise<AstrophotosResult> {
       .from("astrophotos")
       .select("*")
       .order("taken_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id"); // same instant: always in the same order
     if (error) return classify(error);
     return { kind: "ok", astrophotos: ((data ?? []) as Astrophoto[]).filter(isLive) };
   } catch (e) {
@@ -93,7 +94,8 @@ export async function listAllAstrophotosAsAdmin(): Promise<AstrophotosResult> {
       .from("astrophotos")
       .select("*")
       .order("taken_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id"); // same instant: always in the same order
     if (error) return classify(error);
     return { kind: "ok", astrophotos: ((data ?? []) as Astrophoto[]).filter(isLive) };
   } catch (e) {
@@ -143,7 +145,8 @@ export async function listAstrophotoVersions(photo: Astrophoto, asAdmin: boolean
       .from("astrophotos")
       .select("*")
       .eq("image_url", photo.image_url)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id"); // same instant: always in the same order
     return ((data ?? []) as Astrophoto[]).filter(isLive);
   } catch {
     return [];

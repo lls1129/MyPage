@@ -74,4 +74,23 @@ async function flat({ site, tab, check, shot }) {
   check("no errors on the flat map", !p.problems.length, p.problems.slice(0, 3));
 }
 
-export default (ctx) => ctx.together(globe, pictureFails, flat);
+/** The admin links photos to a pin. */
+async function linking({ site, tab, check, db }) {
+  const pin = (await db.query("insert into pins (body, type, position_x, position_y, position_z, note, photo_ids) values ('earth', 'travel', 0.1, 0.99, 0.1, 'Pier', $1) returning id", [[ids.photo(10)]])).rows[0].id;
+  const p = await tab({ as: "admin" });
+  await p.goto(`${site}/explore?pin=${pin}`);
+  await p.click(byText("edit (1)"));
+  const BOX = "document.querySelector('[data-testid=photo-picker]')";
+  const chosen = `[...${BOX}.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.pick).join()`;
+  check("the photos already on a pin are marked", await p.until(`${chosen}==='${ids.photo(10)}'`), await p.evaluate(`${BOX}?.textContent`));
+  check("hidden ones can be chosen for pins", await p.evaluate(`!!${BOX}.querySelector('[data-pick="${ids.photo(15)}"]')`));
+  await p.click(`${BOX}.querySelector('[data-pick="${ids.photo(10)}"]')`);
+  await p.fill(`${BOX}.querySelector('input')`, "tea window");
+  await p.click(`${BOX}.querySelector('[data-pick="${ids.photo(1)}"]')`);
+  await p.click(byText("save 1", "[data-testid=photo-picker] button"));
+  check("and are saved", await eventually(async () => (await db.query("select photo_ids from pins where id = $1", [pin])).rows[0].photo_ids.join() === ids.photo(1)));
+  check("the window closes", await p.until(`!${BOX}`));
+  check("no errors while linking photos", !p.problems.length, p.problems.slice(0, 3));
+}
+
+export default (ctx) => ctx.together(globe, pictureFails, flat, linking);

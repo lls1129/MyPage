@@ -14,7 +14,6 @@ import {
   deletePin,
   clearPinsForBody,
   linkPinPhotos,
-  listPhotosForPicker,
   setExplorePinMode,
   setPinDisplayMode,
   setCardPhotoMode,
@@ -26,13 +25,16 @@ import type {
 } from "@/lib/supabase/settings";
 import { getPinFeed, type PinFeed } from "./feed-actions";
 import { FeedCard } from "./FeedCard";
-import { PhotoPicker } from "./PhotoPicker";
+import { photosForPins } from "../admin/picker-actions";
 import { Lightbox } from "../photos/Lightbox";
 import { useWikiThumbs, wikiThumbKey } from "./useWikiThumbs";
 import { TYPE_LABELS, TYPE_GLYPHS } from "./pin-style";
 import type { GlobePin } from "./GlobeScene";
 import { FlatMap } from "./FlatMap";
 import { latLonOf } from "@/lib/pin-position";
+
+// Only the admin links photos, so visitors don't have to download it.
+const PhotoPicker = dynamic(() => import("../components/PhotoPicker").then((m) => m.PhotoPicker));
 
 // three.js lives in its own chunk; the dark gradient behind it shows
 // while it loads. A flat map takes over where that can't work.
@@ -712,6 +714,9 @@ export function Explorer({
 
       {pickerOpen && selected ? (
         <PhotoPicker
+          title="link photos to pin"
+          action={(count) => `save ${count}`}
+          load={photosForPins}
           initialSelected={selectedPhotoIds}
           onClose={() => setPickerOpen(false)}
           onSave={handleSavePhotoLinks}

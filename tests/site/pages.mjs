@@ -1,5 +1,6 @@
 // Every public page opens without errors, and fits a phone's screen.
 
+import sharp from "sharp";
 import { ids } from "../support/content.mjs";
 import { sleep } from "../support/patience.mjs";
 
@@ -36,8 +37,26 @@ async function phone({ site, tab, check }) {
   check("phone: no errors", p.problems.length === 0, p.problems.slice(0, 4));
 }
 
+/** The flower in the tab, in bookmarks and on a phone's home screen. */
+async function icons({ site, check }) {
+  const get = async (address) => {
+    const r = await fetch(new URL(address, site));
+    return { ok: r.ok, type: r.headers.get("content-type") ?? "", body: Buffer.from(await r.arrayBuffer()) };
+  };
+  const page = await (await fetch(`${site}/blog`)).text();
+  const link = (what) => (new RegExp(`<link rel="${what}"[^>]*href="([^"]+)"`).exec(page) ?? [])[1];
+  check("pages name an icon", [...page.matchAll(/<link rel="icon"/g)].length === 2 && !!link("icon"));
+  const [tabIcon, old, phoneIcon, manifest] = await Promise.all([get("/icon.svg"), get("/favicon.ico"), get(link("apple-touch-icon")), get(link("manifest"))]);
+  check("the tab has it", tabIcon.ok && tabIcon.type.includes("svg") && old.ok && old.body.readUInt16LE(4) === 3, tabIcon.type);
+  const size = async (png) => sharp(png).stats().then(async (s) => `${(await sharp(png).metadata()).width} ${s.isOpaque}`);
+  check("a phone's home screen has it, without see-through parts", (await size(phoneIcon.body)) === "180 true");
+  const { name, icons } = JSON.parse(manifest.body.toString());
+  check("with the site's name", name === "my world" && icons.length === 3);
+  for (const icon of icons) check(`${icon.purpose ?? "any"} ${icon.sizes}`, `${(await size((await get(icon.src)).body))}` === `${parseInt(icon.sizes)} true`);
+}
+
 export default async function (ctx) {
-  await ctx.together(open, phone);
+  await ctx.together(open, phone, icons);
   const { site, check } = ctx;
   const status = async (path) => (await fetch(site + path, { redirect: "manual" })).status;
   check("an unknown address says not found", (await status("/nowhere")) === 404);

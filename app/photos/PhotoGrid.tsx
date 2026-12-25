@@ -4,6 +4,7 @@ import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { RenderWorker } from "@/app/components/composer/RenderWorker";
 import { applyQuickEdit, makeCopy, requestRenderRepair } from "@/lib/compose/jobs";
 import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   useEffect,
@@ -25,13 +26,14 @@ import {
   resolveDecoration,
 } from "../components/cover-decorations";
 import { Lightbox } from "./Lightbox";
-import { SelectionBar } from "../components/SelectionBar";
 import { announceDeleted, RecentlyDeletedLink } from "../components/DeletedNotice";
 import type { PhotoVersion } from "@/lib/versions";
 import { setGridSort } from "../admin/sort-actions";
 import { PhotoEditModal } from "./PhotoEditModal";
 import { finishedOf } from "@/lib/compose/finished";
+import { countTags } from "@/lib/tags";
 import {
+  changePhotosTags,
   togglePhotoHidden,
   deletePhotos,
   setPhotosHidden,
@@ -41,6 +43,9 @@ import {
   reorderPhotos,
   convertPhotoToAstrophoto,
 } from "./admin-actions";
+
+// Only the admin selects things, so visitors don't have to download it.
+const SelectionBar = dynamic(() => import("../components/SelectionBar").then((m) => m.SelectionBar));
 
 // Sort modes for the photo grid. Default "uploaded" preserves the
 // pre-0027 ordering (most-recent upload first). "manual" sorts by
@@ -67,6 +72,7 @@ export function PhotoGrid({
   initialSort = "uploaded",
   deletedCount = 0,
   versions = {},
+  knownTags = [],
 }: {
   /** Site-wide order (app_settings photos_sort) — visitors see it too. */
   initialSort?: SortMode;
@@ -80,9 +86,11 @@ export function PhotoGrid({
   deletedCount?: number;
   /** Photos with more than one version (lib/versions.ts). */
   versions?: Record<string, PhotoVersion[]>;
+  /** Admin: every tag on the site, to pick from. */
+  knownTags?: string[];
 }) {
   const router = useRouter();
-  const [tag, setTag] = useState<string>("all");
+  const [chosenTag, setTag] = useState<string>("all");
   // The photo in the viewer. It is remembered by its id, because the list
   // can change underneath it (a copy comes in, another photo is deleted);
   // `at` is its place, for when the photo itself is gone from the list.
@@ -151,6 +159,8 @@ export function PhotoGrid({
     visible.forEach((p) => p.tags.forEach((t) => set.add(t)));
     return Array.from(set).sort();
   }, [visible]);
+  // The last photo with that tag may just have lost it.
+  const tag = allTags.includes(chosenTag) ? chosenTag : "all";
 
   const tagFiltered = useMemo(
     () =>
@@ -566,6 +576,17 @@ export function PhotoGrid({
               if (r.ok) exitSelectMode();
               return r;
             });
+          }}
+          tags={{
+            known: knownTags,
+            onThem: countTags(photos.filter((p) => selectedIds.has(p.id))),
+            onAdd: (add) =>
+              runAction(async () => {
+                const r = await changePhotosTags(Array.from(selectedIds), { add });
+                if (r.ok) exitSelectMode();
+                return r;
+              }),
+            onRemove: (tag) => runAction(() => changePhotosTags(Array.from(selectedIds), { remove: [tag] })),
           }}
         />
       ) : null}

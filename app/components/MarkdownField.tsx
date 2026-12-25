@@ -4,13 +4,30 @@ import dynamic from "next/dynamic";
 import { useDeferredValue, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { signPhotoUpload } from "@/app/admin/photos/upload/actions";
-import { insertBlock, link, prefixLines, wrap, type TextEdit } from "@/lib/markdown-edit";
+import { photosForPosts } from "@/app/admin/picker-actions";
+import { insertBlock, link, pictureMark, prefixLines, wrap, type TextEdit } from "@/lib/markdown-edit";
 import { sendToStorage } from "@/lib/supabase/browser";
 import { extension, isImageFile, toPagePicture } from "@/lib/upload-utils";
 
 const Markdown = dynamic(() => import("./Markdown").then((m) => m.Markdown), {
   loading: () => <p className="text-sm text-ink/60">loading the preview…</p>,
 });
+
+const PhotoPicker = dynamic(() => import("./PhotoPicker").then((m) => m.PhotoPicker));
+
+/** A picture on its way into the text; `words` appear under it. */
+type Coming = { name: string; words?: string; file: () => File | Promise<File> };
+const fromFiles = (files: File[]): Coming[] => files.map((f) => ({ name: f.name, file: () => f }));
+
+/** A picture that's already on the site, as a file. */
+async function fileFrom(url: string): Promise<File> {
+  // Not from the browser's cache: what an <img> left there may not be used.
+  const r = await fetch(url, { cache: "no-store" }).catch(() => null);
+  if (!r?.ok) throw new Error("that photo can’t be copied from where it is.");
+  const picture = await r.blob();
+  const name = new URL(url).pathname.split("/").pop() || "picture";
+  return new File([picture], name, { type: picture.type });
+}
 
 /** Upload a picture for a page and give back its address. */
 export async function uploadPagePicture(
@@ -30,7 +47,8 @@ export async function uploadPagePicture(
 
 /**
  * A text field for posts and the bio: buttons for the usual things, pictures
- * by button, paste or drop, and a preview that looks like the real page.
+ * by button, paste, drop or from the site, and a preview that looks like the
+ * real page.
  */
 export function MarkdownField({
   value,
@@ -53,6 +71,7 @@ export function MarkdownField({
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [choosing, setChoosing] = useState(false);
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shown = useDeferredValue(value);
@@ -92,18 +111,17 @@ export function MarkdownField({
     apply({ from: at, to: at + mark.length, insert: result, select });
   }
 
-  async function addPictures(files: File[]) {
-    if (!files.length) return;
+  async function addPictures(pictures: Coming[]) {
+    if (!pictures.length) return;
     setError(null);
     // Hold their places in the text while they're on the way.
-    const marks = files.map(
-      (f) => `![uploading ${f.name.replace(/[[\]()]/g, "") || "picture"} ${Math.random().toString(36).slice(2, 6)}…]()`
+    const marks = pictures.map(
+      (p) => `![uploading ${p.name.replace(/[[\]()\s]+/g, " ").trim() || "picture"} ${Math.random().toString(36).slice(2, 6)}…]()`
     );
     edit((text, _start, end) => insertBlock(text, end, marks.join("\n\n")));
-    for (const [i, file] of files.entries()) {
+    for (const [i, { words, file }] of pictures.entries()) {
       try {
-        const p = await uploadPagePicture(file, folder, 2400);
-        settle(marks[i], `![](${p.url}#${p.width}x${p.height})`);
+        settle(marks[i], pictureMark(words ?? "", await uploadPagePicture(await file(), folder, 2400)));
       } catch (e) {
         settle(marks[i], "");
         setError(e instanceof Error ? e.message : "that picture couldn’t be uploaded.");
@@ -119,6 +137,7 @@ export function MarkdownField({
     { name: "list", label: "• list", run: () => edit((t, a, b) => prefixLines(t, a, b, "- ")) },
     { name: "link", label: "link", run: () => edit(link) },
     { name: "picture", label: "picture", run: () => picker.current?.click() },
+    { name: "my photos", label: "my photos", run: () => setChoosing(true) },
     { name: "line", label: "✿ line", run: () => edit((t, _a, b) => insertBlock(t, b, "---")) },
   ];
 
@@ -163,10 +182,24 @@ export function MarkdownField({
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             e.target.value = "";
-            void addPictures(files);
+            void addPictures(fromFiles(files));
           }}
         />
       </div>
+      {choosing ? (
+        <PhotoPicker
+          title="photos from your site"
+          action={(count) => (count ? `add ${count} photo${count === 1 ? "" : "s"}` : "add")}
+          load={photosForPosts}
+          onClose={() => setChoosing(false)}
+          onSave={async (_ids, photos) => {
+            // A copy: the post keeps its picture when the photo is edited or
+            // deleted later, and the other way round.
+            void addPictures(photos.map((p) => ({ name: p.name, words: p.name, file: () => fileFrom(p.src) })));
+            return { ok: true };
+          }}
+        />
+      ) : null}
 
       {error ? (
         <p role="alert" className="text-xs text-pink-600 font-semibold">
@@ -196,7 +229,7 @@ export function MarkdownField({
             // Text copied from a document can carry a picture of itself along.
             if (!files.length || e.clipboardData.getData("text/plain")) return;
             e.preventDefault();
-            void addPictures(files);
+            void addPictures(fromFiles(files));
           }}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes("Files")) e.preventDefault();
@@ -205,7 +238,7 @@ export function MarkdownField({
             const files = Array.from(e.dataTransfer.files).filter(isImageFile);
             if (!files.length) return;
             e.preventDefault();
-            void addPictures(files);
+            void addPictures(fromFiles(files));
           }}
           className={
             "w-full min-h-[50vh] lg:block resize-y rounded-md bg-white border border-pink-100 focus:border-pink-300 focus:outline-none p-4 text-[16px] leading-relaxed text-ink placeholder:text-pink-400 " +
@@ -224,7 +257,7 @@ export function MarkdownField({
       </div>
       <p className="text-[11px] text-lavender-600">
         select words and press a button, or type **bold**, _italic_, ## heading. pictures can also be pasted or
-        dropped in; words between a picture’s [ ] appear under it.
+        dropped in, or copied from “my photos”; words between a picture’s [ ] appear under it.
       </p>
     </div>
   );

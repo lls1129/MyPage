@@ -64,6 +64,14 @@ export function link(text: string, start: number, end: number): TextEdit {
   return { from: start, to: end, insert: `[${words}](https://)`, select: chosen ? [at, at + 8] : [start + 1, start + 1 + words.length] };
 }
 
+/** A picture in the text, with its size for the page to reserve the space.
+ *  `words` appear under it. */
+export function pictureMark(words: string, p: { url: string; width: number; height: number }): string {
+  // These would end the words early, or mean something else.
+  const plain = words.replace(/[[\]\\`<>]/g, "").replace(/\s+/g, " ").trim();
+  return `![${plain}](${p.url}#${p.width}x${p.height})`;
+}
+
 /** Something that stands on its own (picture, line), with empty lines around. */
 export function insertBlock(text: string, at: number, block: string): TextEdit {
   const before = text.slice(0, at);

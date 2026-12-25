@@ -100,7 +100,8 @@ export async function listPhotos(): Promise<PhotosResult> {
     const { data, error } = await supabase
       .from("photos")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id"); // same instant: always in the same order
     if (error) return classifyError(error);
     return { kind: "ok", photos: ((data ?? []) as Photo[]).filter(isLive) };
   } catch (e) {
@@ -118,7 +119,8 @@ export async function listAllPhotosAsAdmin(): Promise<PhotosResult> {
     const { data, error } = await admin
       .from("photos")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id"); // same instant: always in the same order
     if (error) return classifyError(error);
     return { kind: "ok", photos: ((data ?? []) as Photo[]).filter(isLive) };
   } catch (e) {

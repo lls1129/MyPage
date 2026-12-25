@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { byDate, excerptOf, isAutoSlug, parseTags, picturesIn, readMinutes, slugForTitle } from "../../lib/blog.ts";
-import { insertBlock, link, prefixLines, wrap } from "../../lib/markdown-edit.ts";
+import { insertBlock, link, pictureMark, prefixLines, wrap } from "../../lib/markdown-edit.ts";
 import { slugify } from "../../lib/slug.ts";
 
 test("addresses come from titles", () => {
@@ -67,6 +67,13 @@ const press = (s, fn) => {
 };
 const bold = (t, a, b) => wrap(t, a, b, "**", "bold");
 const italic = (t, a, b) => wrap(t, a, b, "_", "italic");
+
+test("a photo's caption can't break the text it is put into", () => {
+  const p = { url: "https://e.com/a.jpg", width: 20, height: 10 };
+  assert.equal(pictureMark("", p), "![](https://e.com/a.jpg#20x10)");
+  assert.equal(pictureMark("Cat [asleep]\nby the `sea` \\", p), "![Cat asleep by the sea](https://e.com/a.jpg#20x10)");
+  assert.deepEqual(picturesIn(pictureMark("a](https://evil.example) [b", p)), ["https://e.com/a.jpg"]);
+});
 
 test("bold and italic go on and off", () => {
   assert.equal(press("a |word| b", bold), "a **|word|** b");

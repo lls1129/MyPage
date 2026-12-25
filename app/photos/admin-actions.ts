@@ -4,16 +4,10 @@ import { revalidatePath } from "next/cache";
 import { purgeRenderedFor } from "@/lib/compose/server";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { removePictures } from "@/lib/supabase/pictures";
+import { chunks, removePictures } from "@/lib/supabase/pictures";
 import { dateChangeFromForm, storedDateFromInput } from "@/lib/photo-date";
 import { slugify } from "@/lib/slug";
-
-function parseTagsCsv(raw: string): string[] {
-  return raw
-    .split(/[,\n]/)
-    .map((t) => t.trim().toLowerCase())
-    .filter(Boolean);
-}
+import { changeTags, parseTags } from "@/lib/tags";
 
 export async function updatePhotoMeta(formData: FormData) {
   await requireAdmin();
@@ -35,7 +29,7 @@ export async function updatePhotoMeta(formData: FormData) {
     .from("photos")
     .update({
       caption,
-      tags: parseTagsCsv(tagsRaw),
+      tags: parseTags(tagsRaw),
       album_id: albumId,
       ...(taken.date !== undefined ? { taken_at: taken.date } : {}),
     })
@@ -195,6 +189,38 @@ export async function setPhotosDate(ids: string[], day: string | null) {
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/", "layout");
   return { ok: true as const };
+}
+
+// Bulk tags: some to add, some to take off. A photo's other tags stay.
+export async function changePhotosTags(ids: string[], change: { add?: string[]; remove?: string[] }) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0)
+    return { ok: false as const, error: "no photos selected" };
+  const [add, remove] = [change.add, change.remove].map((list) => parseTags((list ?? []).join(",")));
+  if (!add.length && !remove.length) return { ok: false as const, error: "type a tag first" };
+
+  const admin = createAdminClient();
+  // Photos that end up with the same tags are saved together.
+  const groups = new Map<string, { tags: string[]; ids: string[] }>();
+  for (const part of chunks(ids)) {
+    const { data, error } = await admin.from("photos").select("id, tags").in("id", part);
+    if (error) return { ok: false as const, error: error.message };
+    for (const { id, tags: had } of (data ?? []) as { id: string; tags: string[] | null }[]) {
+      const tags = changeTags(had ?? [], add, remove);
+      const key = JSON.stringify(tags);
+      if (key === JSON.stringify(had ?? [])) continue;
+      if (!groups.has(key)) groups.set(key, { tags, ids: [] });
+      groups.get(key)!.ids.push(id);
+    }
+  }
+  const saved = await Promise.all(
+    Array.from(groups.values()).flatMap((g) =>
+      chunks(g.ids).map((part) => admin.from("photos").update({ tags: g.tags }).in("id", part))
+    )
+  );
+  revalidatePath("/", "layout");
+  const error = saved.find((r) => r.error)?.error;
+  return error ? { ok: false as const, error: error.message } : { ok: true as const };
 }
 
 // Bulk move to an album (or to uncategorized when albumId === null).

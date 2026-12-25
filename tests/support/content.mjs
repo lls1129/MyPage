@@ -5,7 +5,7 @@ import { picture } from "./pictures.mjs";
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 export const ids = {
-  albums: { cats: uuid(101), travels: uuid(102), secret: uuid(103), moon: uuid(104), workshop: uuid(105), nebulae: uuid(106) },
+  albums: { cats: uuid(101), travels: uuid(102), secret: uuid(103), moon: uuid(104), workshop: uuid(105), nebulae: uuid(106), attic: uuid(107), darkroom: uuid(108) },
   photo: (n) => uuid(200 + n),
   astro: (n) => uuid(300 + n),
   pets: { miso: uuid(401), shy: uuid(402), mochi: uuid(403) },
@@ -53,13 +53,15 @@ export async function addContent(db, backend, origin) {
     { id: ids.albums.travels, name: "Travels", slug: "travels", kind: "photos", created_at: "2026-05-02T10:00:00Z" },
     { id: ids.albums.secret, name: "Secret", slug: "secret", kind: "photos", hidden: true, created_at: "2026-05-03T10:00:00Z" },
     { id: ids.albums.moon, name: "Moon", slug: "moon", kind: "astrophotos", created_at: "2026-05-04T10:00:00Z" },
-    // Two albums for tests that change things, so the others don't notice.
+    // Albums for tests that change things, so the others don't notice.
     { id: ids.albums.workshop, name: "Workshop", slug: "workshop", kind: "photos", created_at: "2026-05-05T10:00:00Z" },
+    { id: ids.albums.attic, name: "Attic", slug: "attic", kind: "photos", created_at: "2026-05-05T10:00:00Z" },
+    { id: ids.albums.darkroom, name: "Darkroom", slug: "darkroom", kind: "photos", created_at: "2026-05-05T10:00:00Z" },
     { id: ids.albums.nebulae, name: "Nebulae", slug: "nebulae", kind: "astrophotos", created_at: "2026-05-06T10:00:00Z" },
   ]);
 
   // 1–8 uncategorized, 9–12 cats, 13–14 travels, 15 hidden, 16 in the hidden
-  // album, 21–29 workshop.
+  // album, 21–23 workshop, 24–26 attic, 27–29 darkroom.
   const photo = (n, extra = {}) => {
     const [width, height] = [[640, 480], [480, 640], [600, 600], [800, 450]][n % 4];
     const [from, to] = COLOURS[n % COLOURS.length];
@@ -94,7 +96,7 @@ export async function addContent(db, backend, origin) {
     // A camera's exact time, late in the evening at home (the next day in UTC).
     photo(21, { album_id: ids.albums.workshop, caption: "Camera time", taken_at: "2025-11-02T03:30:17.250Z" }),
     ...["Undated one", "Undated two", "Undo me", "Delete me", "Delete me too", "Two looks", "Old looks", "Shared file"].map((caption, i) =>
-      photo(22 + i, { album_id: ids.albums.workshop, caption })
+      photo(22 + i, { album_id: ids.albums[i < 2 ? "workshop" : i < 5 ? "attic" : "darkroom"], caption })
     ),
   ]);
 

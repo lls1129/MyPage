@@ -56,6 +56,17 @@ export default async function ({ site, tab, check }) {
   await p.key("Enter");
   check("search finds a photo by its caption", await p.until("location.search.includes('q=moonrise') && !!document.querySelector('main img[alt=\"Moonrise over the hills\"]')"));
 
+  const words = "document.querySelector('main input[name=q]')";
+  const album = (slug) => `document.querySelector('main a[href$="/album/${slug}"]')`;
+  await p.fill(words, "moon");
+  await p.key("Enter");
+  check("an album of astrophotos by its name", await p.until(`${album("moon")}?.textContent.includes('1 astrophoto')`), await p.evaluate(`${album("moon")}?.textContent`));
+  await p.fill(words, "CATS");
+  await p.key("Enter");
+  check("and an album of photos", await p.until(`/Cats.*4 photos/.test(${album("cats")}?.textContent)&&${album("cats")}.querySelector('img')?.naturalWidth>0`), await p.evaluate(`${album("cats")}?.textContent`));
+  await p.click(album("cats"));
+  check("which opens from there", await p.until(`location.pathname==='/photos/album/cats'&&${TILE}.length===4`));
+
   // blog
   await p.click("[...document.querySelectorAll('nav a[href=\"/blog\"]')].filter(e=>e.getClientRects().length)[0]");
   check("the menu goes to the blog", await p.until("location.pathname==='/blog'"));

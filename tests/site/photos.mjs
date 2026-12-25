@@ -6,7 +6,11 @@ import { ids } from "../support/content.mjs";
 import { eventually } from "../support/patience.mjs";
 import { BACKEND } from "../support/site.mjs";
 
+// Each part has photos and an album of its own: when one deletes a photo, the
+// others would move away from under the clicks of another part.
 const WORKSHOP = "/photos/album/workshop";
+const ATTIC = "/photos/album/attic";
+const DARKROOM = "/photos/album/darkroom";
 const tile = (id) => `document.querySelector('[data-photo-id="${id}"]')`;
 const tileButton = (id, label) => `document.querySelector('[data-photo-id="${id}"] button[aria-label="${label}"]')`;
 const DATE = "document.querySelector('form input[type=date][name=taken_at]')";
@@ -105,7 +109,7 @@ async function viewer(ctx) {
   const album = async (name) =>
     (await db.query("insert into albums (name, slug, kind) values ($1, lower($1), 'photos') returning id", [name])).rows[0].id;
   const add = async (to, caption, day) =>
-    (await db.query("insert into photos (image_url, caption, album_id, created_at) select image_url || '?' || length($2), $2, $3, $4 from photos where id = $1 returning id", [ids.photo(29), caption, to, day])).rows[0].id;
+    (await db.query("insert into photos (image_url, width, height, caption, album_id, created_at) select image_url || '?' || length($2), width, height, $2, $3, $4 from photos where id = $1 returning id", [ids.photo(5), caption, to, day])).rows[0].id;
   const arrivals = await album("Arrivals");
   await add(arrivals, "Here before", "2020-01-02");
   const caption = "Stay with me";
@@ -128,13 +132,66 @@ async function viewer(ctx) {
   check("which stays closed when the photo is shown again", (await p.until(`!!${tile(only)}`)) && !(await p.evaluate("!!document.querySelector('[role=dialog]')")));
 }
 
+async function tagging(ctx) {
+  const { check, db, shot } = ctx;
+  const { row, open } = helpers(ctx);
+  const album = (await db.query("insert into albums (name, slug, kind) values ('Tagging', 'tagging', 'photos') returning id")).rows[0].id;
+  const add = async (caption, tags) =>
+    (await db.query("insert into photos (image_url, width, height, caption, tags, album_id, created_at) select image_url || '?' || $2, width, height, $2, $3, $4, '2020-01-01' from photos where id = $1 returning id", [ids.photo(5), caption, tags, album])).rows[0].id;
+  const all = [await add("shore", ["harbour"]), await add("dusk", ["harbour", "evening"]), await add("plain", []), await add("left-alone", ["harbour"])];
+  const tags = async () => (await Promise.all(all.map((id) => row("photo", id)))).map((r) => r.tags.join()).join(" | ");
+  const p = await open("/photos/album/tagging");
+  const BOX = "document.querySelector('[data-testid=selection-tags]')";
+  const have = `[...${BOX}.querySelectorAll('button[aria-label^="take off"]')].map(b=>b.textContent).join(' ')`;
+
+  const places = "[...document.querySelectorAll('[data-photo-id]')].map(e=>e.dataset.photoId).join()";
+  const before = await p.evaluate(places);
+
+  await p.click(byText("harbour")); // only those with this tag
+  await p.click(byText("☐ select"));
+  await p.click(`${tile(all[0])}.querySelector('button')`);
+  await p.click(`${tile(all[1])}.querySelector('button')`);
+  await p.click(byText("all", "main button"));
+  await p.click(`${tile(all[2])}.querySelector('button')`);
+  await p.click(byText("# tags", ".fixed button"));
+  await p.click(`${BOX}.querySelector('input')`);
+  await p.key("Escape");
+  check("escape closes the small window, and the photos stay chosen", await p.until(`!${BOX}&&!!${byText("3 selected", ".fixed span")}`));
+  await p.click(byText("# tags", ".fixed button"));
+  check("the tags of the chosen photos are listed, with how many have them", await p.until(`${have}==='evening · 1 × harbour · 2 ×'`), await p.evaluate(have));
+  await p.fill(`${BOX}.querySelector('input')`, "Old Town,");
+  await p.type("blue");
+  await p.click(byText("cat", "[data-testid=selection-tags] button"));
+  await shot(p, "tags");
+  // Still in the field, never confirmed: it counts all the same.
+  await p.key("End");
+  await p.type("hour");
+  await p.click(byText("add to all 3"));
+  const want = "harbour,old town,bluehour,cat | harbour,evening,old town,bluehour,cat | old town,bluehour,cat | harbour";
+  const sorted = (s) => s.split(" | ").map((t) => t.split(",").sort().join()).join(" | ");
+  check("several photos get tags at once, and keep their own", await eventually(async () => sorted(await tags()) === sorted(want)), await tags());
+  check("the page shows them", await p.until(`!!${byText("bluehour")}&&!${BOX}`));
+
+  check("and leaves every photo in its place, although they were added in the same instant", (await p.evaluate(places)) === before);
+
+  await p.click(byText("evening"));
+  await p.click(byText("☐ select"));
+  await p.click(`${tile(all[1])}.querySelector('button')`);
+  await p.click(byText("# tags", ".fixed button"));
+  await p.click(`${BOX}.querySelector('[aria-label="take off evening"]')`);
+  check("a tag can be taken off", await eventually(async () => !(await tags()).includes("evening")), await tags());
+  check("and with the last photo that had it, all are shown again", await p.until(`!!${tile(all[3])}&&!${byText("evening")}`));
+  check("the window stays open, for more", await p.until(`${have}.startsWith('bluehour ×')`), await p.evaluate(have));
+  check("no errors while tagging", !p.problems.length, p.problems.slice(0, 3));
+}
+
 async function onAPhone(ctx) {
   const { check, tab, site } = ctx;
   const p = await tab({ as: "admin", phone: true, width: 390, height: 844 });
   await p.goto(`${site}/photos/album/cats`);
   await p.click(byText("☐ select"));
   await p.click(`${tile(ids.photo(9))}.querySelector('button')`);
-  for (const [name, inside] of [["date…", "#selection-date"], ["move to…", ".fixed button.block"]]) {
+  for (const [name, inside] of [["date…", "#selection-date"], ["move to…", ".fixed button.block"], ["tags…", "[data-testid=selection-tags] input"]]) {
     await p.click(byText(name, ".fixed button"));
     const box = await p.until(`(()=>{const e=document.querySelector('${inside}')?.closest('.absolute');if(!e)return;const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()`);
     check(`phone: the “${name}” window fits the screen`, box && box[0] >= 0 && box[1] >= 0 && box[2] <= 390 && box[3] <= 844, box);
@@ -144,7 +201,7 @@ async function onAPhone(ctx) {
 async function undo(ctx) {
   const { check, site, db, backend, headers } = ctx;
   const { row, open, fileExists, asVisitor } = helpers(ctx);
-  const p = await open(WORKSHOP);
+  const p = await open(ATTIC);
   const one = ids.photo(24);
   const file = (await row("photo", one)).image_url;
 
@@ -195,13 +252,13 @@ async function undo(ctx) {
     });
     await r.text();
   };
-  await send("admin", ids.photo(22));
-  check("“forever” doesn't touch a photo that isn't deleted", !!(await row("photo", ids.photo(22))));
-  await db.query("update photos set removed_at = now() where id = $1", [ids.photo(23)]);
-  await send("visitor", ids.photo(23));
-  await send(null, ids.photo(23));
-  check("only the admin can delete forever", !!(await row("photo", ids.photo(23))));
-  await db.query("update photos set removed_at = null where id = $1", [ids.photo(23)]);
+  await send("admin", one);
+  check("“forever” doesn't touch a photo that isn't deleted", !!(await row("photo", one)));
+  await db.query("update photos set removed_at = now() where id = $1", [keep]);
+  await send("visitor", keep);
+  await send(null, keep);
+  check("only the admin can delete forever", !!(await row("photo", keep)));
+  await db.query("update photos set removed_at = null where id = $1", [keep]);
 
   // an astrophoto, from its own page
   const astro = ids.astro(6);
@@ -232,7 +289,7 @@ async function undo(ctx) {
 async function copies(ctx) {
   const { check, site, tab, db } = ctx;
   const { row, versions, open, fileExists, asVisitor } = helpers(ctx);
-  const p = await open(WORKSHOP);
+  const p = await open(DARKROOM);
   const id = ids.photo(27);
   const original = await row("photo", id);
   const picture = () => versions("photo", original.image_url);
@@ -262,14 +319,14 @@ async function copies(ctx) {
   await p.click(`${strip}[1]`);
   check("and switches between them", await p.until(`location.search.includes('${copy.id}')&&document.querySelector('[role=dialog]').textContent.includes('Two looks, turned')&&${SHOWN}`));
   const v = await tab();
-  await v.goto(`${site}${WORKSHOP}?photo=${id}`);
+  await v.goto(`${site}${DARKROOM}?photo=${id}`);
   check("visitors see the versions too", await v.until(`${strip}.length===2`));
   await db.query("update photos set hidden = true where id = $1", [copy.id]);
-  await v.goto(`${site}${WORKSHOP}?photo=${id}`);
+  await v.goto(`${site}${DARKROOM}?photo=${id}`);
   await v.until(SHOWN);
   check("but not a hidden one", (await v.evaluate(`${strip}.length`)) === 0 && (await asVisitor("photos", copy.id)).length === 0);
   await db.query("update photos set hidden = false, album_id = null where id = $1", [copy.id]);
-  await v.goto(`${site}${WORKSHOP}?photo=${id}`);
+  await v.goto(`${site}${DARKROOM}?photo=${id}`);
   await v.until(`${strip}.length===2`);
   await v.click(`${strip}[1]`);
   check("a version in another album opens there", await v.until(`location.pathname==='/photos'&&location.search.includes('${copy.id}')&&document.querySelector('[role=dialog]')?.textContent.includes('Two looks, turned')`));
@@ -279,7 +336,7 @@ async function copies(ctx) {
   // save the draft as a copy; copy from an old save
   const second = ids.photo(28);
   const url = (await row("photo", second)).image_url;
-  await p.goto(site + WORKSHOP);
+  await p.goto(site + DARKROOM);
   await p.click(tileButton(second, "edit"));
   await p.until("!!document.querySelector('form [data-testid=composer] canvas')", 20000);
   await p.click(byText("⇄ flip", "form button"));
@@ -300,7 +357,7 @@ async function copies(ctx) {
 
   // files are shared, so deleting one version for good must not break another
   const shared = await row("photo", ids.photo(29));
-  await p.goto(site + WORKSHOP);
+  await p.goto(site + DARKROOM);
   await p.click(tileButton(shared.id, "make a copy to edit"));
   const twin = await eventually(async () => (await versions("photo", shared.image_url)).find((r) => r.id !== shared.id));
   await db.query("update photos set removed_at = now() where id = $1", [shared.id]);
@@ -326,5 +383,5 @@ async function copies(ctx) {
 }
 
 export default async function (ctx) {
-  await ctx.together(dates, undo, copies, viewer, onAPhone);
+  await ctx.together(dates, undo, copies, viewer, tagging, onAPhone);
 }

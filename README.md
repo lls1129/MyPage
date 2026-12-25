@@ -118,7 +118,9 @@ Conventions worth keeping:
   use `lib/photo-date.ts`, never `toLocaleDateString`.
 - **Blog posts** are Markdown in the `blog_posts` table, written at
   `/admin/blog`. Text is rendered by `app/components/Markdown.tsx`, which
-  lets no HTML through.
+  lets no HTML through. Pictures in it are files of their own (folders
+  `blog/` and `bio/`), copied when they come from “my photos”: photo and
+  post can each be changed or deleted without the other noticing.
 - **Hidden albums** take their pictures along. The database decides that
   (rules on `photos` and `astrophotos`, 0034), so a page that reads as the
   visitor can't get it wrong.
@@ -130,6 +132,9 @@ Conventions worth keeping:
   every picture into one ZIP. A new table has to be added to
   `BACKUP_TABLES` in `lib/backup.ts` (a test reminds you), and pictures it
   uses to `filesIn`, which gives them a folder and a readable name.
+- **The icon** is `app/icon.svg`. `app/favicon.ico` is the same flower for
+  older programs; `app/apple-icon.png` and `public/icon-*.png` (named in
+  `app/manifest.ts`) are for home screens, which cut the corners off.
 - **How dark the sky is** comes from David Lorenz's light pollution atlas
   (`lib/astronomy/sky-brightness.ts`). He asks sites to show his numbers
   (mag/arcsec²) and not to turn them into Bortle classes; the Bortle menu

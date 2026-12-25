@@ -201,6 +201,7 @@ async function coverImpact(
         .eq("album_id", album.id as string)
         .eq("hidden", false)
         .order("created_at", { ascending: false })
+        .order("id")
         .limit(1);
       return skipDeleted ? q.is("removed_at", null) : q;
     });
