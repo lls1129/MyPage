@@ -31,6 +31,7 @@ import { PinPanel } from "./PinPanel";
 import type { GlobePin } from "./GlobeScene";
 import { FlatMap } from "./FlatMap";
 import { latLonOf, pinPositionAt, positionOf, type PinPosition } from "@/lib/pin-position";
+import { darkBars } from "@/lib/theme-client";
 import { Icon } from "../components/Icon";
 
 // Only for the admin, so visitors don't have to download it.
@@ -280,7 +281,7 @@ export function Explorer({
     setError(null);
   }
 
-  function handleSelectPin(id: string) {
+  function handleSelectPin(id: string | null) {
     if (dragJustEndedRef.current) return;
     if (id !== draft?.id) discardDraftIfAny();
     setSelectedId(selectedId === id ? null : id);
@@ -485,8 +486,10 @@ export function Explorer({
     if (!fullscreen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const asBefore = darkBars();
     return () => {
       document.body.style.overflow = prev;
+      asBefore();
     };
   }, [fullscreen]);
   // Escape goes back one step: it ends moving a pin, leaves the note (which
@@ -578,7 +581,8 @@ export function Explorer({
           "bg-[radial-gradient(ellipse_at_center,#1a1530_0%,#0a0818_100%)] overflow-hidden " +
           (fullscreen
             ? "fixed inset-0 z-[120]"
-            : "relative aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-[var(--mw-surface,#fff)] shadow-soft")
+            : // (`w-full`: Safari and Firefox would keep to the 4:3 and leave a gap beside it.)
+              "relative w-full aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-[var(--mw-surface,#fff)] shadow-soft")
         }
       >
         {fullscreen ? (

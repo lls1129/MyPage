@@ -1,7 +1,9 @@
 "use client";
 
 // Small "↑ top" button that appears once the page has been scrolled a
-// screen or so. Mounted once by PageShell.
+// screen or so. Mounted once by PageShell. Where a page has a bar with
+// buttons of its own down there (`data-bar`), it would cover them on
+// anything narrower than a wide screen, so it isn't shown.
 
 import { useEffect, useState } from "react";
 
@@ -24,7 +26,7 @@ export function BackToTop() {
       }}
       className={
         "fixed z-[70] right-4 sm:right-6 w-11 h-11 rounded-full bg-white text-pink-800 border border-pink-100 shadow-soft " +
-        "flex items-center justify-center text-lg font-semibold hover:border-pink-200 transition-all duration-300 " +
+        "flex items-center justify-center text-lg font-semibold hover:border-pink-200 transition-all duration-300 max-xl:in-[body:has([data-bar])]:hidden " +
         (show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none")
       }
       style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom) + var(--mw-bottom, 0px))" }}

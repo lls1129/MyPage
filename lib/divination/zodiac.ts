@@ -9,7 +9,6 @@ export type Modality = "cardinal" | "fixed" | "mutable";
 export type ZodiacSign = {
   index: number; // 0 = Aries, ..., 11 = Pisces
   name: string;
-  glyph: string;
   element: Element;
   modality: Modality;
   ruler: string;
@@ -23,7 +22,7 @@ export type ZodiacSign = {
 
 export const ZODIAC: ZodiacSign[] = [
   {
-    index: 0, name: "Aries", glyph: "♈", element: "fire", modality: "cardinal", ruler: "Mars",
+    index: 0, name: "Aries", element: "fire", modality: "cardinal", ruler: "Mars",
     dateRange: "Mar 21 — Apr 19",
     start: { month: 3, day: 21 }, end: { month: 4, day: 19 },
     vibe: "spark, beginning, eager forward motion.",
@@ -31,7 +30,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "starts things and asks others to finish them.",
   },
   {
-    index: 1, name: "Taurus", glyph: "♉", element: "earth", modality: "fixed", ruler: "Venus",
+    index: 1, name: "Taurus", element: "earth", modality: "fixed", ruler: "Venus",
     dateRange: "Apr 20 — May 20",
     start: { month: 4, day: 20 }, end: { month: 5, day: 20 },
     vibe: "steadiness, sensual presence, slow accumulation.",
@@ -39,7 +38,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "roots so deeply that nothing else can move.",
   },
   {
-    index: 2, name: "Gemini", glyph: "♊", element: "air", modality: "mutable", ruler: "Mercury",
+    index: 2, name: "Gemini", element: "air", modality: "mutable", ruler: "Mercury",
     dateRange: "May 21 — Jun 20",
     start: { month: 5, day: 21 }, end: { month: 6, day: 20 },
     vibe: "curiosity, language, holding two truths at once.",
@@ -47,7 +46,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "scatters before depth arrives.",
   },
   {
-    index: 3, name: "Cancer", glyph: "♋", element: "water", modality: "cardinal", ruler: "Moon",
+    index: 3, name: "Cancer", element: "water", modality: "cardinal", ruler: "Moon",
     dateRange: "Jun 21 — Jul 22",
     start: { month: 6, day: 21 }, end: { month: 7, day: 22 },
     vibe: "feeling, home, soft armor.",
@@ -55,7 +54,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "takes care of others to avoid being seen themselves.",
   },
   {
-    index: 4, name: "Leo", glyph: "♌", element: "fire", modality: "fixed", ruler: "Sun",
+    index: 4, name: "Leo", element: "fire", modality: "fixed", ruler: "Sun",
     dateRange: "Jul 23 — Aug 22",
     start: { month: 7, day: 23 }, end: { month: 8, day: 22 },
     vibe: "warmth, performance, generous radiance.",
@@ -63,7 +62,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "needs the spotlight to feel real.",
   },
   {
-    index: 5, name: "Virgo", glyph: "♍", element: "earth", modality: "mutable", ruler: "Mercury",
+    index: 5, name: "Virgo", element: "earth", modality: "mutable", ruler: "Mercury",
     dateRange: "Aug 23 — Sep 22",
     start: { month: 8, day: 23 }, end: { month: 9, day: 22 },
     vibe: "precision, service, the small right thing.",
@@ -71,7 +70,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "mistakes fixing for loving.",
   },
   {
-    index: 6, name: "Libra", glyph: "♎", element: "air", modality: "cardinal", ruler: "Venus",
+    index: 6, name: "Libra", element: "air", modality: "cardinal", ruler: "Venus",
     dateRange: "Sep 23 — Oct 22",
     start: { month: 9, day: 23 }, end: { month: 10, day: 22 },
     vibe: "balance, beauty, the relationship as art.",
@@ -79,7 +78,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "postpones their own preferences for too long.",
   },
   {
-    index: 7, name: "Scorpio", glyph: "♏", element: "water", modality: "fixed", ruler: "Pluto",
+    index: 7, name: "Scorpio", element: "water", modality: "fixed", ruler: "Pluto",
     dateRange: "Oct 23 — Nov 21",
     start: { month: 10, day: 23 }, end: { month: 11, day: 21 },
     vibe: "depth, transformation, what is beneath the surface.",
@@ -87,7 +86,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "makes mystery of what could just be said.",
   },
   {
-    index: 8, name: "Sagittarius", glyph: "♐", element: "fire", modality: "mutable", ruler: "Jupiter",
+    index: 8, name: "Sagittarius", element: "fire", modality: "mutable", ruler: "Jupiter",
     dateRange: "Nov 22 — Dec 21",
     start: { month: 11, day: 22 }, end: { month: 12, day: 21 },
     vibe: "questing, philosophy, the wider horizon.",
@@ -95,7 +94,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "promises more than they deliver.",
   },
   {
-    index: 9, name: "Capricorn", glyph: "♑", element: "earth", modality: "cardinal", ruler: "Saturn",
+    index: 9, name: "Capricorn", element: "earth", modality: "cardinal", ruler: "Saturn",
     dateRange: "Dec 22 — Jan 19",
     start: { month: 12, day: 22 }, end: { month: 1, day: 19 },
     vibe: "structure, ambition, the long climb.",
@@ -103,7 +102,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "forgets to enjoy what they’ve built.",
   },
   {
-    index: 10, name: "Aquarius", glyph: "♒", element: "air", modality: "fixed", ruler: "Uranus",
+    index: 10, name: "Aquarius", element: "air", modality: "fixed", ruler: "Uranus",
     dateRange: "Jan 20 — Feb 18",
     start: { month: 1, day: 20 }, end: { month: 2, day: 18 },
     vibe: "vision, community, the future arriving.",
@@ -111,7 +110,7 @@ export const ZODIAC: ZodiacSign[] = [
     shadow: "stays aloof from the individual person in front of them.",
   },
   {
-    index: 11, name: "Pisces", glyph: "♓", element: "water", modality: "mutable", ruler: "Neptune",
+    index: 11, name: "Pisces", element: "water", modality: "mutable", ruler: "Neptune",
     dateRange: "Feb 19 — Mar 20",
     start: { month: 2, day: 19 }, end: { month: 3, day: 20 },
     vibe: "dream, dissolution, the merging tide.",

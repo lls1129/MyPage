@@ -48,7 +48,7 @@ async function brightness({ site, check }) {
   for (const name of ["Santa Clara", "Tokyo"]) {
     const html = text(await (await fetch(link(site, name))).text());
     const want = expected(PLACES[name].lon);
-    check(`${name}: the sky brightness is looked up`, html.includes(`looked up · ${want.mag} mag/arcsec²`), want);
+    check(`${name}: the sky brightness is looked up`, html.includes(`here · ${want.mag} mag/arcsec²`), want);
     check(`${name}: and explained`, html.includes(`city lights make the sky here ${want.times}× as bright as a natural night`), want);
   }
   const own = text(await (await fetch(link(site, "Tokyo", "&sky=4"))).text());
@@ -100,6 +100,13 @@ async function map({ site, check, tab, shot }) {
 
   const start = await p.evaluate(shown);
   const last = await p.evaluate(`+${slider}.max`);
+  // What is listed beside the map changes through the night. The buttons stay.
+  const places = [];
+  for (const at of [0, 0.25, 0.5, 0.75, 1]) {
+    await p.choose(slider, String(Math.round(at * last)));
+    places.push(await p.evaluate(`Math.round(${button("play the night")}.getBoundingClientRect().top-${SKY}.getBoundingClientRect().top)`));
+  }
+  check("the play button keeps its place all night", new Set(places).size === 1, places);
   await p.choose(slider, last);
   check("the slider goes to the end of the night", await p.until(`${shown}!==${JSON.stringify(start)}`), await p.evaluate(shown));
   // At the end, it plays from the beginning.
@@ -205,5 +212,5 @@ async function picker({ site, check, tab, shot }) {
   await p.until("location.search.includes('sky=3')");
   await p.standAt(35.6895, 139.6917);
   await p.click("[...document.querySelectorAll('button')].find(b=>b.textContent==='use my location')");
-  check("“use my location” looks up that place", await p.until(`location.search.includes('lat=35.6895')&&!location.search.includes('sky=')&&document.body.textContent.includes('looked up · ${expected(139.6917).mag}')`), await p.evaluate("location.search"));
+  check("“use my location” looks up that place", await p.until(`location.search.includes('lat=35.6895')&&!location.search.includes('sky=')&&document.body.textContent.includes('here · ${expected(139.6917).mag}')`), await p.evaluate("location.search"));
 }

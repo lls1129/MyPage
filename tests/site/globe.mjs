@@ -51,7 +51,14 @@ async function gathering(ctx) {
   check("visitors get a postcard, without any switches", !(await p.evaluate("document.querySelector('article').querySelectorAll('[disabled],textarea').length")));
   check("the chosen pin stands alone, the others gather", await p.until(`!!${pinCalled("Whales")}&&!!${group(2)}`), await titles(p));
   await shot(p, "postcard");
-  await p.click(label("close"));
+  const LIST = "document.querySelector('[data-testid=pin-group]')";
+  await p.evaluate(`${group(2)}.querySelector('button').focus()`); // (the postcard covers it for a mouse)
+  await p.key("Enter");
+  check("choosing the others puts it away, and lists all that are there", await p.until(`!document.querySelector('article')&&${LIST}?.querySelectorAll('li').length===3`), await titles(p));
+  await p.key("Tab");
+  check("the next tab is in the list", await p.evaluate(`${LIST}.querySelector('li button')===document.activeElement`), await p.evaluate("document.activeElement.outerHTML.slice(0,120)"));
+  await p.key("Escape");
+  check("and escape closes it", await p.until(`!${LIST}`));
   check("without a chosen one, all that would cover each other do", await p.until(`!!${group(3)}&&!${pinCalled("Whales")}`), await titles(p));
   const all = await p.evaluate(`${group(3)}.querySelector('button').title`);
   check("a group says what is in it", NOTES.every((n) => all.includes(n)), all);
@@ -64,7 +71,6 @@ async function gathering(ctx) {
   check("borders and names come only when somebody is close enough", ["names.json", "borders.bin"].every((f) => p.requests.filter((r) => r.url.endsWith(f)).length === 1), p.requests.map((r) => r.url).filter((u) => u.includes("/globe/")));
   await shot(p, "close");
   await p.click(`${group(2)}.querySelector('button')`);
-  const LIST = "document.querySelector('[data-testid=pin-group]')";
   check("what is on the very same spot gets a list", await p.until(`${LIST}?.querySelectorAll('li').length===2`));
   await shot(p, "list");
   const list = await p.evaluate(`(()=>{const r=${LIST}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -84,6 +90,8 @@ async function gathering(ctx) {
   await p.evaluate("delete document.documentElement.dataset.theme");
   await p.key("Escape");
   check("escape closes the list", await p.until(`!${LIST}`));
+  // (In Safari a clicked button doesn't take the keyboard, but the box around it.)
+  check("and the keyboard is where it was", await p.evaluate(`document.activeElement!==document.body&&document.activeElement.contains(${group(2)}.querySelector('button'))`));
   await p.click(`${group(2)}.querySelector('button')`);
   await p.click(byText("a year later", "[data-testid=pin-group] button"));
   check("from which one can be chosen", await p.until(`document.querySelector('article')?.innerText.includes('a year later')&&!${LIST}`));
@@ -183,8 +191,9 @@ async function farSide(ctx) {
   await p.evaluate("document.querySelector('[data-globe]').focus()");
   for (let i = 0; i < 13; i++) await p.key("ArrowRight");
   check("they are behind now", await p.until(`!${seen("Found")}`));
-  await p.evaluate(`${pinCalled("Found")}.focus()`);
-  check("with the keyboard one gets there, and the globe turns", await p.until(seen("Found")));
+  const there = `document.activeElement===${pinCalled("Found")}`;
+  for (let i = 0; i < 40 && !(await p.evaluate(there)); i++) await p.key("Tab");
+  check("with the keyboard one gets there, and the globe turns", (await p.evaluate(there)) && (await p.until(seen("Found"))));
   check("no errors on the far side", !p.problems.length, p.problems.slice(0, 3));
 }
 

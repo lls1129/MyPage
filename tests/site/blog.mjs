@@ -184,7 +184,8 @@ async function pictures({ shot, site, check, tab, db, backend }) {
   check("without taking the cursor away", await p.evaluate(`document.activeElement===${TITLE}`));
   const urls = [...(await p.evaluate(`${TEXT}.value`)).matchAll(/\((\S+?)#/g)].map((m) => m[1]);
   const file = (url) => backend.files.get(url?.split("/object/public/")[1]);
-  check("the photo is smaller and carries no hidden notes", file(urls[0]) && !/Exif|PLACE/.test(file(urls[0]).body.toString("latin1")) && file(urls[0]).body[0] === 0xff);
+  // (Safari writes a block of its own, with nothing but the size.)
+  check("the photo is smaller and carries no hidden notes", file(urls[0]) && !/PLACE|2026:12:20/.test(file(urls[0]).body.toString("latin1")) && file(urls[0]).body[0] === 0xff);
   check("the drawing stays as it is", file(urls[1])?.body.equals(fs.readFileSync(drawing)));
   check("the preview shows them", await p.until(`[...${PREVIEW}.querySelectorAll('img')].filter(i=>i.complete&&i.naturalWidth>0).length===2`));
   await p.evaluate(`(()=>{const t=${TEXT};t.focus();const at=t.value.indexOf('![')+2;t.setSelectionRange(at,at)})()`);

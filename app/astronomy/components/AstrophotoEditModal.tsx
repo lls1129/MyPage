@@ -145,6 +145,8 @@ export function AstrophotoEditModal({
               kind: "astrophoto",
               id: photo.id,
               imageUrl: photo.image_url,
+              width: photo.width,
+              height: photo.height,
               initial: photoEditsFromRow(photo as unknown as Record<string, unknown>),
               album: albums.find((a) => a.id === photo.album_id) ?? null,
             }}

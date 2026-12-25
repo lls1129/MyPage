@@ -69,6 +69,9 @@ export type ComposerTarget =
       kind: "photo" | "astrophoto";
       id: string;
       imageUrl: string;
+      /** Of the original picture, if known: keeps the room for it while it loads. */
+      width?: number | null;
+      height?: number | null;
       initial: PhotoEdits;
       /** The photo's album — its frame / filter are inherited. */
       album: AlbumDecor;
@@ -80,6 +83,12 @@ export type ComposerTarget =
       source: string;
       initial: AlbumCoverEdits;
     };
+
+/** Width by height, the way it will be shown. */
+function shapeOf(t: ComposerTarget, rotation: number): number {
+  if (t.kind === "album" || !t.width || !t.height) return 4 / 3;
+  return rotation % 180 ? t.height / t.width : t.width / t.height;
+}
 
 function draftFrom(t: ComposerTarget): Draft {
   if (t.kind === "album") {
@@ -484,7 +493,7 @@ export function Composer({
           squareCrop={isAlbum}
         />
       ) : (
-        <div className="w-full aspect-[4/3] rounded-md bg-pink-50 animate-pulse" />
+        <div className="w-full max-h-[560px] rounded-md bg-pink-50 animate-pulse" style={{ aspectRatio: shapeOf(target, draft.rotation) }} />
       )}
 
       {/* Tool options */}

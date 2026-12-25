@@ -61,6 +61,8 @@ export function SelectionBar({
   return (
     <div
       className="fixed inset-x-0 bottom-3 z-[90] flex justify-center px-3 pointer-events-none"
+      // (A button that is clicked doesn't take the keyboard in Safari. This does.)
+      tabIndex={-1}
       onKeyDown={(e) => {
         // The first Escape closes the small window, the next one (which the
         // grid listens for) ends selecting.

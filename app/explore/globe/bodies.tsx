@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { DARK, EVEN, FILTER, Fading, approach, useSharper } from "./pictures";
+import { DARK, DUST, EVEN, FILTER, Fading, SEA, approach, useSharper } from "./pictures";
 import { BALL, CLOUDS, EARTH, GLOW, MOON } from "./shaders";
 import { MAPS, SURFACES, tilePicture } from "../surfaces";
 
@@ -60,7 +60,7 @@ export function Earth({ light, wanted, sharp, close, distance }: BodyProps) {
   const clouds = useSharper(sharp ? [MAPS.clouds, MAPS.cloudsLarge] : [MAPS.clouds], "values", wanted);
 
   const shared = useMemo(() => {
-    const fading = new Fading();
+    const fading = new Fading(SEA);
     return {
       fading,
       before: fading.before,
@@ -96,7 +96,7 @@ export function Earth({ light, wanted, sharp, close, distance }: BodyProps) {
     () => ({ clouds: shared.clouds, cloudAmount: shared.cloudAmount, cloudShift: shared.cloudShift, ...light }),
     [shared, light]
   );
-  if (!ground) return null;
+  if (!wanted) return null;
   return (
     <>
       {PIECES.map((piece) => (
@@ -186,7 +186,7 @@ export function Moon({ light, wanted, sharp }: BodyProps) {
   const ground = useSharper(sharp ? [small, middle, large] : [small, middle], "picture", wanted);
   const relief = useSharper([MAPS.relief], "values", wanted);
   const uniforms = useMemo(() => {
-    const fading = new Fading();
+    const fading = new Fading(DUST);
     return { fading, all: { before: fading.before, now: fading.now, fade: fading.fade, relief: { value: EVEN as THREE.Texture }, reliefAmount: { value: 0 }, ...light } };
   }, [light]);
   useEffect(() => {
@@ -199,7 +199,7 @@ export function Moon({ light, wanted, sharp }: BodyProps) {
     uniforms.fading.step(Math.min(seconds, 0.2));
     approach(uniforms.all.reliefAmount, relief ? 0.8 : 0, Math.min(seconds, 0.2));
   });
-  if (!ground) return null;
+  if (!wanted) return null;
   return (
     <mesh raycast={nothing}>
       <sphereGeometry args={[1, 128, 96]} />

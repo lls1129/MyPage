@@ -67,7 +67,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
 
   return (
     <PageShell>
-      <PageHeader label="photos ✦" title="little moments" intro="a slow album. tap any photo to open it, use the arrow keys to walk through, or ▶ for a slideshow." drawing={<Prints />}>
+      <PageHeader label="photos ✦" title="little moments" intro="a slow album. tap any photo to open it, walk through them with a swipe or the arrow keys, or press ▶ for a slideshow." drawing={<Prints />}>
         <div className="mt-4 flex flex-wrap gap-2">
         {/* Plain <a>: /photos/random is a redirect route handler. */}
         <a

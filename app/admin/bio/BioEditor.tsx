@@ -15,6 +15,9 @@ const toFields = (bio: Bio): Fields => ({ ...bio, chips: bio.chips.join(", ") })
 
 const input =
   "bg-white border border-pink-100 rounded-sm px-3 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-300 min-w-0";
+// In a list: side by side, or on a phone the second one on a line of its own.
+const NAME = " flex-1 sm:flex-none sm:w-[34%]";
+const VALUE = " sm:flex-1 max-sm:order-last max-sm:w-full";
 const small =
   "rounded-pill px-2.5 py-1 text-xs font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200 disabled:opacity-40";
 const card = "rounded-lg bg-white/60 border border-pink-100 p-4 flex flex-col gap-3";
@@ -159,7 +162,7 @@ export function BioEditor({ bio, updatedAt }: { bio: Bio; updatedAt: string | nu
                   maxLength={40}
                   placeholder="github"
                   onChange={(e) => change({ label: e.target.value })}
-                  className={input + " w-[34%]"}
+                  className={input + NAME}
                 />
                 <input
                   aria-label={`address of ${l.label || "this link"}`}
@@ -170,7 +173,7 @@ export function BioEditor({ bio, updatedAt }: { bio: Bio; updatedAt: string | nu
                   onChange={(e) => change({ href: e.target.value })}
                   inputMode="url"
                   autoCapitalize="none"
-                  className={input + " flex-1 " + (wrong ? "border-pink-400" : "")}
+                  className={input + VALUE + (wrong ? " border-pink-400" : "")}
                 />
               </>
             );
@@ -190,7 +193,7 @@ export function BioEditor({ bio, updatedAt }: { bio: Bio; updatedAt: string | nu
                 maxLength={40}
                 placeholder="currently"
                 onChange={(e) => change({ label: e.target.value })}
-                className={input + " w-[34%]"}
+                className={input + NAME}
               />
               <input
                 aria-label={`${f.label || "this fact"} says`}
@@ -198,7 +201,7 @@ export function BioEditor({ bio, updatedAt }: { bio: Bio; updatedAt: string | nu
                 maxLength={160}
                 placeholder="drinking tea"
                 onChange={(e) => change({ text: e.target.value })}
-                className={input + " flex-1"}
+                className={input + VALUE}
               />
             </>
           )}
@@ -216,7 +219,7 @@ export function BioEditor({ bio, updatedAt }: { bio: Bio; updatedAt: string | nu
         <span className="text-[11px] text-lavender-600">separated by commas, at most 6</span>
       </label>
 
-      <div className="sticky bottom-0 z-20 -mx-2 px-2 py-3 flex flex-wrap items-center gap-2 bg-pink-50/95 backdrop-blur-sm border-t border-pink-100">
+      <div data-bar className="sticky bottom-0 z-20 -mx-2 px-2 py-3 flex flex-wrap items-center gap-2 bg-pink-50/95 backdrop-blur-sm border-t border-pink-100">
         <button
           type="button"
           onClick={() => void save()}
@@ -255,13 +258,13 @@ function Rows<T>({
   render: (row: T, change: (c: Partial<T>) => void) => React.ReactNode;
 }) {
   return (
-    <fieldset className={card}>
+    <fieldset className={card + " min-w-0"}>
       <legend className="sr-only">{title}</legend>
       <p aria-hidden className="label text-pink-600">
         {title}
       </p>
       {rows.map((row, i) => (
-        <div key={i} className="flex items-center gap-1.5">
+        <div key={i} className="flex items-center gap-1.5 max-sm:flex-wrap max-sm:not-last:mb-2">
           {render(row, (c) => onChange(rows.map((r, j) => (j === i ? { ...r, ...c } : r))))}
           <button
             type="button"

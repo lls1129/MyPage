@@ -212,9 +212,8 @@ function Form({ pin, body, isDraft, pending, pictures, compact = false, onSetTyp
         aria-label="note"
         placeholder="leave yourself a little memory…"
         className={
-          // (Smaller than 16 px, and an iPhone zooms in on it.)
-          "w-full bg-pink-50 border border-pink-100 rounded-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200 text-[16px] leading-snug " +
-          (compact ? "resize-none px-3 py-2 sm:text-[13px]" : "resize-y px-3 py-2 sm:text-sm") +
+          "w-full bg-pink-50 border border-pink-100 rounded-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200 leading-snug " +
+          (compact ? "resize-none px-3 py-2 text-[13px]" : "resize-y px-3 py-2 text-sm") +
           (isDraft ? " bg-white" : "")
         }
       />

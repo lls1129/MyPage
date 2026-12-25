@@ -55,9 +55,11 @@ export function readyFonts(): Promise<Fonts> {
     const root = getComputedStyle(document.documentElement);
     const caveat = root.getPropertyValue("--font-caveat").trim() || "cursive";
     const quick = root.getPropertyValue("--font-quicksand").trim();
+    const signs = root.getPropertyValue("--font-signs").trim();
     const fonts: Fonts = {
       script: `${caveat}, Georgia, serif`,
-      emoji: `${quick ? quick + ", " : ""}"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`,
+      // In the order of the page, so that a sticker looks like in the picker.
+      emoji: `${[signs, quick].filter(Boolean).map((f) => f + ", ").join("")}"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`,
     };
     try {
       await Promise.all([

@@ -34,7 +34,7 @@ export type GlobeProps = {
   pins: GlobePin[];
   display: PinDisplayMode;
   /** Null: pins can't be tapped now, the ground below them can. */
-  onSelectPin: ((id: string) => void) | null;
+  onSelectPin: ((id: string | null) => void) | null;
   /** Panel floated over the selected pin (popup mode). */
   popup: { pin: Pin; content: ReactNode } | null;
   autoRotate: boolean;
@@ -95,6 +95,8 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
   return (
     <div
       ref={box}
+      // (A button that is clicked doesn't take the keyboard in Safari. This does.)
+      tabIndex={-1}
       className="absolute inset-0"
       onKeyDown={(e) => {
         if (e.key === "Escape" && openGroup) {
@@ -121,7 +123,17 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
       </div>
       <PlaceNames key={`names-${body}`} stage={stage} body={body} close={body === "moon" || gap < 34 / 600} />
       <div key={body} ref={above} className="globe-pins pointer-events-none absolute inset-0 overflow-hidden">
-        <Pins stage={stage} pins={pins} display={display} gap={gap} openGroup={openGroup} setOpenGroup={setOpenGroup} onSelectPin={onSelectPin} />
+        <Pins
+          stage={stage}
+          pins={pins}
+          display={display}
+          gap={gap}
+          openGroup={openGroup}
+          setOpenGroup={setOpenGroup}
+          onSelectPin={onSelectPin}
+          // A note doesn't stay behind, away from its pin.
+          onGroup={() => popup && onSelectPin?.(null)}
+        />
       </div>
       {popup ? (
         <div className="pointer-events-none absolute inset-0 z-[100]">

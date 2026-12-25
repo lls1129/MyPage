@@ -80,7 +80,8 @@ export function ClipEditor({ file, clip, onChange, disabled }: { file: File; cli
       {src ? (
         <video
           ref={player}
-          src={src}
+          // (With a moment to begin at, an iPhone shows it before it plays.)
+          src={`${src}#t=0.01`}
           controls
           playsInline
           preload="metadata"

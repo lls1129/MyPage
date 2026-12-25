@@ -1,11 +1,10 @@
 // Bagua — the eight trigrams that underlie the I Ching, paired with the
 // classical family/element associations. Each one is a short reading on its
-// own. Glyphs are Unicode trigram symbols (U+2630..U+2637).
+// own.
 
 export type Element = "wood" | "fire" | "earth" | "metal" | "water";
 
 export type Trigram = {
-  glyph: string;
   pinyin: string;
   english: string;
   family: string;
@@ -16,7 +15,6 @@ export type Trigram = {
 
 export const TRIGRAMS: Trigram[] = [
   {
-    glyph: "☰",
     pinyin: "Qián",
     english: "Heaven",
     family: "father",
@@ -25,7 +23,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "set the direction with clarity. the day belongs to whoever sees the long horizon.",
   },
   {
-    glyph: "☱",
     pinyin: "Duì",
     english: "Lake",
     family: "youngest daughter",
@@ -34,7 +31,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "joy as nourishment. speak softly; the right words land like rain on a still surface.",
   },
   {
-    glyph: "☲",
     pinyin: "Lí",
     english: "Fire",
     family: "middle daughter",
@@ -43,7 +39,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "see what is in front of you. clarity is its own warmth — and its own discipline.",
   },
   {
-    glyph: "☳",
     pinyin: "Zhèn",
     english: "Thunder",
     family: "eldest son",
@@ -52,7 +47,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "stir something. the loudest part of the day is asking you to wake one thing that’s been sleeping.",
   },
   {
-    glyph: "☴",
     pinyin: "Xùn",
     english: "Wind",
     family: "eldest daughter",
@@ -61,7 +55,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "persistence over force. the wind shapes the stone by being there every day, not by trying.",
   },
   {
-    glyph: "☵",
     pinyin: "Kǎn",
     english: "Water",
     family: "middle son",
@@ -70,7 +63,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "danger met with depth. flow around what you cannot move; trust the path the water finds.",
   },
   {
-    glyph: "☶",
     pinyin: "Gèn",
     english: "Mountain",
     family: "youngest son",
@@ -79,7 +71,6 @@ export const TRIGRAMS: Trigram[] = [
     meaning: "stillness is also action. sit, watch — let the situation reveal what it is when you stop pushing.",
   },
   {
-    glyph: "☷",
     pinyin: "Kūn",
     english: "Earth",
     family: "mother",

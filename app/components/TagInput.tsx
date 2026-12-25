@@ -89,8 +89,7 @@ export function TagChipInput({
         }}
         onBlur={commitDraft}
         placeholder={tags.length === 0 ? "travel, nature…" : ""}
-        // (Smaller than 16 px, and an iPhone zooms in on it.)
-        className="bg-transparent flex-1 min-w-[100px] text-[16px] sm:text-sm text-ink placeholder:text-pink-400 outline-none! px-1 py-0.5"
+        className="bg-transparent flex-1 min-w-[100px] text-sm text-ink placeholder:text-pink-400 outline-none! px-1 py-0.5"
       />
       {/* Tap-friendly "add" pill — guarantees there's always a
           visible commit affordance on mobile, even if the keyboard

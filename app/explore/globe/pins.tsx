@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { optimizedSrc } from "@/lib/image-url";
 import { positionOf, type PinPosition } from "@/lib/pin-position";
 import type { PinType } from "@/lib/supabase/pins";
@@ -21,36 +21,42 @@ export function Pins({
   openGroup,
   setOpenGroup,
   onSelectPin,
+  onGroup,
 }: {
   stage: Stage;
   pins: GlobePin[];
   display: PinDisplayMode;
   /** Pins closer together than this angle become one. */
   gap: number;
-  /** The group whose list is open. */
+  /** A pin from the group whose list is open. */
   openGroup: string | null;
-  setOpenGroup: (key: string | null) => void;
+  setOpenGroup: (id: string | null) => void;
   onSelectPin: ((id: string) => void) | null;
+  onGroup: () => void;
 }) {
   const groups = useMemo(() => {
     const placed: Placed[] = pins.map((p) => ({ ...p, at: unit(positionOf(p.pin)), alone: p.selected || p.isDraft }));
     return groupPins(placed, gap);
   }, [pins, gap]);
 
-  const chosen = groups.find((g) => g.length > 1 && keyOf(g) === openGroup);
+  const chosen = groups.find((g) => g.length > 1 && g.some((p) => p.pin.id === openGroup));
+  useEffect(() => {
+    if (!chosen) setOpenGroup(null); // its pins have parted
+  }, [chosen, setOpenGroup]);
   function choose(group: Placed[]) {
     if (group.length === 1) {
       setOpenGroup(null);
       onSelectPin?.(group[0].pin.id);
       return;
     }
+    onGroup();
     // Coming closer pulls most groups apart. What is in the very same place gets a list.
     const spots = group.map((p) => p.at);
     const closer = distanceToPart(spots, TOO_CLOSE, stage.nearest * 1.03, stage.height);
     if (closer && closer < stage.distance.current * 0.97) stage.flyTo(middleOf(spots), { distance: closer });
-    else if (openGroup === keyOf(group)) setOpenGroup(null);
+    else if (group === chosen) setOpenGroup(null);
     else {
-      setOpenGroup(keyOf(group));
+      setOpenGroup(group[0].pin.id);
       stage.flyTo(middleOf(spots), { room: Math.min(230, 40 + group.length * 46), ifNeeded: true });
     }
   }
@@ -61,7 +67,7 @@ export function Pins({
       ))}
       {chosen && onSelectPin ? (
         <Beside stage={stage} id="group" at={middleOf(chosen.map((p) => p.at))} className="w-[230px] z-[105]">
-          <div data-testid="pin-group" className="max-h-[230px] overflow-y-auto overscroll-contain rounded-lg border border-pink-100 bg-white p-2 shadow-soft">
+          <div ref={takeKeyboard} tabIndex={-1} data-testid="pin-group" className="max-h-[230px] overflow-y-auto overscroll-contain rounded-lg border border-pink-100 bg-white p-2 shadow-soft outline-none">
             <p className="label px-2 pb-1 pt-0.5 text-lavender-600">{chosen.length} pins here</p>
             <ul>
               {chosen.map((p) => (
@@ -87,6 +93,16 @@ export function Pins({
       ) : null}
     </>
   );
+}
+
+/** An open list takes the keyboard, so that Tab goes into it and Escape closes
+ *  it, and gives it back. (The button it came from may be another one by then.) */
+function takeKeyboard(list: HTMLElement | null) {
+  const before = document.activeElement;
+  list?.focus({ preventScroll: true });
+  return () => {
+    if (list?.contains(document.activeElement) && before instanceof HTMLElement) before.focus({ preventScroll: true });
+  };
 }
 
 const keyOf = (group: Placed[]) => (group.length === 1 ? group[0].pin.id : group.map((p) => p.pin.id).sort().join());
@@ -211,7 +227,8 @@ function Marker({
 function Drop({ className, colour, dashed, glowing, children }: { className: string; colour: string; dashed?: boolean; glowing?: boolean; children?: ReactNode }) {
   return (
     <span
-      className={"absolute inset-x-[3px] top-0 aspect-square bg-white p-[2.5px] " + className}
+      // (Its size in pixels: Safari makes an `aspect-square` here taller than wide.)
+      className={"absolute left-[3px] top-0 h-[38px] w-[38px] bg-white p-[2.5px] " + className}
       style={{
         // Turned by 45°, the one sharp corner is the point below.
         borderRadius: "50% 50% 50% 3px",

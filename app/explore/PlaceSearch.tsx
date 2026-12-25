@@ -77,7 +77,7 @@ export function PlaceSearch({
           aria-label="a place"
           placeholder={PLACEHOLDER[on ?? "both"]}
           maxLength={100}
-          className="min-w-0 flex-1 bg-pink-50 border border-pink-100 rounded-sm px-2 py-1.5 text-[16px] sm:text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
+          className="min-w-0 flex-1 bg-pink-50 border border-pink-100 rounded-sm px-2 py-1.5 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
         />
         {on === "moon" ? null : (
           <button

@@ -126,10 +126,12 @@ export function SkyPanel({
   const nowInside = now >= 0 && now <= night.minutes;
   return (
     // On a phone the slider comes right after the map, so that one sees what it does.
-    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_290px] lg:grid-rows-[1fr_auto_auto_1fr]">
+    // Beside the map, the clock and its buttons keep their place: what is below
+    // them changes while the night plays.
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_290px] lg:grid-rows-[auto_1fr]">
       <SkyMap at={start + minutes * 60_000} location={location} seen={seen} faintest={faintest} chosen={chosen} onChoose={setChosen} label={`the sky at ${clock(minutes)}: ${up.map((w) => w.id).join(", ") || "stars only"}`} />
 
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:col-start-2 lg:row-start-2 lg:flex-col lg:items-start">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:col-start-2 lg:row-start-1 lg:flex-col lg:items-start lg:pt-20">
           <div>
             <p className="font-script text-[40px] leading-none whitespace-nowrap text-cream">{clock(minutes)}</p>
             <p className="mt-1.5 text-xs font-semibold text-cream/70">
@@ -160,7 +162,7 @@ export function SkyPanel({
           </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-5 max-lg:order-last lg:col-start-2 lg:row-start-3">
+      <div className="flex min-w-0 flex-col gap-5 max-lg:order-last lg:col-start-2 lg:row-start-2">
         <ul className="grid gap-x-4 gap-y-1.5 text-[13px] font-semibold sm:grid-cols-2 lg:grid-cols-1">
           {seen
             .filter((w) => w.id !== "sun")
@@ -182,7 +184,7 @@ export function SkyPanel({
         <Overhead at={start + minutes * 60_000} lat={lat} lon={lon} dark={sunUp < -7} faintest={faintest} place={location.name} />
       </div>
 
-      <div className="lg:col-span-2 lg:row-start-5">
+      <div className="lg:col-span-2 lg:row-start-3">
         <input
           type="range"
           min={0}
@@ -338,7 +340,7 @@ function SkyMap({
   const here = chosen && (spots.current.find((s) => s.kind === chosen.kind && s.key === chosen.key) ?? null);
   const about = here && describe(here, sky, seen, standingAt(at, lat, lon));
   return (
-    <div ref={box} className="relative mx-auto aspect-square w-full max-w-[600px] lg:col-start-1 lg:row-span-4 lg:row-start-1">
+    <div ref={box} className="relative mx-auto aspect-square w-full max-w-[600px] lg:col-start-1 lg:row-span-2 lg:row-start-1">
       <div aria-hidden className="absolute inset-[26px] rounded-full bg-skynavy-900" />
       <span ref={script} aria-hidden className="font-script" />
       <canvas

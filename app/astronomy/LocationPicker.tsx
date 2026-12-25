@@ -197,7 +197,7 @@ export function LocationPicker({
               className="min-w-0 flex-1 rounded-pill bg-white border border-pink-100 hover:border-pink-200 pl-3 py-1.5 text-xs text-pink-800 focus:outline-none"
             >
               <option value="">
-                {sky ? `looked up · ${sky.mag.toFixed(1)} mag/arcsec²` : "not known here"}
+                {sky ? `here · ${sky.mag.toFixed(1)} mag/arcsec²` : "not known here"}
               </option>
               <optgroup label="your own estimate">
                 {BORTLE.map((b) => (
@@ -228,7 +228,7 @@ export function LocationPicker({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="search a city…"
             aria-label="search a city"
-            className="min-w-0 flex-1 bg-pink-50 border border-pink-100 rounded-sm px-3 py-2 text-[16px] sm:text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
+            className="min-w-0 flex-1 bg-pink-50 border border-pink-100 rounded-sm px-3 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
           />
           <button
             type="button"

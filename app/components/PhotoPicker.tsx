@@ -148,8 +148,7 @@ export function PhotoPicker({
             onChange={(e) => setQuestion(e.target.value)}
             aria-label="find a photo"
             placeholder="find by caption, tag or album…"
-            // (Smaller than 16 px, and an iPhone zooms in on it.)
-            className="mt-3 w-full bg-pink-50 border border-pink-100 rounded-pill px-3.5 py-1.5 text-[16px] sm:text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-300"
+            className="mt-3 w-full bg-pink-50 border border-pink-100 rounded-pill px-3.5 py-1.5 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-300"
           />
         </header>
 

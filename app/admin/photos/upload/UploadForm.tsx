@@ -1220,7 +1220,7 @@ function PreviewOverlay({
   if (!mounted) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] bg-skynavy-900/90 backdrop-blur-sm flex flex-col"
+      className="fixed inset-0 z-[100] bg-skynavy-900 flex flex-col"
       style={{
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",
@@ -1256,7 +1256,7 @@ function PreviewOverlay({
             style={{
               aspectRatio: aspect,
               maxWidth: "100%",
-              maxHeight: "calc(100vh - 220px)",
+              maxHeight: "calc(100svh - 220px)",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1267,7 +1267,7 @@ function PreviewOverlay({
               className={
                 aspect
                   ? "block w-full h-full object-contain rounded-md shadow-soft transition-transform"
-                  : "block max-h-[calc(100vh-220px)] max-w-full object-contain rounded-md shadow-soft transition-transform"
+                  : "block max-h-[calc(100svh-220px)] max-w-full object-contain rounded-md shadow-soft transition-transform"
               }
             />
           </div>
@@ -1905,7 +1905,7 @@ function BatchItemEditor({
   if (!mounted) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] bg-skynavy-900/90 backdrop-blur-sm flex flex-col"
+      className="fixed inset-0 z-[100] bg-skynavy-900 flex flex-col"
       style={{
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",
@@ -1963,7 +1963,7 @@ function BatchItemEditor({
               style={{
                 aspectRatio: aspect,
                 maxWidth: "min(100%, 900px)",
-                maxHeight: "calc(100vh - 360px)",
+                maxHeight: "calc(100svh - 360px)",
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1974,7 +1974,7 @@ function BatchItemEditor({
                 className={
                   aspect
                     ? "block w-full h-full object-contain rounded-md shadow-soft transition-transform"
-                    : "block max-h-[calc(100vh-360px)] max-w-full object-contain rounded-md shadow-soft transition-transform"
+                    : "block max-h-[calc(100svh-360px)] max-w-full object-contain rounded-md shadow-soft transition-transform"
                 }
               />
             </div>

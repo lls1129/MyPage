@@ -39,6 +39,17 @@ function paint(next: SiteStyle) {
   window.dispatchEvent(new Event(STYLE_EVENT));
 }
 
+/** The phone's own bars go dark with something dark that fills the screen,
+ *  until the returned function is called. (Safari 26 does it by itself.) */
+export function darkBars(): () => void {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const before = meta?.getAttribute("content");
+  meta?.setAttribute("content", "#0F0D2E");
+  return () => {
+    if (before) meta?.setAttribute("content", before);
+  };
+}
+
 /** Apply instantly (no reload) and remember in cookies so the server
  *  renders the same style on the next page load. */
 export function applyStyle(patch: Partial<SiteStyle>) {

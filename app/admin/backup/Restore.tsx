@@ -302,7 +302,7 @@ function List({
           </button>
         </p>
       ) : null}
-      <div className="sticky bottom-3 z-20 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-pink-100 bg-[var(--mw-surface,#fff)] p-2 shadow-soft">
+      <div data-bar className="sticky bottom-3 z-20 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-pink-100 bg-[var(--mw-surface,#fff)] p-2 shadow-soft">
         <button type="button" className={btn} disabled={!picked.length} onClick={onBring}>
           <Icon name="history" /> bring back {picked.length ? picked.length : ""}
         </button>

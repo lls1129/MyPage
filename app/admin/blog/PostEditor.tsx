@@ -213,7 +213,7 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
         </Field>
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-2 px-2 py-3 flex flex-wrap items-center gap-2 bg-pink-50/95 backdrop-blur-sm border-t border-pink-100">
+      <div data-bar className="sticky bottom-0 z-20 -mx-2 px-2 py-3 flex flex-wrap items-center gap-2 bg-pink-50/95 backdrop-blur-sm border-t border-pink-100">
         {saved.published ? (
           <button type="button" onClick={() => void save(true)} disabled={!!busy || !unsaved.dirty} className={primary}>
             save changes

@@ -77,10 +77,12 @@ export function placeOf(raw: Raw): { lat: number; lon: number } | null {
   return null;
 }
 
-/** The clock on the camera's wall, read like the date of a photo. */
-export function takenAtOf(raw: Raw, created: Date | null | undefined): string | null {
+/** The clock on the camera's wall, read like the date of a photo. An iPhone
+ *  makes a new file when a video is chosen, "created" at that moment; the day
+ *  the file was changed (`changed`) is the older one then, and the right one. */
+export function takenAtOf(raw: Raw, created: Date | null | undefined, changed = Infinity): string | null {
   const wall = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)/.exec(words(raw["com.apple.quicktime.creationdate"]));
-  const date = wall ? new Date(+wall[1], +wall[2] - 1, +wall[3], +wall[4], +wall[5], +wall[6]) : created;
+  const date = wall ? new Date(+wall[1], +wall[2] - 1, +wall[3], +wall[4], +wall[5], +wall[6]) : created && new Date(Math.min(created.getTime(), changed));
   // (Cameras without a clock write 1904 or 1970.)
   return date && !Number.isNaN(date.getTime()) && date.getFullYear() > 1975 ? date.toISOString() : null;
 }
@@ -111,7 +113,7 @@ export async function openVideo(file: File) {
     seconds,
     width: await track.getDisplayWidth(),
     height: await track.getDisplayHeight(),
-    takenAt: takenAtOf(raw, tags?.creationTime ?? tags?.date),
+    takenAt: takenAtOf(raw, tags?.creationTime ?? tags?.date, file.lastModified),
     lat: place?.lat ?? null,
     lon: place?.lon ?? null,
   };

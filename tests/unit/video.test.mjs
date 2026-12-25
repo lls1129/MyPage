@@ -51,6 +51,8 @@ test("its day is the one on the camera's clock", () => {
   const taken = new Date(takenAtOf({ "com.apple.quicktime.creationdate": "2026-05-04T23:22:33+0900" }, null));
   assert.deepEqual([taken.getFullYear(), taken.getMonth(), taken.getDate(), taken.getHours()], [2026, 4, 4, 23]);
   assert.equal(takenAtOf({}, new Date("2026-05-04T18:00:00Z")), "2026-05-04T18:00:00.000Z");
+  assert.equal(takenAtOf({}, new Date("2026-05-04T18:00:00Z"), Date.parse("2026-12-25T09:00:00Z")), "2026-05-04T18:00:00.000Z", "copied to this computer later");
+  assert.equal(takenAtOf({}, new Date("2026-12-25T09:00:00Z"), Date.parse("2026-05-04T18:00:00Z")), "2026-05-04T18:00:00.000Z", "made anew by the iPhone it was chosen on");
   assert.equal(takenAtOf({}, new Date("1904-01-01T00:00:00Z")), null, "a camera that doesn't know");
   assert.equal(takenAtOf({}, null), null);
 });

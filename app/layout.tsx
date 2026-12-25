@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Quicksand, Caveat, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { getShellSettings } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
@@ -19,6 +20,23 @@ const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
   weight: ["500", "700"],
+});
+
+// The little signs in the texts (✦ ✿ → ✎ …), the same on every device. Made by
+// app/fonts/make-signs.py, which also prints this range.
+const signs = localFont({
+  src: "./fonts/signs.woff2",
+  variable: "--font-signs",
+  weight: "100 900",
+  display: "block",
+  adjustFontFallback: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+2190-2194, U+2197, U+21B5-21B7, U+21BA-21BB, U+21C4, U+2315, U+2318, U+25A2, U+25B6, U+25B8, U+25BE, U+25C6, U+25C9, U+25CB, U+25CD-25D0, U+2600-2601, U+2605-2606, U+2610, U+262F-2630, U+263E, U+2661, U+2665, U+2699, U+2702, U+2708, U+270E, U+2713, U+2715, U+2725-2727, U+273A, U+273F-2741, U+2744, U+275A, U+2764, U+2913, U+2922, U+29C9",
+    },
+  ],
 });
 
 // Optional fonts from the style picker. Not preloaded: the browser only
@@ -76,7 +94,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${quicksand.variable} ${caveat.variable} ${dancing.variable} ${shadows.variable} ${nunito.variable} ${lora.variable}`}
+      className={`${signs.variable} ${quicksand.variable} ${caveat.variable} ${dancing.variable} ${shadows.variable} ${nunito.variable} ${lora.variable}`}
       data-theme={style.theme}
       data-script-font={style.script}
       data-body-font={style.body}

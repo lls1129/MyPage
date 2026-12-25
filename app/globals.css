@@ -54,10 +54,14 @@
   --shadow-soft: 0 8px 24px rgba(232, 90, 134, 0.12);
 }
 
-/* Fonts — inline so utility classes substitute the next/font CSS vars literally */
+/* Fonts — inline so utility classes substitute the next/font CSS vars literally.
+   The site's own signs (✦ → ✎) come before every font that would add its own:
+   Quicksand brings Arial along as a stand-in, and that has arrows. They're as
+   tall as Quicksand, so lines stay where they are. */
 @theme inline {
-  --font-sans: var(--font-quicksand), ui-sans-serif, system-ui, sans-serif;
-  --font-script: var(--font-caveat), ui-serif, Georgia, serif;
+  --font-sans: var(--font-signs), var(--font-quicksand), ui-sans-serif, system-ui, sans-serif;
+  --font-script: var(--font-caveat), var(--font-signs), ui-serif, Georgia, serif;
+  --font-serif: var(--font-signs), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -72,6 +76,14 @@ html, body {
 body {
   font-size: 16px;
   line-height: 1.55;
+}
+
+/* An iPhone zooms the page when somebody taps a field whose letters are
+   smaller than 16 px. (This isn't in a layer, so it wins over text-sm.) */
+@media (pointer: coarse) and (max-width: 960px) {
+  :is(input, textarea, select):is(.text-xs, .text-sm, [class*="text-[1"]) {
+    font-size: 16px;
+  }
 }
 
 /* Decorative script utility */
@@ -142,6 +154,30 @@ select {
   background-position: right 0.75em center;
   background-size: 0.75em;
   text-overflow: ellipsis;
+}
+
+/* An iPhone gives date and time fields a width of their own, with which they
+   stick out of their card, and leaves them blank while they're empty. There
+   they get a little calendar or clock. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 10em;
+    padding-right: 2.4em;
+    background-repeat: no-repeat;
+    background-position: right 0.7em center;
+    background-size: 1.25em;
+  }
+  input[type="date"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4537E' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 10h16M8.5 3v4M15.5 3v4M8.5 14h.01M12 14h.01M15.5 14h.01'/%3E%3C/svg%3E");
+  }
+  input[type="time"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4537E' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM12 8v4.25l2.75 1.75'/%3E%3C/svg%3E");
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
 }
 
 /* Sliders. The rail takes the colour of the text around it, so that it fits
@@ -374,6 +410,7 @@ html[data-theme="midnight"] {
   --color-ink: #F2E6EE;
   --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.35);
   --mw-surface: #2A1C2F;
+  --mw-stripe: rgb(42 28 47 / 0.6); /* the same, on tape */
   --mw-page: #1C1221;
 }
 html[data-theme="midnight"],
@@ -420,19 +457,19 @@ html[data-theme="midnight"] .theme-keep img {
    attribute selector out-ranks both. The photo editor bakes captions
    with --font-caveat directly, so these never change saved pictures. */
 html[data-script-font="dancing"] .font-script {
-  font-family: var(--font-dancing), var(--font-caveat), cursive;
+  font-family: var(--font-dancing), var(--font-caveat), var(--font-signs), cursive;
   font-weight: 600;
 }
 html[data-script-font="shadows"] .font-script {
-  font-family: var(--font-shadows), var(--font-caveat), cursive;
+  font-family: var(--font-shadows), var(--font-caveat), var(--font-signs), cursive;
   font-weight: 400;
   letter-spacing: 0.01em;
 }
 html[data-body-font="nunito"] body {
-  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-signs), var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 }
 html[data-body-font="lora"] body {
-  font-family: var(--font-lora), ui-serif, Georgia, serif;
+  font-family: var(--font-signs), var(--font-lora), ui-serif, Georgia, serif;
 }
 
 /* Smooth palette change when the picker switches theme. */

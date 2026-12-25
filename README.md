@@ -184,9 +184,21 @@ Conventions worth keeping:
 - **The top of a page** is a `<PageHeader>`, if it can be with a drawing
   from `app/components/drawings.tsx`. Small signs come from `Icon.tsx`
   rather than emoji, which look different on every system.
+- **Signs in texts** (✦ ✿ → ✎ …) are a small font of the site's own,
+  `app/fonts/signs.woff2`: devices draw them differently, and some don't
+  have them. `app/fonts/make-signs.py` makes it, and says how to add a sign
+  (a test tells when one is missing).
+- **Text fields** need a `text-…` size. On phones `app/globals.css` makes
+  the small ones 16 px, because an iPhone zooms in on anything smaller. It
+  also gives date and time fields there a width and a little sign.
+- **Full screen on phones**: measure with `svh`, not `vh`, which counts what
+  the browser's own bars cover. Something dark that fills the screen has a
+  plain colour without `backdrop-blur` (Safari 26 colours its bars like it)
+  and calls `darkBars()` (`lib/theme-client.ts`) for the other browsers.
 - **The bottom edge**: a bar down there gets `ref={atTheBottom}`
   (`lib/bottom-edge.ts`), and small things float above it with
-  `bottom: calc(1rem + var(--mw-bottom, 0px))`.
+  `bottom: calc(1rem + var(--mw-bottom, 0px))`. A `sticky` bar that is part
+  of a page gets `data-bar`: "back to top" stays away from it.
 - **Colours**: use only the shades that `app/globals.css` defines
   (`tests/unit/palette.test.mjs` checks it). Tailwind has more of its own,
   but those stay as they are when somebody picks another theme.
@@ -211,7 +223,8 @@ Conventions worth keeping:
   `app/whats-new/page.tsx`.
 - **Keyboard**: ⌘K / Ctrl+K or `/` opens the quick-jump palette
   (`app/components/ui/CommandPalette.tsx`); in the photo viewer, space
-  plays / pauses the slideshow, or the video that is open.
+  plays / pauses the slideshow, or the video that is open. A finger browses
+  there by swiping (`app/photos/useSwipe.ts`).
 
 ---
 

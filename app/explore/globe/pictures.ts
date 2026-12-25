@@ -21,15 +21,18 @@ async function load(src: string, kind: Kind): Promise<THREE.Texture> {
   return texture;
 }
 
-function onePoint(value: number, kind: Kind): THREE.DataTexture {
-  const texture = new THREE.DataTexture(new Uint8Array(4).fill(value), 1, 1);
+function onePoint(colour: [number, number, number], kind: Kind): THREE.DataTexture {
+  const texture = new THREE.DataTexture(Uint8Array.from([...colour, 255]), 1, 1);
   if (kind === "picture") texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
 }
 /** What a map is before its picture has come. */
-export const DARK = onePoint(0, "values");
-export const EVEN = onePoint(128, "values");
+export const DARK = onePoint([0, 0, 0], "values");
+export const EVEN = onePoint([128, 128, 128], "values");
+/** What a globe is before its picture has come: water everywhere, or dust. */
+export const SEA = onePoint([48, 66, 146], "picture");
+export const DUST = onePoint([153, 151, 145], "picture");
 
 const wait = (seconds: number) => new Promise((r) => setTimeout(r, seconds * 1000));
 
@@ -76,16 +79,18 @@ type Uniform<T> = { value: T };
 
 /** Two pictures in a shader, of which the new one fades in over the old one. */
 export class Fading {
-  before: Uniform<THREE.Texture> = { value: DARK };
-  now: Uniform<THREE.Texture> = { value: DARK };
+  before: Uniform<THREE.Texture>;
+  now: Uniform<THREE.Texture>;
   fade: Uniform<number> = { value: 1 };
+  constructor(first: THREE.Texture) {
+    this.before = { value: first };
+    this.now = { value: first };
+  }
   show(texture: THREE.Texture) {
     if (texture === this.now.value) return;
-    // The very first one is simply there.
-    const first = this.now.value === DARK;
-    this.before.value = first ? texture : this.now.value;
+    this.before.value = this.now.value;
     this.now.value = texture;
-    this.fade.value = first ? 1 : 0;
+    this.fade.value = 0;
   }
   step(seconds: number) {
     if (this.fade.value < 1) this.fade.value = Math.min(1, this.fade.value + seconds * 2);

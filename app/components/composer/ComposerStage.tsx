@@ -5,7 +5,7 @@
 // the inverse of the SAME matrices — so the thing you drag is exactly
 // the thing that gets saved. No CSS transforms, no measured boxes.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   newOverlayId,
   OVERLAY_LIMIT,
@@ -102,13 +102,13 @@ export function ComposerStage({
   const aspect = rot ? H / W : W / H; // displayed (full view) w/h
 
   // Fit the stage: full container width, but never taller than maxHeight.
-  useEffect(() => {
+  // (Measured before the first picture is shown, or it starts too small.)
+  useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const avail = el.clientWidth;
-      setCssW(Math.max(120, Math.min(avail, Math.round(maxHeight * aspect))));
-    });
+    const fit = () => setCssW(Math.max(120, Math.min(el.clientWidth, Math.round(maxHeight * aspect))));
+    fit();
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, [aspect, maxHeight]);

@@ -88,7 +88,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
             defaultValue={q}
             placeholder="a place, a dish, a star…"
             aria-label="search"
-            className="flex-1 bg-white border border-pink-100 rounded-pill px-4 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
+            className="min-w-0 flex-1 bg-white border border-pink-100 rounded-pill px-4 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
           />
           <button
             type="submit"

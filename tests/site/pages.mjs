@@ -1,4 +1,4 @@
-// Every public page opens without errors, and fits a phone's screen.
+// Every public page opens without errors. And all pages fit a phone's screen.
 
 import sharp from "sharp";
 import { ids } from "../support/content.mjs";
@@ -10,13 +10,22 @@ export const PAGES = [
   "/blog", "/blog/staying-soft", "/whats-new", "/login", "/search?q=cat",
 ];
 
+const FOR_THE_ADMIN = [
+  "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio",
+  "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore",
+];
+
+// Another part of the tests changes the picture on the bio page meanwhile.
+const notTheBioPicture = (problem) => !problem.includes("/photos/bio/");
+
 async function open({ site, tab, check }) {
   const p = await tab();
   for (const page of PAGES) {
     p.problems.length = 0;
     const ready = await p.goto(site + page);
     await sleep(250);
-    check(`no errors on ${page}`, ready && !p.problems.length, ready ? p.problems.slice(0, 3) : "never became usable");
+    const problems = p.problems.filter(notTheBioPicture);
+    check(`no errors on ${page}`, ready && !problems.length, ready ? problems.slice(0, 3) : "never became usable");
   }
 }
 
@@ -28,13 +37,37 @@ async function phone({ site, tab, check }) {
   await p.click("document.querySelector('aside a[href=\"/photos\"]')");
   check("phone: a menu link goes there and closes the menu", await p.until("location.pathname==='/photos'&&!document.querySelector('aside button[aria-label=\"close menu\"]')"));
   check("phone: the page scrolls again after that", await p.until("getComputedStyle(document.body).overflow!=='hidden'"));
-  for (const page of [...PAGES, "/explore"]) {
+  await fits(p, site, check, "phone", [...PAGES, "/explore"]);
+  const problems = p.problems.filter(notTheBioPicture);
+  check("phone: no errors", !problems.length, problems.slice(0, 4));
+}
+
+async function adminsPhone({ site, tab, check }) {
+  const p = await tab({ as: "admin", width: 360, height: 760, phone: true });
+  await fits(p, site, check, "admin's phone", FOR_THE_ADMIN);
+  // Halfway down a long form, its bar with "save changes" is at the bottom of the screen.
+  await p.goto(`${site}/admin/bio`);
+  await p.evaluate("window.scrollTo({top:800,behavior:'instant'})");
+  await sleep(500);
+  const bar = await p.evaluate(`[...document.querySelectorAll("[data-bar] :is(a,button)")].map(e=>{const r=e.getBoundingClientRect();return [e.textContent,scrollY>700&&[4,r.width/2,r.width-4].every(x=>e.contains(document.elementFromPoint(r.left+x,r.top+r.height/2)))]})`);
+  check("admin's phone: nothing covers the bar with “save changes”", bar.length === 2 && bar.every(([, free]) => free), bar);
+  check("admin's phone: no errors", p.problems.length === 0, p.problems.slice(0, 4));
+}
+
+const FIELDS = `[...document.querySelectorAll("input,textarea,select")].filter(e=>e.offsetWidth&&!/^(checkbox|radio|range|file|color)$/.test(e.type))`;
+/** Nothing sticks out at the side, and an iPhone doesn't zoom in on a field (it does when the letters are small). */
+async function fits(p, site, check, who, pages) {
+  const zoomed = [];
+  let fields = 0;
+  for (const page of pages) {
     await p.goto(site + page);
     await sleep(100);
-    const w = await p.evaluate("document.documentElement.scrollWidth");
-    check(`phone: ${page} fits the screen`, w <= 390, `it is ${w} px wide`);
+    const { wide, screen, sizes } = await p.evaluate(`({wide:document.documentElement.scrollWidth,screen:innerWidth,sizes:${FIELDS}.map(e=>[e.getAttribute("aria-label")||e.name||e.placeholder,parseFloat(getComputedStyle(e).fontSize)])})`);
+    check(`${who}: ${page} fits the screen`, wide <= screen, `it is ${wide} px wide`);
+    fields += sizes.length;
+    zoomed.push(...sizes.filter(([, size]) => size < 16).map(([name, size]) => `${page}: ${name} ${size} px`));
   }
-  check("phone: no errors", p.problems.length === 0, p.problems.slice(0, 4));
+  check(`${who}: no field is so small that an iPhone zooms in on it`, fields > 3 && !zoomed.length, zoomed.slice(0, 6));
 }
 
 /** On a tablet the menu's tabs need all the room there is. */
@@ -74,7 +107,7 @@ async function icons({ site, check }) {
 }
 
 export default async function (ctx) {
-  await ctx.together(open, phone, tablet, icons);
+  await ctx.together(open, phone, adminsPhone, tablet, icons);
   const { site, check } = ctx;
   const status = async (path) => (await fetch(site + path, { redirect: "manual" })).status;
   check("an unknown address says not found", (await status("/nowhere")) === 404);

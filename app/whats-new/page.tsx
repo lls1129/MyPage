@@ -164,9 +164,9 @@ export default async function WhatsNewPage() {
         {/* ---- photos ---------------------------------------------------- */}
         <Card id="photos" glyph="❀" title="slideshow, favourites, surprise" where="the photo viewer">
           <p className="text-sm text-ink/80 max-w-prose">
-            tap a photo to open the viewer. inside it you’ll find <strong>▶ slideshow</strong> (or press
-            space), <strong>♡ favourite</strong> to keep a photo on your own favourites page, and ↓ save
-            and share as before.
+            tap a photo to open the viewer, and on a phone <strong>swipe</strong> to the next one. inside
+            it you’ll find <strong>▶ slideshow</strong> (or press space), <strong>♡ favourite</strong> to
+            keep a photo on your own favourites page, and ↓ save and share as before.
           </p>
           <PhotoDemo photos={strip} albums={albums} />
         </Card>

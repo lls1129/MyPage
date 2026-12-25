@@ -1,21 +1,22 @@
-// What a visitor can do, on a computer.
+// What a visitor can do, on a computer, and in the photos with a finger.
 
 import { byText } from "../support/browser.mjs";
+import { sleep } from "../support/patience.mjs";
 
 const TILE = "[...document.querySelectorAll('button[aria-label]')].filter(e=>e.querySelector('img')&&e.getClientRects().length)";
 const BOX = "document.querySelector('[role=dialog][aria-modal=true]')";
 const PICTURES = `[...${BOX}.querySelectorAll('img')].map(i=>i.src).join()`;
 
-export default async function ({ site, tab, check }) {
+const onAComputer = async ({ site, tab, check }) => {
   const p = await tab();
 
   // photos
   check("photos page loads", await p.goto(`${site}/photos`));
   check("photos show", (await p.evaluate(`${TILE}.length`)) >= 8);
-  check("pictures load", await p.until(`${TILE}.slice(0,3).every(e=>e.querySelector('img').naturalWidth>0)`));
   check("hidden photos and albums stay out of sight", await p.evaluate("!/Only for me|Secret/.test(document.documentElement.outerHTML)"));
-  // (In an album: on /photos other parts of the tests upload videos meanwhile.)
+  // (In an album: on /photos other parts of the tests upload and delete things meanwhile.)
   await p.goto(`${site}/photos/album/cats`);
+  check("pictures load", await p.until(`${TILE}.slice(0,3).every(e=>e.querySelector('img').naturalWidth>0)`));
   await p.click(`${TILE}[0]`);
   check("a photo opens large", await p.until(`!!${BOX}`));
   const first = await p.evaluate(PICTURES);
@@ -78,4 +79,67 @@ export default async function ({ site, tab, check }) {
   check("back returns to the list", await p.until("location.pathname==='/blog'"));
 
   check("no errors in the browser console", p.problems.length === 0, p.problems.slice(0, 4));
+};
+
+/** Fingers go from here to there: [[x, y], [x, y]] each. */
+async function drag(p, ...fingers) {
+  await move(p, fingers);
+  await sleep(700); // until the pictures have come to rest
 }
+async function move(p, fingers) {
+  const at = (share) => fingers.map(([a, b]) => ({ x: a[0] + (b[0] - a[0]) * share, y: a[1] + (b[1] - a[1]) * share }));
+  const touch = (type, touchPoints) => p.cdp("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", at(0));
+  for (let i = 1; i <= 8; i++) {
+    await touch("touchMove", at(i / 8));
+    await sleep(25);
+  }
+  await touch("touchEnd", []);
+}
+
+const withAFinger = async ({ site, tab, check, shot }) => {
+  const p = await tab({ phone: true, width: 390, height: 844 });
+  await p.goto(`${site}/photos/album/cats`);
+  await p.click(`${TILE}[0]`);
+  await p.until(`!!${BOX}`);
+  const number = () => p.evaluate(`${BOX}?.innerText.match(/(\\d+) of 4 · swipe to browse/)?.[1]`);
+  check("on a phone it says that one can swipe", (await number()) === "1", await p.evaluate(`${BOX}?.innerText.slice(-60)`));
+  const seen = [];
+  const drags = [
+    [[300, 300], [80, 310]], // to the left: the next one
+    [[300, 300], [80, 310]],
+    [[80, 300], [300, 310]], // back
+    [[230, 300], [195, 302]], // too little
+    [[200, 300], [215, 480]], // down
+  ];
+  for (const way of drags) {
+    await drag(p, way);
+    seen.push(await number());
+  }
+  check("a swipe brings the next photo or the one before, a small move or one downwards doesn't", seen.join() === "2,3,2,2,2", seen);
+  for (const left of [1, 0]) {
+    await move(p, [[[300, 300], [80, 310]]]);
+    await sleep(left ? 220 : 700);
+  }
+  check("somebody in a hurry can swipe again at once", (await number()) === "4", await number());
+  await drag(p, [[150, 300], [60, 300]], [[240, 300], [330, 300]]);
+  const zoom = await p.evaluate("visualViewport.scale");
+  await drag(p, [[300, 300], [80, 310]]);
+  check("two fingers zoom, and then one moves the picture around", zoom > 1.2 && (await number()) === "4", [zoom, await number()]);
+  await shot(p, "swiped");
+  check("nothing is out of place afterwards", await p.evaluate(`!${BOX}.querySelector('[style*=translate]')&&!${BOX}.getAnimations({subtree:true}).length`));
+  await p.goto(`${site}/photos/album/cats`); // (zoomed in, ✕ is out of sight)
+  const bars = () => p.evaluate("document.querySelector('meta[name=theme-color]').content");
+  const page = await bars();
+  await p.click(`${TILE}[0]`);
+  await p.until(`!!${BOX}`);
+  const open = await bars();
+  await p.click(`${BOX}.querySelector('[aria-label=close]')`);
+  await p.until(`!${BOX}`);
+  check("the phone's own bars go dark with the viewer", open === "#0F0D2E" && page !== open && (await bars()) === page, [page, open, await bars()]);
+  check("no errors with a finger", !p.problems.length, p.problems.slice(0, 4));
+};
+
+export default async (ctx) => {
+  await Promise.all([onAComputer(ctx), withAFinger(ctx)]);
+};

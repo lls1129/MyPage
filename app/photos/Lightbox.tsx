@@ -30,8 +30,10 @@ import { finishedOf } from "@/lib/compose/finished";
 import { toggleFavorite, useFavorites } from "@/lib/favorites";
 import { photoDateLabel } from "@/lib/photo-date";
 import { lockBodyScroll } from "@/lib/scroll-lock";
+import { darkBars } from "@/lib/theme-client";
 import type { PhotoVersion } from "@/lib/versions";
 import { VersionStrip } from "../components/VersionStrip";
+import { useSwipe } from "./useSwipe";
 import { VideoView } from "./VideoView";
 
 const SLIDE_MS = 4500;
@@ -139,15 +141,19 @@ export function Lightbox({
     onChange((index + 1) % photos.length);
   }, [index, photos.length, onChange]);
 
+  const several = photos.length > 1;
+  const picture = useRef<HTMLDivElement>(null);
+  const swipe = useSwipe(picture, several ? (step) => (step === 1 ? goNext() : goPrev()) : null);
+
   // Slideshow: advance every SLIDE_MS while playing. Any manual
   // navigation restarts the countdown (the effect re-runs on index).
   const [playing, setPlaying] = useState(autoPlay);
   useEffect(() => {
     // (A video goes on when it has ended.)
-    if (!playing || paused || photos.length < 2 || photo?.video_url) return;
+    if (!playing || paused || !several || photo?.video_url) return;
     const t = window.setTimeout(goNext, SLIDE_MS);
     return () => window.clearTimeout(t);
-  }, [playing, paused, index, photos.length, goNext, photo?.video_url]);
+  }, [playing, paused, index, several, goNext, photo?.video_url]);
   // Warm the next picture so the slide change doesn't flash.
   useEffect(() => {
     const next = photos[(index + 1) % photos.length];
@@ -179,6 +185,7 @@ export function Lightbox({
   }, [onClose, goPrev, goNext, paused, playing]);
   // Shared, counted lock: the editor on top takes its own.
   useEffect(() => lockBodyScroll(), []);
+  useEffect(() => darkBars(), []);
 
   if (!photo || !mounted) return null;
 
@@ -202,7 +209,9 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={photo.caption || "photo"}
-      className="theme-keep fixed inset-0 z-[100] bg-skynavy-900/95 backdrop-blur-sm flex flex-col"
+      // (An iPhone gives the strips behind its clock and Safari's buttons the
+      // colour of what fills the screen, unless that is blurred glass.)
+      className="theme-keep fixed inset-0 z-[100] bg-skynavy-900 flex flex-col"
       style={{
         // Honor iOS / Android safe areas so the top bar isn't trapped
         // under the status notch or browser chrome on mobile.
@@ -219,7 +228,7 @@ export function Lightbox({
           {photo.hidden ? "○ hidden" : "✿"}
         </span>
         <div className="flex items-center gap-2">
-          {photos.length > 1 ? (
+          {several ? (
             <button
               type="button"
               onClick={(e) => {
@@ -272,12 +281,12 @@ export function Lightbox({
           capped by viewport units so meta panel stays visible
           without any scroll needed. */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="min-h-full flex flex-col items-center justify-center px-4 pb-6 gap-4">
+        <div className="min-h-full flex flex-col items-center justify-center px-4 pb-6 gap-4" {...swipe}>
         <div className="relative w-full max-w-[1100px] flex items-center justify-center">
-          <NavArrow direction="prev" onClick={goPrev} />
+          {several ? <NavArrow direction="prev" onClick={goPrev} /> : null}
 
           {(() => {
             // The finished picture already contains crop / rotation /
@@ -290,6 +299,7 @@ export function Lightbox({
             const haveDims = !!(pic.w && pic.h);
             return (
               <div
+                ref={picture}
                 className={
                   "relative overflow-hidden rounded-md shadow-soft " +
                   outerRadiusClass +
@@ -301,9 +311,10 @@ export function Lightbox({
                 style={{
                   aspectRatio: haveDims ? `${pic.w} / ${pic.h}` : undefined,
                   // Fit both the width and the viewport height (the meta
-                  // panel + top bar take ~260px).
+                  // panel + top bar take ~280px). svh: what is left on a
+                  // phone while the browser shows its own bars.
                   width: haveDims
-                    ? `min(100%, calc((100vh - 260px) * ${pic.w} / ${pic.h}))`
+                    ? `min(100%, calc((100svh - 280px) * ${pic.w} / ${pic.h}))`
                     : undefined,
                 }}
               >
@@ -324,7 +335,7 @@ export function Lightbox({
                     (playing ? "slide-in " : "") +
                     (isSolidFrame && outerRadiusClass ? "rounded-[inherit]" : "")
                   }
-                  style={haveDims ? undefined : { maxHeight: "calc(100vh - 260px)" }}
+                  style={haveDims ? undefined : { maxHeight: "calc(100svh - 280px)" }}
                 />
                 )}
                 {frameClass ? (
@@ -334,7 +345,7 @@ export function Lightbox({
             );
           })()}
 
-          <NavArrow direction="next" onClick={goNext} />
+          {several ? <NavArrow direction="next" onClick={goNext} /> : null}
         </div>
 
         <div className="w-full max-w-[680px] rounded-md bg-cream/5 border border-cream/10 px-5 py-4 text-cream">
@@ -473,7 +484,9 @@ export function Lightbox({
           ) : null}
 
           <p className="text-[11px] text-cream/50 mt-3">
-            {index + 1} of {photos.length} · arrow keys to browse · esc to close
+            {index + 1} of {photos.length}
+            <span className="pointer-coarse:hidden">{several ? " · arrow keys to browse" : ""} · esc to close</span>
+            {several ? <span className="hidden pointer-coarse:inline"> · swipe to browse</span> : null}
           </p>
         </div>
         </div>
