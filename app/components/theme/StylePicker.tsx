@@ -55,7 +55,7 @@ export function StylePicker({
         aria-label="change the site's style"
         title="style"
         className={
-          "lift inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 text-sm font-semibold border " +
+          "lift inline-flex items-center gap-1.5 rounded-pill px-3.5 md:max-[1100px]:px-2.5 py-2 text-sm font-semibold border " +
           (open
             ? "bg-pink-200 text-white border-pink-200 shadow-soft"
             : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")

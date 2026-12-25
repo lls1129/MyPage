@@ -18,7 +18,7 @@ export default async function (ctx) {
 
   // before anything is saved
   const first = await html(`${site}/bio`);
-  check("the page starts with the text it always had", first.includes("hi, i'm here") && first.includes("part scrapbook, part observatory") && first.includes("worth a pin and a") && first.includes("milk-tea afternoons"));
+  check("the page starts with the text it always had", first.includes("hi, i’m here") && first.includes("part scrapbook, part observatory") && first.includes("worth a pin and a") && first.includes("milk-tea afternoons"));
   check("buttons that go nowhere are gone", !first.includes('href="#"') && !first.includes("letterboxd"));
   check("visitors don't see how to edit it", !first.includes("/admin/bio"));
 

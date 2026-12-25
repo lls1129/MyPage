@@ -1,3 +1,4 @@
+/** (`restOfTonight` works it out.) */
 export type Tonight = {
   /** Clouds over the hours of the night, if there's a forecast. */
   cloudPct: number | null;
@@ -27,7 +28,7 @@ export function pickRecommendation({ cloudPct, moonLit, moonUp, planets, light }
   if (cloudPct !== null && cloudPct >= 40) {
     return {
       headline: "between the clouds ☁",
-      body: `${clouds}. look up now and then: ${bright.length ? list(bright) : "the brightest stars"} may show in the gaps. faint things have to wait for a better night.`,
+      body: `${clouds} tonight. look up now and then: ${bright.length ? list(bright) : "the brightest stars"} may show in the gaps. faint things have to wait for a better night.`,
     };
   }
   if (moonLit > 0.95 && moonUp > 0.5) {

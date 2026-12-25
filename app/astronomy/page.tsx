@@ -3,9 +3,8 @@ import { Credit } from "../components/Credit";
 import { PageShell } from "../components/PageShell";
 import { locationFromSearchParams, placeTitle, type Location } from "@/lib/astronomy/location";
 import { clockTime } from "@/lib/clock";
-import { altitudeOf, seenFrom, standingAt } from "@/lib/astronomy/chart";
 import { constellationName } from "@/lib/astronomy/constellations";
-import { nightBetween, type Night } from "@/lib/astronomy/night";
+import { nightBetween } from "@/lib/astronomy/night";
 import { darkNear, moonRiseAndSet, moonUpShare, nightNear } from "@/lib/astronomy/times";
 import { moonAt } from "@/lib/astronomy/moon";
 import { nextPhaseEvents, nextEclipses } from "@/lib/astronomy/moon-events";
@@ -13,6 +12,7 @@ import { computeTonightDSOs } from "@/lib/astronomy/deepsky";
 import SunCalc from "suncalc";
 import { fetchTonightWeather, fetchHourlyForecast } from "@/lib/astronomy/weather";
 import { pickRecommendation } from "@/lib/astronomy/recommendation";
+import { restOfTonight } from "@/lib/astronomy/tonight";
 import { listAstrophotos, listAllAstrophotosAsAdmin } from "@/lib/supabase/astrophotos";
 import { listAlbums, withCovers } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
@@ -127,14 +127,7 @@ export default async function AstronomyPage(
   const photographicCount = ranked.filter((r) => r.peakAltDeg >= 35 && r.dso.mag !== null && r.dso.mag < maxMag).length;
   const moonNote = moonWords(lit, moonUp);
 
-  const nightHours = hourly.filter((h) => h.cloudCoverPct !== null && new Date(h.iso) >= span.start && new Date(h.iso) <= span.end);
-  const rec = pickRecommendation({
-    cloudPct: nightHours.length ? nightHours.reduce((sum, h) => sum + h.cloudCoverPct!, 0) / nightHours.length : weather.cloudCoverPct,
-    moonLit: lit,
-    moonUp,
-    planets: planetsOf(night, location),
-    light: dark ? "dark" : sun || SunCalc.getPosition(now, location.lat, location.lon).altitude < 0 ? "twilight" : "day",
-  });
+  const rec = pickRecommendation(restOfTonight(now, location, hourly, weather.cloudCoverPct));
 
   const allAstrophotos =
     astrophotosResult.kind === "ok" ? astrophotosResult.astrophotos : [];
@@ -285,19 +278,6 @@ function moonWords(lit: number, up: number): string {
   const share = up > 0.97 ? "all night" : up < 0.03 ? "" : `for ${Math.round(up * 100)}% of the night`;
   if (!share || lit < 0.1) return `the moon hardly disturbs${lit < 0.1 ? ` (${Math.round(lit * 100)}% lit)` : ", it isn't up"}: great for faint nebulae`;
   return `the moon is ${Math.round(lit * 100)}% lit and up ${share}${lit * up > 0.5 ? ": faint ones will be hard to see" : ""}`;
-}
-
-/** Planets one can see with the naked eye at some time of the night. */
-function planetsOf(night: Night, { lat, lon }: Location): string[] {
-  const start = new Date(night.startISO).getTime();
-  const high = (id: string, hour: number) => {
-    const path = night.wanderers.find((w) => w.id === id)!.path;
-    return altitudeOf(seenFrom(standingAt(start + hour * HOUR, lat, lon), path[hour]));
-  };
-  return night.wanderers
-    .filter((w) => w.id !== "sun" && w.id !== "moon" && w.magnitude < 1.6 && w.path.some((_, hour) => high("sun", hour) < -5 && high(w.id, hour) > 10))
-    .sort((a, b) => a.magnitude - b.magnitude)
-    .map((w) => w.id);
 }
 
 function describeSky(times: number): string {

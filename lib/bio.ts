@@ -26,7 +26,7 @@ export const MAX_LINKS = 12;
 const MAX_BIO_TEXT = 20_000;
 
 export const DEFAULT_BIO: Bio = {
-  greeting: "hi, i'm here",
+  greeting: "hi, i’m here",
   picture: null,
   facts: [
     { label: "writes about", text: "soft systems & quiet skies" },
@@ -40,9 +40,9 @@ export const DEFAULT_BIO: Bio = {
   ],
   text: [
     "this is a small corner of the internet that i made for myself — part scrapbook, part observatory, part kitchen. i grew up somewhere between long bus rides and the kind of skies that make you want to keep looking up.",
-    "by day i write code. by evening i collect things: receipts from tiny restaurants, the names of constellations i can't quite remember, photos of the same flowers in different lights. this site is where those collections live.",
-    "> if a place is worth remembering, it's worth a pin and a sentence.",
-    "you'll find a 3d earth and moon you can drop pins on, an album of photos that keeps getting longer, a tiny astronomy hub for figuring out what to look for tonight, and a meal picker for the days when deciding feels like work.",
+    "by day i write code. by evening i collect things: receipts from tiny restaurants, the names of constellations i can’t quite remember, photos of the same flowers in different lights. this site is where those collections live.",
+    "> if a place is worth remembering, it’s worth a pin and a sentence.",
+    "you’ll find a 3d earth and moon you can drop pins on, an album of photos that keeps getting longer, a tiny astronomy hub for figuring out what to look for tonight, and a meal picker for the days when deciding feels like work.",
     "thanks for visiting ✿ stay as long as you like.",
   ].join("\n\n"),
   chips: ["coffee ☕", "skies ✦", "soft things"],

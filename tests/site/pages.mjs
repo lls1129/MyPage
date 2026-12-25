@@ -37,6 +37,19 @@ async function phone({ site, tab, check }) {
   check("phone: no errors", p.problems.length === 0, p.problems.slice(0, 4));
 }
 
+/** On a tablet the menu's tabs need all the room there is. */
+async function tablet({ site, tab, check }) {
+  const row = "[...document.querySelectorAll('nav ul')].find(e=>e.getClientRects().length)";
+  const sideways = await tab({ as: "admin", width: 1024, height: 768 });
+  await sideways.goto(`${site}/pets`);
+  check("tablet: all tabs fit, for the admin too", await sideways.until(`${row}.scrollWidth<=${row}.clientWidth`), await sideways.evaluate(`${row}.scrollWidth-${row}.clientWidth`));
+  // Upright they don't, and the row scrolls.
+  const upright = await tab({ width: 768, height: 1024 });
+  await upright.goto(`${site}/pets`);
+  const inView = `(u=>{const r=u.getBoundingClientRect(),t=u.querySelector('[aria-current]').getBoundingClientRect();return t.left>=r.left&&t.right<=r.right})(${row})`;
+  check("tablet, upright: the tab of the open page is in view", await upright.until(inView));
+}
+
 /** The flower in the tab, in bookmarks and on a phone's home screen. */
 async function icons({ site, check }) {
   const get = async (address) => {
@@ -56,7 +69,7 @@ async function icons({ site, check }) {
 }
 
 export default async function (ctx) {
-  await ctx.together(open, phone, icons);
+  await ctx.together(open, phone, tablet, icons);
   const { site, check } = ctx;
   const status = async (path) => (await fetch(site + path, { redirect: "manual" })).status;
   check("an unknown address says not found", (await status("/nowhere")) === 404);

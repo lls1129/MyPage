@@ -8,6 +8,7 @@ import { CATALOG, properName, shortName } from "@/lib/astronomy/deepsky";
 import { placeTitle } from "@/lib/astronomy/location";
 import { moonDistance } from "@/lib/astronomy/overhead";
 import { pickRecommendation } from "@/lib/astronomy/recommendation";
+import { restOfTonight } from "@/lib/astronomy/tonight";
 import { darkNear, dayStart, moonHeight, moonRiseAndSet, moonUpShare, nextSun, nightNear } from "@/lib/astronomy/times";
 import { clockTime, duration, fromNow, monthDay } from "@/lib/clock";
 
@@ -95,6 +96,31 @@ test("what tonight is good for", () => {
   assert.match(night({ light: "day" }), /sun stays up/);
   // Without a forecast nothing is said about clouds.
   assert.doesNotMatch(words({ ...best, cloudPct: null, planets: [] }).body, /cloud|clear/);
+});
+
+test("only what is left of the night counts", () => {
+  // The night of 24 December in California: Saturn sets at midnight, Jupiter
+  // rises at nine, Venus at half past three. The clouds go away at two.
+  const forecast = Array.from({ length: 16 }, (_, i) => ({ iso: new Date(Date.UTC(2026, 11, 25, 1 + i)).toISOString(), cloudCoverPct: 1 + i < 10 ? 100 : 20 }));
+  const tonight = (iso) => restOfTonight(at(iso), HOME, forecast.filter((h) => at(h.iso).getTime() + 3_600_000 > at(iso)), 100);
+  const evening = tonight("2026-12-25T04:00:00Z");
+  assert.deepEqual(evening.planets, ["venus", "jupiter", "mars", "saturn"]);
+  assert.equal(evening.cloudPct, 68, "six hours of 100% until two, then four of 20%");
+  const late = tonight("2026-12-25T10:10:00Z");
+  assert.deepEqual(late.planets, ["venus", "jupiter", "mars"]);
+  assert.equal(late.cloudPct, 20);
+  assert.equal(late.moonUp, 1);
+  // In the last darkness, and at dawn, when the next night is meant.
+  assert.deepEqual(tonight("2026-12-25T13:40:00Z").planets, ["venus", "jupiter", "mars"]);
+  const dawn = tonight("2026-12-25T15:00:00Z");
+  assert.ok(dawn.planets.includes("saturn"));
+  assert.equal(dawn.light, "dark");
+  // No forecast: the clouds of this moment.
+  assert.equal(restOfTonight(at("2026-12-25T04:00:00Z"), HOME, [], 35).cloudPct, 35);
+  // At the North Cape: nights that stay light, a day without one, and one without a day.
+  const cape = { lat: 71.17, lon: 25.78 };
+  const light = (iso) => restOfTonight(at(iso), cape, [], null).light;
+  assert.deepEqual(["2026-04-25T20:00:00Z", "2026-06-21T20:00:00Z", "2026-12-21T10:00:00Z"].map(light), ["twilight", "day", "dark"]);
 });
 
 test("names of deep-sky things and of their constellations", () => {

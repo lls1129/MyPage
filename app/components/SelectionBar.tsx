@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Album } from "@/lib/supabase/albums";
+import { atTheBottom } from "@/lib/bottom-edge";
 import { changeTags } from "@/lib/tags";
 import { useClearDeletedNotice } from "./DeletedNotice";
 import { GlobeTool } from "./GlobeTool";
@@ -71,7 +72,7 @@ export function SelectionBar({
       {/* On a phone the small windows hang above the bar: next to their
           button they would stick out of the screen. And "done" goes to the
           end of the first of two rows. */}
-      <div className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-[26px] sm:rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
+      <div ref={atTheBottom} data-testid="selection-bar" className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-[26px] sm:rounded-pill bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-3 py-2 max-w-full">
         <span className="text-[12px] font-semibold pr-1">
           {selectedCount} selected
         </span>

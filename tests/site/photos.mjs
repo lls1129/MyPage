@@ -196,6 +196,13 @@ async function onAPhone(ctx) {
     const box = await p.until(`(()=>{const e=document.querySelector('${inside}')?.closest('.absolute');if(!e)return;const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()`);
     check(`phone: the “${name}” window fits the screen`, box && box[0] >= 0 && box[1] >= 0 && box[2] <= 390 && box[3] <= 844, box);
   }
+  // Other small things at the bottom edge get out of the bar's way. (No
+  // picture can be loaded here, so the note about them stays.)
+  await p.block("*/storage/v1/object/public/*");
+  await p.evaluate("(window.__rerenderAll(),scrollTo(0,document.body.scrollHeight))");
+  const spots = `(()=>{const [bar,note,up]=['selection-bar','render-note','back-to-top'].map(id=>document.querySelector('[data-testid='+id+']')?.getBoundingClientRect());return note&&up&&[bar.top,note.bottom,up.bottom,up.left-note.right].map(Math.round)})()`;
+  const free = `(s=>s&&s[1]<=s[0]&&s[2]<=s[0]&&s[3]>=0)(${spots})`;
+  check("phone: the note about pictures and “back to top” stay clear of the bar", await p.until(free), await p.evaluate(spots));
 }
 
 async function undo(ctx) {

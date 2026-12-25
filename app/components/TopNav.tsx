@@ -33,6 +33,9 @@ const newTabTone = (active: boolean) =>
     ? "bg-lavender-400 text-[var(--mw-page,#fff)] border-lavender-400 shadow-soft"
     : "bg-lavender-50 text-lavender-800 border-lavender-200 hover:border-lavender-400";
 
+/** On a tablet held sideways all tabs fit, if they are a little narrower. */
+const TIGHT = "md:max-[1100px]:px-2.5";
+
 function UnseenDot() {
   return (
     <span aria-hidden className="relative ml-1.5 flex h-2 w-2">
@@ -92,8 +95,9 @@ export function TopNav({
     const el = listRef.current;
     if (!el) return;
     const measure = () => {
-      const left = el.scrollLeft > 2;
-      const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+      // (More than the row's own padding, which is empty.)
+      const left = el.scrollLeft > 20;
+      const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 12;
       setFade((f) => (f.left === left && f.right === right ? f : { left, right }));
     };
     measure();
@@ -107,6 +111,18 @@ export function TopNav({
       el.removeEventListener("scroll", measure);
     };
   }, [showNew, admin]);
+  // There the tab of this page comes into view.
+  useEffect(() => {
+    const el = listRef.current;
+    const show = () => {
+      const tab = el?.querySelector("[aria-current]")?.getBoundingClientRect();
+      if (!el || !tab) return;
+      const row = el.getBoundingClientRect();
+      el.scrollLeft += tab.left + tab.width / 2 - row.left - row.width / 2;
+    };
+    show();
+    document.fonts?.ready.then(show).catch(() => {});
+  }, [pathname]);
   const mask =
     fade.left || fade.right
       ? `linear-gradient(to right, transparent 0, #000 ${fade.left ? 48 : 0}px, #000 calc(100% - ${fade.right ? 40 : 0}px), transparent 100%)`
@@ -131,7 +147,7 @@ export function TopNav({
         <ul
           ref={listRef}
           // (The padding is there so that shadows aren't cut off.)
-          className="hidden md:flex items-center gap-2 flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar"
+          className="hidden md:flex items-center gap-2 max-[1100px]:gap-1.5 flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar"
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         >
           {items.map((item) => {
@@ -145,7 +161,7 @@ export function TopNav({
                   title={temp ? "what’s new" : undefined}
                   data-testid={temp ? "nav-new" : undefined}
                   className={
-                    "lift inline-flex items-center rounded-pill px-3 py-2 text-sm font-semibold border whitespace-nowrap " +
+                    `lift inline-flex items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold border whitespace-nowrap ` +
                     (temp
                       ? newTabTone(active)
                       : active
@@ -168,7 +184,7 @@ export function TopNav({
           })}
         </ul>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 md:max-[1100px]:gap-1.5 shrink-0">
           {/* Temporary tab on phones: a small pill beside the menu button
               (the full list lives in the drawer). */}
           {showNew ? (
@@ -196,7 +212,7 @@ export function TopNav({
               <Link
                 href="/admin"
                 className={
-                  "hidden md:inline-flex lift items-center rounded-pill px-3 py-2 text-sm font-semibold border " +
+                  `hidden md:inline-flex lift items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold border ` +
                   (pathname.startsWith("/admin")
                     ? "bg-pink-200 text-white border-pink-200 shadow-soft"
                     : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
@@ -208,7 +224,7 @@ export function TopNav({
               <form action={signOut} className="hidden md:block">
                 <button
                   type="submit"
-                  className="lift inline-flex items-center rounded-pill px-3 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+                  className={`lift inline-flex items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
                 >
                   sign out
                 </button>
@@ -217,7 +233,7 @@ export function TopNav({
           ) : (
             <Link
               href="/login"
-              className="hidden md:inline-flex lift items-center rounded-pill px-3 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+              className={`hidden md:inline-flex lift items-center rounded-pill px-3 ${TIGHT} py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200`}
             >
               login
             </Link>

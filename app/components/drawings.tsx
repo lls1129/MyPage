@@ -299,6 +299,32 @@ export const Magnifier = () => (
   </Art>
 );
 
+/** Milk tea with pearls. It says hi. */
+export const MilkTea = () => (
+  <Art>
+    <ellipse cx="108" cy="140" rx="46" ry="5" fill={pink(100)} fillOpacity=".7" />
+    <path d="M121 62 133 9" stroke={pink(400)} strokeWidth="11" />
+    <path d="M121 62 133 9" stroke={pink(100)} strokeWidth="7" />
+    <path d="M76 54h64l-8.500 77a8 8 0 0 1-8 7h-31a8 8 0 0 1-8-7Z" fill={PAPER} stroke={pink(400)} />
+    <path d="M79.500 71c7-5 11 4 19 0s12 4 19 0 12 3 19 0l-6.500 58a6 6 0 0 1-6 5.500h-32a6 6 0 0 1-6-5.500Z" fill={amber(100)} fillOpacity=".85" />
+    {[[94, 126], [105, 128.5], [116, 127.5], [125, 122], [100, 117.5], [111, 118]].map(([x, y]) => (
+      <circle key={x} cx={x} cy={y} r="4.800" fill={pink(800)} />
+    ))}
+    <path d="M94 92q3.500-4 7 0M115 92q3.500-4 7 0M104.500 97.500q3.500 3.500 7 0" stroke={pink(800)} />
+    <circle cx="91" cy="99" r="4" fill={pink(200)} fillOpacity=".8" />
+    <circle cx="125" cy="99" r="4" fill={pink(200)} fillOpacity=".8" />
+    <rect x="70" y="45" width="76" height="12" rx="6" fill={pink(100)} stroke={pink(400)} />
+    <path d="M14 38c0-13 12-22 28-22s28 9 28 22c0 6-2.500 11-7 15l6 13-15-6.500c-3.500 1-7.500 1.500-12 1.500-16 0-28-10-28-23Z" fill={PAPER} stroke={lavender(200)} />
+    <text x="42" y="47" textAnchor="middle" className="font-script" fontSize="29" fontWeight="600" fill={pink(600)}>
+      hi
+    </text>
+    <Flower x={164} y={127} r={7.5} />
+    <Spark x={166} y={40} r={8} />
+    <Spark x={176} y={78} r={4.5} fill={pink(200)} />
+    <Spark x={48} y={96} r={5} fill={lavender(400)} />
+  </Art>
+);
+
 /** Something new is growing. */
 export const Sprout = () => (
   <Art>

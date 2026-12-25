@@ -15,7 +15,7 @@ export function Weather() {
     <Link href="/astronomy" className="lift flex items-center justify-between gap-4 rounded-lg border border-pink-100 bg-white p-5 shadow-soft hover:border-pink-200">
       <span className="min-w-0">
         <span className="label block text-pink-600">weather</span>
-        <span className="mt-2 flex items-baseline gap-2">
+        <span className="mt-2 flex items-baseline gap-3.5">
           <span className="font-script text-[34px] leading-none text-pink-800">{data ? `${Math.round(data.tempF)}°` : failed ? "—" : "…"}</span>
           <span className="text-sm font-medium text-lavender-600">{weather ? weather.label : failed ? "no answer right now" : "looking outside…"}</span>
         </span>

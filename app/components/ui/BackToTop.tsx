@@ -27,7 +27,7 @@ export function BackToTop() {
         "flex items-center justify-center text-lg font-semibold hover:border-pink-200 transition-all duration-300 " +
         (show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none")
       }
-      style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
+      style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom) + var(--mw-bottom, 0px))" }}
       data-testid="back-to-top"
     >
       ↑

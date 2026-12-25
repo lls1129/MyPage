@@ -184,6 +184,9 @@ Conventions worth keeping:
 - **The top of a page** is a `<PageHeader>`, if it can be with a drawing
   from `app/components/drawings.tsx`. Small signs come from `Icon.tsx`
   rather than emoji, which look different on every system.
+- **The bottom edge**: a bar down there gets `ref={atTheBottom}`
+  (`lib/bottom-edge.ts`), and small things float above it with
+  `bottom: calc(1rem + var(--mw-bottom, 0px))`.
 - **Colours**: use only the shades that `app/globals.css` defines
   (`tests/unit/palette.test.mjs` checks it). Tailwind has more of its own,
   but those stay as they are when somebody picks another theme.

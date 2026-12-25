@@ -4,6 +4,7 @@ import { DEFAULT_LOCATION } from "@/lib/astronomy/location";
 import { finishedOf } from "@/lib/compose/finished";
 import { dayInZone, photoDateLabel, photoDay } from "@/lib/photo-date";
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
+import { Tape } from "../Tape";
 
 // "On this day": a photo taken (or, without EXIF, uploaded) on today's
 // date in an earlier year. Most photos have no date taken yet, so on
@@ -68,7 +69,7 @@ export async function MemoryStrip() {
     >
       {/* A print with a strip of tape. */}
       <span className={"relative mx-auto block max-w-full -rotate-[1.6deg] rounded-[6px] bg-white p-2.5 pb-9 shadow-[0_6px_22px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none " + (wide ? "w-[360px]" : "w-[230px]")}>
-        <span aria-hidden className="absolute -top-3 left-1/2 h-6 w-24 -translate-x-1/2 rotate-2 bg-pink-100/85 shadow-[0_1px_3px_rgba(153,53,86,0.15)] [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgba(255,255,255,0.6)_6px_9px)]" />
+        <Tape />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={optimizedSrc(pic.src, 828)}

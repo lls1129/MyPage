@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { restoreDeleted } from "@/app/admin/deleted/actions";
+import { atTheBottom } from "@/lib/bottom-edge";
 import { requestRenderRepair } from "@/lib/compose/jobs";
 import type { DeletedKind } from "@/lib/deleted";
 
@@ -63,6 +64,7 @@ function Notice({ deleted }: { deleted: JustDeleted }) {
   return (
     <div className="fixed inset-x-0 bottom-3 z-[90] flex justify-center px-3 pointer-events-none">
       <div
+        ref={atTheBottom}
         role="status"
         data-testid="deleted-notice"
         className="theme-keep pointer-events-auto flex flex-wrap items-center gap-2 rounded-lg bg-skynavy-900/90 text-cream border border-cream/30 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-sm px-4 py-2 max-w-full"
