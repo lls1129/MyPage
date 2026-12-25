@@ -15,7 +15,26 @@ export type HourlyForecast = {
   temperatureC: number | null;
 };
 
-// Open-Meteo is keyless. Cache 10 min so quick refreshes don't hammer it.
+const TOO_OLD = 30 * 60_000;
+
+/**
+ * Asks Open-Meteo (which needs no key), at most every 10 minutes for a place.
+ *
+ * Next.js answers with what it has kept, however old that is, and only then
+ * gets something new for the next visitor. After a quiet night the first one
+ * would see yesterday's clouds, so an answer that is too old isn't used
+ * unless there is no other.
+ */
+async function ask(url: string): Promise<Response> {
+  const kept = await fetch(url, { next: { revalidate: 600 } });
+  const age = Date.now() - Date.parse(kept.headers.get("date") ?? "");
+  if (!(age > TOO_OLD)) return kept;
+  // The signal also matters without the time limit: without one, the same
+  // address gets the same answer again while a page is being made.
+  const fresh = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4000) }).catch(() => null);
+  return fresh?.ok ? fresh : kept;
+}
+
 export async function fetchTonightWeather(
   location: Location
 ): Promise<WeatherSnapshot> {
@@ -27,7 +46,7 @@ export async function fetchTonightWeather(
       `&current=cloud_cover,temperature_2m` +
       `&timezone=${encodeURIComponent(location.timezone)}`;
 
-    const res = await fetch(url, { next: { revalidate: 600 } });
+    const res = await ask(url);
     if (!res.ok) return { cloudCoverPct: null, temperatureC: null };
     const data = await res.json();
     return {
@@ -63,7 +82,7 @@ export async function fetchHourlyForecast(
       // Plain moments. The default is clock times without a zone, which
       // the server would read in its own zone (hours off on Vercel).
       `&timeformat=unixtime`;
-    const res = await fetch(url, { next: { revalidate: 600 } });
+    const res = await ask(url);
     if (!res.ok) return [];
     const data = await res.json();
     const times: number[] = data?.hourly?.time ?? [];
