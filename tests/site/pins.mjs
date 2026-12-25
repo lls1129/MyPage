@@ -249,6 +249,12 @@ async function placing(ctx) {
   await p.click(found("Where we met your pin at Kyoto"));
   check("a spot that has a pin doesn't get a second one", await eventually(async () => (await pin(made.id)).photo_ids.join() === [one, two, three].join()) && !(await p.evaluate(`!!${found("Japan")}`)), await pin(made.id));
 
+  await p.fill(FIELD, "kyoto");
+  await p.key("Enter");
+  check("nor when all of the photos are there already", await p.until(`${found("Where we met")}?.innerText.includes('already there')&&${found("Where we met")}.disabled`) && !(await p.evaluate(`!!${found("Japan")}`)), await p.evaluate(`${TOOL}.innerText`));
+  await p.fill(FIELD, "");
+  check("and it isn't offered for nothing", await p.until(`${TOOL}.innerText.includes('or one of your pins')&&!${found("Where we met")}`), await p.evaluate(`${TOOL}.innerText`));
+
   await p.click(`${TOOL}.querySelector('[aria-label="take off Old pier"]')`);
   check("photos can be taken off, and the pin stays", await eventually(async () => (await pin(pier))?.photo_ids.length === 0), await pin(pier));
   await p.click(byText("globe…", ".fixed button"));

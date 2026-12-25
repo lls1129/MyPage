@@ -5,12 +5,13 @@ import { matcher } from "@/lib/match";
 import type { PinBody } from "@/lib/supabase/pins";
 import { findOnEarth, findOnMoon, kmBetween, type PinChoice, type Spot } from "./spots";
 
-const PLACEHOLDER = { both: "kyoto, yosemite, tycho…", earth: "kyoto, yosemite…", moon: "tycho, sea of rains…" };
+const PLACEHOLDER = { both: "kyoto, tycho…", earth: "kyoto, yosemite…", moon: "tycho, sea of rains…" };
 
 /** Type a place and choose one of the spots with that name. */
 export function PlaceSearch({
   on,
   pins = [],
+  isDone = () => false,
   busy = false,
   onChoose,
 }: {
@@ -18,6 +19,8 @@ export function PlaceSearch({
   on?: PinBody;
   /** The admin's own pins, to be chosen as well. They come first. */
   pins?: PinChoice[];
+  /** Pins there's no point in choosing any more. */
+  isDone?: (pin: PinChoice) => boolean;
   busy?: boolean;
   onChoose: (choice: PinChoice | Spot) => void;
 }) {
@@ -34,11 +37,12 @@ export function PlaceSearch({
   const spots = [...(on === "earth" ? [] : findOnMoon(question)), ...(Array.isArray(answer) ? answer : [])];
   const matches = matcher(question);
   const own = pins
-    .map((pin) => ({ pin, spot: spots.find((s) => kmBetween(pin, s) < 1) }))
-    .filter(({ pin, spot }) => !question || spot || matches(pin.name))
-    .slice(0, 6);
+    .map((pin) => ({ pin, spot: spots.find((s) => kmBetween(pin, s) < 1), done: isDone(pin) }))
+    .filter(({ pin, spot, done }) => (question ? spot || matches(pin.name) : !done))
+    .sort((a, b) => Number(!!b.spot) - Number(!!a.spot))
+    .filter(({ spot }, i) => spot || i < 6);
   // A spot that has a pin doesn't need another one.
-  const others = spots.filter((s) => !own.some((o) => kmBetween(o.pin, s) < 1));
+  const others = spots.filter((s) => !pins.some((pin) => kmBetween(pin, s) < 1));
 
   async function find() {
     if (!question || on === "moon" || answer === "asking") return;
@@ -81,14 +85,17 @@ export function PlaceSearch({
       {own.length || others.length ? (
         <ul className="flex flex-col gap-0.5 -mx-1.5">
           {question ? null : <li className="px-1.5 text-[11px] text-ink/70">or one of your pins:</li>}
-          {own.map(({ pin, spot }) => (
+          {own.map(({ pin, spot, done }) => (
             <Choice
               key={pin.id}
-              busy={busy}
+              busy={busy || done}
               onClick={() => onChoose(pin)}
               icon="📍"
               name={pin.name}
-              about={!question ? "" : spot && spot.name !== pin.name ? `your pin at ${spot.name}` : "your pin"}
+              about={
+                (!question ? "" : spot && spot.name !== pin.name ? `your pin at ${spot.name}` : "your pin") +
+                (done ? ", already there" : "")
+              }
             />
           ))}
           {others.map((s) => (

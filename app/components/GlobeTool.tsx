@@ -56,8 +56,8 @@ export function GlobeTool({ ids }: { ids: string[] }) {
       <p className="text-[11px] font-semibold">put on the globe</p>
       <PlaceSearch
         key={round}
-        // Where all of them are already, there's nothing to add.
-        pins={pins.filter((p) => !ids.every((id) => p.photo_ids.includes(id)))}
+        pins={pins}
+        isDone={(pin) => ids.every((id) => pin.photo_ids.includes(id))}
         busy={busy}
         onChoose={put}
       />
