@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { DARK, EVEN, Fading, approach, useSharper } from "./pictures";
+import { DARK, EVEN, FILTER, Fading, approach, useSharper } from "./pictures";
 import { BALL, CLOUDS, EARTH, GLOW, MOON } from "./shaders";
 import { MAPS, SURFACES, tilePicture } from "../surfaces";
 
@@ -163,7 +163,7 @@ function Piece({
           if (!mounted.current) return;
           const texture = new THREE.Texture(image);
           texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = 8;
+          texture.anisotropy = FILTER.finest;
           texture.needsUpdate = true;
           uniforms.tile.value = texture;
         },

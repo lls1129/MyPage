@@ -1,54 +1,48 @@
 // The explorer's globe, and what stands in for it when something is missing.
 
-import sharp from "sharp";
 import { byText } from "../support/browser.mjs";
 import { ids } from "../support/content.mjs";
+import { brightness, inDaylight } from "../support/globe.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 
-const pictures = (p) => p.requests.map((r) => r.url).filter((u) => u.includes("/textures/")).map((u) => u.split("/").pop());
+const pictures = (p) => p.requests.map((r) => r.url).filter((u) => u.includes("/globe/")).map((u) => u.split("/").pop());
 
-/** Average brightness of the middle of the globe's box (space is near 25). */
-async function brightness(p) {
-  const { x, y, width, height } = await p.evaluate("(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height}})()");
-  const clip = { x: x + width / 2 - 100, y: y + height / 2 - 100, width: 200, height: 200, scale: 1 };
-  const { data } = await p.cdp("Page.captureScreenshot", { format: "png", clip });
-  const { channels } = await sharp(Buffer.from(data, "base64")).stats();
-  return Math.round((channels[0].mean + channels[1].mean + channels[2].mean) / 3);
-}
 const canvas = "(()=>{const c=document.querySelector('canvas');return !!c&&c.clientWidth>300&&c.clientHeight>200})()";
 
 async function globe({ site, tab, check, shot }) {
   const p = await tab();
+  await inDaylight(p);
   await p.goto(`${site}/explore`);
   check("the globe appears", await p.until(canvas, 20000));
-  check("the Earth's picture is fetched", await eventually(() => pictures(p).includes("earth.webp")), pictures(p));
+  check("the Earth's map is fetched, with the lights of its cities and its clouds", await eventually(() => ["earth-day-2k.webp", "earth-night-2k.webp", "earth-clouds-2k.webp"].every((f) => pictures(p).includes(f))), pictures(p));
   await sleep(700);
-  check("the Moon's picture isn't, yet", !pictures(p).includes("moon.webp"), pictures(p));
-  check("the Earth is drawn", (await brightness(p)) > 30, await brightness(p));
+  check("the Moon's map isn't, yet, and nothing that is only for looking closely", !pictures(p).some((f) => /moon|4k|8k|borders/.test(f)), pictures(p));
+  check("the Earth is drawn", await eventually(async () => (await brightness(p)) > 55), await brightness(p));
   await shot(p, "earth");
   await p.click(byText("🌙 moon", "button"));
-  check("switching to the Moon fetches its picture", await eventually(() => pictures(p).includes("moon.webp")), pictures(p));
-  await sleep(700);
-  check("the Moon is drawn", (await brightness(p)) > 80, await brightness(p));
+  check("switching to the Moon fetches its map", await eventually(() => pictures(p).includes("moon-2k.webp")), pictures(p));
+  check("the Moon is drawn", await eventually(async () => (await brightness(p)) > 80), await brightness(p));
   await shot(p, "moon");
   await p.click(byText("🌍 earth", "button"));
   await sleep(300);
-  check("back on Earth nothing is fetched again", pictures(p).filter((f) => f === "earth.webp").length === 1, pictures(p));
+  check("back on Earth nothing is fetched again", pictures(p).length === new Set(pictures(p)).size, pictures(p));
+  check("browsers keep the maps for a year", /max-age=31536000, immutable/.test((await fetch(`${site}/globe/1/earth-day-2k.webp`)).headers.get("cache-control")));
   check("no errors on /explore", !p.problems.length, p.problems.slice(0, 3));
 }
 
 async function pictureFails({ site, tab, check, shot }) {
   const p = await tab();
-  await p.block("*/textures/*");
+  await inDaylight(p);
+  await p.block("*/globe/*");
   await p.goto(`${site}/explore`);
   await p.until(canvas, 20000);
   await eventually(() => pictures(p).length > 0);
-  await sleep(700);
-  check("without its picture the globe is still drawn", (await brightness(p)) > 30, await brightness(p));
+  check("without its maps the globe is still drawn", await eventually(async () => (await brightness(p)) > 55), await brightness(p));
   check("and the page is still the explorer", await p.evaluate("document.querySelector('h1').textContent.includes('earth + moon')"));
   await shot(p, "without-picture");
   await p.block();
-  check("the picture is tried again", await eventually(() => pictures(p).length > 1, 8000), pictures(p));
+  const tries = () => pictures(p).filter((f) => f === "earth-day-2k.webp").length;
+  check("the map is tried again", await eventually(() => tries() > 1, 8000), pictures(p));
 }
 
 async function flat({ site, tab, check, shot }) {

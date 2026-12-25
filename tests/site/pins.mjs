@@ -4,13 +4,13 @@
 import SunCalc from "suncalc";
 import { byText } from "../support/browser.mjs";
 import { ids } from "../support/content.mjs";
+import { spotOf as spotOnScreen } from "../support/globe.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 
 const OSM = "https://nominatim.openstreetmap.org/search";
 const NEXT_DOOR = { name: "Kyoto Tower", display_name: "Kyoto Tower, Japan", lat: "35.0155", lon: "135.7690", importance: 0.3, address: { city: "Kyoto", country: "Japan" } };
 const KYOTO = { name: "Kyoto", display_name: "Kyoto, Japan", lat: "35.0115754", lon: "135.7681441", importance: 0.7, address: { city: "Kyoto", country: "Japan" } };
 const page = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`;
-const GLOBE = "document.querySelector('canvas')";
 const FIELD = "document.querySelector('[data-testid=place-search] input')";
 const TOOL = "document.querySelector('[data-testid=selection-globe]')";
 const found = (text) => byText(text, "[data-testid=place-search] li button");
@@ -71,14 +71,6 @@ async function clocks(ctx) {
   check("no errors on the sky card", !p.problems.filter((x) => !x.includes("/explore/place")).length, p.problems.slice(0, 3));
 }
 
-/** The middle of the globe, once it has turned to the pin and drawn it. */
-async function middleOf(p) {
-  await p.until(`${GLOBE}?.clientWidth>200`, 20000);
-  await p.evaluate(`${GLOBE}.scrollIntoView({block:'center',behavior:'instant'})`);
-  await sleep(700);
-  return p.evaluate(`(()=>{const r=${GLOBE}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-}
-
 /** With real taps on the real globe. */
 async function moving(ctx) {
   const { check } = ctx;
@@ -86,7 +78,7 @@ async function moving(ctx) {
   const id = await add("earth", "travel", 20, 40, "Wanderer");
   const asked = [];
   const p = await open(`/explore?pin=${id}`, { flat: false, places: (url) => (asked.push(url.searchParams.get("q")), [KYOTO]) });
-  await middleOf(p);
+  await spotOnScreen(p, "Wanderer");
   await p.click(MOVE);
   check("moving a pin says what to do", await p.until(`!!${MOVING}`));
   await p.key("Escape");
@@ -95,7 +87,7 @@ async function moving(ctx) {
   await p.click(MOVE);
   await p.until(`!!${MOVING}`);
   // So close that the tap lands on the pin itself.
-  const { x, y } = await middleOf(p);
+  const { x, y } = await spotOnScreen(p, "Wanderer");
   await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 6, y });
   await p.mouse("mousePressed", x + 6, y);
   await p.mouse("mouseReleased", x + 6, y);
@@ -253,6 +245,7 @@ async function placing(ctx) {
   await p.key("Enter");
   await p.click(found("Where we met your pin at Kyoto"));
   check("a spot that has a pin doesn't get a second one", await eventually(async () => (await pin(made.id)).photo_ids.join() === [one, two, three].join()) && !(await p.evaluate(`!!${found("Japan")}`)), await pin(made.id));
+  await p.until(`${NOW}.includes('Where we met')&&${FIELD}.value===''`); // the page has heard of it, too
 
   await p.fill(FIELD, "kyoto");
   await p.key("Enter");
@@ -301,10 +294,10 @@ async function onAPhone(ctx) {
   await shot(p, "phone-tool");
   const id = await add("earth", "travel", 20, 40, "On the phone");
   const g = await open(`/explore?pin=${id}`, { ...phone, flat: false, places: () => [KYOTO] });
-  await middleOf(g);
+  await spotOnScreen(g, "On the phone");
   await g.click(MOVE);
   await g.until(`!!${MOVING}`);
-  const { x, y } = await middleOf(g);
+  const { x, y } = await spotOnScreen(g, "On the phone");
   await g.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + 30, y }] });
   await g.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   check("phone: a pin can be moved with a finger", await eventually(async () => { const [lat, lon] = await where(id); return Math.abs(lat - 20) < 2 && lon > 42 && lon < 70; }), await where(id));

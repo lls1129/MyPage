@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { earthOverMoon, moonOverEarth, starTurn, type Overhead } from "@/lib/astronomy/overhead";
+import { readStars } from "@/lib/astronomy/stars";
 import { pinPositionAt } from "@/lib/pin-position";
 import type { PinBody } from "@/lib/supabase/pins";
 import { MAPS, SURFACES } from "../surfaces";
@@ -67,22 +68,6 @@ export function Sky({ light, turn, calm }: { light: Light; turn: { current: THRE
 const MATRIX = new THREE.Matrix4();
 const BACK = new THREE.Quaternion();
 
-// Colours of stars, from hot to cool (their "B−V").
-const TINTS: [number, number, number, number][] = [
-  [-0.4, 0.62, 0.72, 1],
-  [0, 0.8, 0.86, 1],
-  [0.5, 1, 0.96, 0.93],
-  [1, 1, 0.83, 0.68],
-  [1.6, 1, 0.68, 0.5],
-];
-function tintOf(bv: number): [number, number, number] {
-  const i = Math.max(1, TINTS.findIndex(([at]) => at >= bv));
-  const [a, b] = [TINTS[i - 1], TINTS[i]];
-  const t = Math.max(0, Math.min(1, (bv - a[0]) / (b[0] - a[0])));
-  return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * t) as [number, number, number];
-}
-
-/** The file has six bytes per star: right ascension, declination, brightness, colour. */
 function useStars(): THREE.BufferGeometry | null {
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
   useEffect(() => {
@@ -92,18 +77,11 @@ function useStars(): THREE.BufferGeometry | null {
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((data) => {
         if (stopped) return;
-        const view = new DataView(data);
-        const n = Math.floor(data.byteLength / 6);
-        const [places, magnitudes, tints] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3)];
-        for (let i = 0; i < n; i++) {
-          const ra = (view.getUint16(i * 6, true) / 65535) * 360;
-          const dec = (view.getInt16(i * 6 + 2, true) / 32767) * 90;
-          places.set(pinPositionAt(dec, ra).map((v) => v * 9), i * 3);
-          magnitudes[i] = view.getUint8(i * 6 + 4) / 30 - 2;
-          tints.set(tintOf(view.getUint8(i * 6 + 5) / 100 - 0.4), i * 3);
-        }
+        const { places, magnitudes, tints } = readStars(data);
+        // Like a spot on the globe: its axis is y, not z.
+        const spots = places.map((_, i) => 9 * [places[i], places[i + 1], -places[i - 1]][i % 3]);
         mine = new THREE.BufferGeometry();
-        mine.setAttribute("position", new THREE.BufferAttribute(places, 3));
+        mine.setAttribute("position", new THREE.BufferAttribute(spots, 3));
         mine.setAttribute("magnitude", new THREE.BufferAttribute(magnitudes, 1));
         mine.setAttribute("tint", new THREE.BufferAttribute(tints, 3));
         setGeometry(mine);

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { optimizedSrc } from "@/lib/image-url";
 import { positionOf, type PinPosition } from "@/lib/pin-position";
 import type { PinType } from "@/lib/supabase/pins";
@@ -18,6 +18,8 @@ export function Pins({
   pins,
   display,
   gap,
+  openGroup,
+  setOpenGroup,
   onSelectPin,
 }: {
   stage: Stage;
@@ -25,9 +27,11 @@ export function Pins({
   display: PinDisplayMode;
   /** Pins closer together than this angle become one. */
   gap: number;
+  /** The group whose list is open. */
+  openGroup: string | null;
+  setOpenGroup: (key: string | null) => void;
   onSelectPin: ((id: string) => void) | null;
 }) {
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const groups = useMemo(() => {
     const placed: Placed[] = pins.map((p) => ({ ...p, at: unit(positionOf(p.pin)), alone: p.selected || p.isDraft }));
     return groupPins(placed, gap);
@@ -87,6 +91,7 @@ export function Pins({
 
 const keyOf = (group: Placed[]) => (group.length === 1 ? group[0].pin.id : group.map((p) => p.pin.id).sort().join());
 
+const GROUP = "#993556";
 const SOFT: Record<PinType, string> = { travel: "#FBE3EC", diary: "#E9E7FD", astronomy: "#FDEBCB" };
 
 /** What is in a pin: its picture, or the sign of its kind. */
@@ -153,12 +158,15 @@ function Marker({
         {display === "dot" ? (
           <span
             className={
-              "h-3.5 w-3.5 rounded-full border-2 border-white shadow-[0_2px_8px_rgba(15,13,46,0.6)] transition-transform group-hover/pin:scale-125 group-focus-visible/pin:scale-125 " +
+              "flex items-center justify-center rounded-full border-2 border-white text-[10px] font-bold leading-none text-white shadow-[0_2px_8px_rgba(15,13,46,0.6)] transition-transform group-hover/pin:scale-125 group-focus-visible/pin:scale-125 " +
+              (many ? "h-5 min-w-5 px-1 " : "h-3.5 w-3.5 ") +
               (selected ? "scale-150 " : "") +
               (isDraft ? "opacity-70" : "")
             }
-            style={{ background: colour }}
-          />
+            style={{ background: many ? GROUP : colour }}
+          >
+            {many ? group.length : null}
+          </span>
         ) : (
           <span
             className={
@@ -180,7 +188,7 @@ function Marker({
             </Drop>
             <span
               className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-[1.5px] border-white px-[3px] text-[10px] font-bold leading-none text-white"
-              style={{ background: many ? "#993556" : colour }}
+              style={{ background: many ? GROUP : colour }}
             >
               {many ? group.length : TYPE_GLYPHS[first.pin.type]}
             </span>

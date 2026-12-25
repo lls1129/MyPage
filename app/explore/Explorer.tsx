@@ -1,7 +1,7 @@
 "use client";
 
 import { canUndoDelete, deleteQuestion } from "@/lib/deleted";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Pin, PinBody, PinPicture, PinType } from "@/lib/supabase/pins";
@@ -245,7 +245,6 @@ export function Explorer({
 
   function handleBodyClick(point: [number, number, number]) {
     if (dragJustEndedRef.current) return;
-    if (!isAdmin) return;
     if (movingId) {
       moveTo(movingId, point);
       return;
@@ -253,13 +252,14 @@ export function Explorer({
     setMoved(null);
 
     // In popup mode, an open popup gets dismissed by the first off-pin tap
-    // — same idiom as a modal. The next tap then drops a new draft.
+    // — same idiom as a modal. The admin's next tap then drops a new draft.
     if (pinMode === "popup" && (selected || draft)) {
       discardDraftIfAny();
       setSelectedId(null);
       setError(null);
       return;
     }
+    if (!isAdmin) return;
 
     discardDraftIfAny();
     const id = `${DRAFT_PREFIX}${crypto.randomUUID()}`;
@@ -488,17 +488,25 @@ export function Explorer({
       document.body.style.overflow = prev;
     };
   }, [fullscreen]);
-  // Escape ends moving a pin first, then fullscreen.
+  // Escape goes back one step: it ends moving a pin, leaves the note (which
+  // saves it), closes the pin, and ends fullscreen, in this order.
+  const goBack = useEffectEvent(() => {
+    if (pickerOpen || lightboxIndex !== null) return; // those do it themselves
+    const typing = document.activeElement;
+    if (movingId) setMovingId(null);
+    else if (typing instanceof HTMLTextAreaElement) typing.blur();
+    else if (selected) handleClosePin();
+    else setFullscreen(false);
+  });
+  const canGoBack = fullscreen || Boolean(movingId) || Boolean(selected);
   useEffect(() => {
-    if (!fullscreen && !movingId) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      if (movingId) setMovingId(null);
-      else setFullscreen(false);
-    }
+    if (!canGoBack) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") goBack();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [fullscreen, movingId]);
+  }, [canGoBack]);
 
   async function handleSavePhotoLinks(photoIds: string[]) {
     if (!selected) return { ok: false, error: "No pin selected." };

@@ -4,6 +4,10 @@ import * as THREE from "three";
 /** Maps are either pictures, or one value per point (clouds, city lights…). */
 export type Kind = "picture" | "values";
 
+/** The finest filter makes the edges of the globe crisp. Computers that have to
+ *  draw without a graphics chip are better off without it. */
+export const FILTER = { finest: 8 };
+
 async function load(src: string, kind: Kind): Promise<THREE.Texture> {
   const image = new Image();
   image.src = src;
@@ -12,7 +16,7 @@ async function load(src: string, kind: Kind): Promise<THREE.Texture> {
   if (kind === "picture") texture.colorSpace = THREE.SRGBColorSpace;
   else texture.format = THREE.RedFormat; // a quarter of the memory
   texture.wrapS = THREE.RepeatWrapping;
-  texture.anisotropy = 8;
+  texture.anisotropy = FILTER.finest;
   texture.needsUpdate = true;
   return texture;
 }

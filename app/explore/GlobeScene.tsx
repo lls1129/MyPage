@@ -58,6 +58,7 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
   const calm = useCalm();
   const onScreen = useOnScreen(box);
   const [daylight, setDaylight] = useDaylight();
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   useEffect(() => {
     stage.calm = calm;
     stage.onGap = setGap;
@@ -92,6 +93,10 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
       ref={box}
       className="absolute inset-0"
       onKeyDown={(e) => {
+        if (e.key === "Escape" && openGroup) {
+          setOpenGroup(null);
+          e.nativeEvent.stopImmediatePropagation(); // that was it for this time
+        }
         const turn = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, 0.2], ArrowDown: [0, -0.2] }[e.key];
         if (!turn || e.target !== e.currentTarget.querySelector("[data-globe]")) return;
         e.preventDefault();
@@ -107,13 +112,13 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
           frameloop={onScreen ? "always" : "never"}
         >
           <Rig stage={stage} start={start} turning={autoRotate} speed={dragSpeed} />
-          <Scene body={body} stage={stage} daylight={daylight} calm={calm} onTap={onBodyClick} />
+          <Scene body={body} stage={stage} daylight={daylight} calm={calm} onTap={(at) => (openGroup ? setOpenGroup(null) : onBodyClick(at))} />
         </Canvas>
       </div>
       <PlaceNames key={`names-${body}`} stage={stage} body={body} close={body === "moon" || gap < 34 / 600} />
       {/* `theme-keep`: the picture is dark in every style of the site. */}
       <div key={body} className="globe-pins pointer-events-none absolute inset-0 overflow-hidden theme-keep" onWheel={(e) => passWheel(e, stage)}>
-        <Pins stage={stage} pins={pins} display={display} gap={gap} onSelectPin={onSelectPin} />
+        <Pins stage={stage} pins={pins} display={display} gap={gap} openGroup={openGroup} setOpenGroup={setOpenGroup} onSelectPin={onSelectPin} />
       </div>
       {popup ? (
         <div className="pointer-events-none absolute inset-0 z-[100]">
@@ -150,7 +155,7 @@ function PlaceNames({ stage, body, close }: { stage: Stage; body: PinBody; close
       stage.names = null;
     };
   }, [stage, body, wanted]);
-  return <div ref={box} aria-hidden className="globe-pins pointer-events-none absolute inset-0 select-none overflow-hidden" />;
+  return <div ref={box} aria-hidden data-names className="globe-pins pointer-events-none absolute inset-0 select-none overflow-hidden" />;
 }
 
 /** Both globes, the light on them and the sky behind. */

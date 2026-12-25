@@ -3,7 +3,15 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { PinPosition } from "@/lib/pin-position";
+import { FILTER } from "./pictures";
 import type { Stage } from "./stage";
+
+/** Whether there is no graphics chip, so that the processor does its work. */
+function drawsByItself(gl: THREE.WebGLRenderer): boolean {
+  const context = gl.getContext();
+  const names = context.getExtension("WEBGL_debug_renderer_info");
+  return /swiftshader|llvmpipe|software|basic render/i.test(String(context.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : context.RENDERER)));
+}
 
 /** Moves the camera: by hand, in flight, and slowly by itself. */
 export function Rig({ stage, start, turning, speed }: { stage: Stage; start: PinPosition; turning: boolean; speed: number }) {
@@ -45,6 +53,10 @@ export function Rig({ stage, start, turning, speed }: { stage: Stage; start: Pin
   useEffect(() => {
     let [frames, began, busy] = [0, performance.now(), 0];
     let dpr = gl.getPixelRatio();
+    if (drawsByItself(gl)) {
+      FILTER.finest = 1;
+      setDpr((dpr = 0.6));
+    }
     const timer = setInterval(() => {
       const now = performance.now();
       const drawn = gl.info.render.frame - frames;

@@ -14,10 +14,10 @@ const cos = (deg: number) => Math.cos(deg * RAD);
 const around = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /** Days since noon on 1 January 2000. */
-const days = (at: Date) => at.getTime() / 86_400_000 - 10957.5;
+const days = (at: Date | number) => Number(at) / 86_400_000 - 10957.5;
 
-/** How far the Earth has turned under the stars. */
-const siderealAngle = (d: number) => 280.46061837 + 360.98564736629 * d;
+/** How far the Earth has turned under the stars, in degrees. */
+export const siderealAngle = (at: Date | number) => 280.46061837 + 360.98564736629 * days(at);
 
 /** The Moon's average place among the stars. Its near side faces away from
  *  there, so this is also how far the Moon has turned. */
@@ -48,20 +48,18 @@ function moonPlace(d: number): Overhead {
   };
 }
 
-function overEarth(d: number, { lat, lon }: Overhead): Overhead {
+function overEarth(at: Date, { lat, lon }: Overhead): Overhead {
   const up = sin(lat) * cos(TILT) + cos(lat) * sin(TILT) * sin(lon);
   const ra = Math.atan2(cos(lat) * sin(lon) * cos(TILT) - sin(lat) * sin(TILT), cos(lat) * cos(lon)) / RAD;
-  return { lat: Math.asin(up) / RAD, lon: around(ra - siderealAngle(d)) };
+  return { lat: Math.asin(up) / RAD, lon: around(ra - siderealAngle(at)) };
 }
 
 export function sunOverEarth(at: Date): Overhead {
-  const d = days(at);
-  return overEarth(d, { lat: 0, lon: sunLongitude(d) });
+  return overEarth(at, { lat: 0, lon: sunLongitude(days(at)) });
 }
 
 export function moonOverEarth(at: Date): Overhead {
-  const d = days(at);
-  return overEarth(d, moonPlace(d));
+  return overEarth(at, moonPlace(days(at)));
 }
 
 export function sunOverMoon(at: Date): Overhead {
@@ -81,8 +79,7 @@ export function earthOverMoon(at: Date): Overhead {
  * line through longitude 0, then `turn` around the axis. In radians.
  */
 export function starTurn(body: "earth" | "moon", at: Date): { tilt: number; turn: number } {
-  const d = days(at);
   return body === "earth"
-    ? { tilt: 0, turn: -siderealAngle(d) * RAD }
-    : { tilt: -TILT * RAD, turn: -(meanMoon(d) + 180) * RAD };
+    ? { tilt: 0, turn: -siderealAngle(at) * RAD }
+    : { tilt: -TILT * RAD, turn: -(meanMoon(days(at)) + 180) * RAD };
 }
