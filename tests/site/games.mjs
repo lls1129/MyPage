@@ -12,7 +12,9 @@ const kept = (what) => `JSON.parse(localStorage.getItem('mw_games')??'{}')[${JSO
 const calm = (p) => p.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 
 export default async function (ctx) {
-  await ctx.together(overview, pairs, puzzle, moons, stars, sweets, starfall, sizes);
+  await ctx.together(overview, pairs, puzzle, moons, stars);
+  await ctx.together(sweets, starfall, sounds);
+  await ctx.together(sizes);
 }
 
 /** From a point to another one: a swipe on a phone, a drag with a mouse. */
@@ -65,7 +67,8 @@ async function pairs({ site, check, tab, shot }) {
   const card = (i) => `${board}.querySelectorAll('[data-card]')[${i}]`;
   check("sixteen cards, face down", await p.until(`${board}.querySelectorAll('[data-card=down]').length===16&&${board}.getAttribute('aria-busy')==='false'`));
   check("and the page doesn't give away what is on them", !(await p.evaluate(`${board}.querySelector('img')`)));
-  const face = (i) => p.evaluate(`(e=>e.dataset.card==='up'&&(e.querySelector('img')?.src??e.getAttribute('aria-label').split(': ')[1]?.replace(', found','')))(${card(i)})`);
+  // (Written down the moment a card opens: on a busy computer it may be closed again when we look.)
+  await p.evaluate(`(()=>{window.faces_={};new MutationObserver(()=>${board}.querySelectorAll('[data-card=up]').forEach((e)=>{const i=[...${board}.querySelectorAll('[data-card]')].indexOf(e),what=e.querySelector('img')?.src??e.getAttribute('aria-label').split(': ')[1]?.replace(', found','');if(what&&!(faces_[i]??=[]).includes(what))faces_[i].push(what)})).observe(${board},{subtree:true,childList:true,attributes:true})})()`);
 
   // Somebody with a perfect memory.
   const seen = new Map();
@@ -73,10 +76,10 @@ async function pairs({ site, check, tab, shot }) {
   let turns = 0;
   const turn = async (i) => {
     await p.click(card(i));
-    const what = await eventually(() => face(i), 4000);
-    if (!what || (seen.has(i) && seen.get(i) !== what)) wrong.push([i, what, seen.get(i)]);
-    seen.set(i, what);
-    return what;
+    const faces = await eventually(() => p.evaluate(`window.faces_[${i}]`));
+    if (faces?.length !== 1) wrong.push([i, faces]);
+    seen.set(i, faces?.[0]);
+    return faces?.[0];
   };
   const found = new Set();
   const partner = (what, not) => [...seen].find(([i, w]) => w === what && i !== not && !found.has(i))?.[0];
@@ -310,6 +313,8 @@ async function starfall({ site, check, tab, shot }) {
   const p = await tab();
   await p.goto(`${site}/games/starfall`);
   const stage = `${board}.dataset.stage`;
+  // Without luck: only stars, and all of them fall in the same place.
+  await p.evaluate("(Math.random=()=>.4,0)");
   await p.click(byText("start", "[data-board] button"));
   await p.until(`${stage}==='playing'`);
   await sleep(700);
@@ -332,18 +337,52 @@ async function starfall({ site, check, tab, shot }) {
   await shot(p, "starfall");
   await p.key("/");
   check("quick jump on top of it: a break as well", await p.until(`!!document.querySelector('[data-testid=command-palette]')&&${stage}==='paused'`));
+  await sleep(900);
+  check("and the game doesn't take the keyboard away from it", await p.evaluate("document.querySelector('[data-testid=command-palette] input')===document.activeElement"), await p.evaluate("document.activeElement.outerHTML.slice(0,120)"));
   await p.key("Escape");
   await p.until("!document.querySelector('[data-testid=command-palette]')");
 
-  // The rest of the night five times as fast, with a cat that stays where it is.
+  // The rest of the night five times as fast: first below the stars, then where it rains.
   await p.evaluate("(()=>{const [frame,now]=[requestAnimationFrame.bind(window),performance.now.bind(performance)];performance.now=()=>now()*5;window.requestAnimationFrame=(f)=>frame((t)=>f(t*5))})()");
   await p.click(byText("go on", "[data-ending] button"));
-  check("rain ends it after three hearts", await eventually(() => p.evaluate(`${stage}==='over'`), 60000), await p.evaluate(`[${stage},${count("points")}]`));
+  await p.until(`${stage}==='playing'`);
+  const goTo = (x) => p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x + (box.w * x) / 400, y: box.y + box.h * 0.6 });
+  await goTo(24 + 352 * 0.4);
+  check("stars fall into the basket", await p.until(`parseInt(${count("points")})>=3`), await p.evaluate(count("points")));
+  await p.evaluate("(Math.random=()=>.1,0)");
+  await goTo(24 + 352 * 0.1);
+  check("rain ends it after three hearts", await eventually(() => p.evaluate(`${stage}==='over'`), 40000), await p.evaluate(`[${stage},${count("points")}]`));
   const points = Number((await p.evaluate(count("points"))).split("×")[0]);
   check("the stars that were caught are counted and kept", points > 0 && (await p.evaluate(`${ending}.innerText.includes('${points} points')`)) && (await p.evaluate(kept("starfall"))) === points, [points, await p.evaluate(`${ending}.innerText`)]);
   await p.click(byText("play again"));
   check("and it can start again", await p.until(`${stage}==='playing'`));
   check("no errors under the stars", !p.problems.length, p.problems.slice(0, 3));
+}
+
+async function sounds({ site, check, tab }) {
+  const p = await tab({ width: 390, height: 664, phone: true });
+  const count = "(()=>{const make=AudioContext.prototype.createOscillator;window.notes_=0;AudioContext.prototype.createOscillator=function(){notes_++;return make.call(this)}})()";
+  const button = "document.querySelector('[data-game] button[aria-label=sounds]')";
+  const open = async () => {
+    await p.goto(`${site}/games/pairs`);
+    await p.evaluate(count);
+    await p.until(`${board}.getAttribute('aria-busy')==='false'`);
+  };
+  const turn = (i) => p.click(`${board}.querySelectorAll('[data-card]')[${i}]`);
+  await open();
+  await turn(0);
+  check("quiet until one asks for sounds", (await p.evaluate("notes_")) === 0 && (await p.evaluate(`${button}.getAttribute('aria-pressed')`)) === "false");
+  await p.click(button);
+  check("then there's one at once", await p.until(`notes_>0&&${button}.getAttribute('aria-pressed')==='true'`));
+  await open();
+  // The first touch wakes it up, the next one is heard for sure.
+  await turn(0);
+  await turn(1);
+  check("it's remembered", await p.until(`notes_>0&&${button}.getAttribute('aria-pressed')==='true'`));
+  await p.click(button);
+  await p.evaluate("(notes_=0)");
+  await turn(2);
+  check("and quiet again", (await p.evaluate("notes_")) === 0 && !p.problems.length, p.problems.slice(0, 2));
 }
 
 /** Without scrolling the whole board is on the screen. (Heights without the browser's own bars.) */

@@ -16,6 +16,13 @@ const LIMITS = {
   "/meals": [185, 25],
   "/pets": [175, 25],
   "/divination": [190, 25],
+  "/games": [165, 25],
+  "/games/pairs": [171, 25],
+  "/games/puzzle": [168, 25],
+  "/games/moons": [170, 25],
+  "/games/stars": [176, 25],
+  "/games/sweets": [172, 25],
+  "/games/starfall": [170, 25],
 };
 
 export default async function ({ site, tab, check }) {

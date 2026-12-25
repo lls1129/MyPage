@@ -152,7 +152,7 @@ export function TopNav({
         <ul
           ref={listRef}
           // (The padding is there so that shadows aren't cut off.)
-          className={`hidden md:flex items-center ${admin ? "gap-1.5" : "gap-2 max-[1100px]:gap-1.5"} flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar`}
+          className={`hidden md:flex items-center ${admin ? "gap-1.5 max-[1100px]:gap-1" : "gap-2 max-[1100px]:gap-1.5"} flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar`}
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         >
           {items.map((item) => {

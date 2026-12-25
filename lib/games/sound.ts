@@ -35,12 +35,23 @@ function pluck(at: number, frequency: number, volume: number, lasts: number, typ
   tone.stop(at + lasts + 0.02);
 }
 
-/** `height`: 0 and up, higher and higher. */
-export function play(sound: Sound, height = 0) {
+/** An iPhone only allows sounds after a touch, and forgets that when one was
+ *  somewhere else meanwhile. So each touch or key asks again. */
+export async function wake() {
   if (!isOn()) return;
   try {
     context ??= new AudioContext();
-    if (context.state === "suspended") void context.resume();
+    if (context.state !== "running") await context.resume();
+  } catch {
+    // No sound here, then.
+  }
+}
+
+/** `height`: 0 and up, higher and higher. */
+export function play(sound: Sound, height = 0) {
+  // (While it isn't running, sounds would wait and then come all at once.)
+  if (!isOn() || context?.state !== "running") return;
+  try {
     const now = context.currentTime;
     const note = (n: number) => NOTES[Math.min(NOTES.length - 1, Math.max(0, n))];
     if (sound === "tap") pluck(now, 392, 0.05, 0.09, "triangle");
@@ -69,7 +80,7 @@ export function useSound(): [boolean, () => void] {
         return;
       }
       window.dispatchEvent(new Event(EVENT));
-      play("good", 2);
+      void wake().then(() => play("good", 2));
     },
   ];
 }

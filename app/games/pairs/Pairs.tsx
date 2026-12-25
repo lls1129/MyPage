@@ -72,7 +72,7 @@ export function Pairs(given: { photos: GamePhoto[] }) {
   // Two that don't match turn back by themselves, or with the next card.
   useEffect(() => {
     if (table?.open.length !== 2) return;
-    const t = setTimeout(() => setTable((now) => (now === table ? { ...now, open: [] } : now)), 1300);
+    const t = setTimeout(() => setTable((now) => (now === table ? { ...now, open: [] } : now)), 1500);
     return () => clearTimeout(t);
   }, [table]);
 
@@ -147,7 +147,7 @@ export function Pairs(given: { photos: GamePhoto[] }) {
                   {up && picture ? (
                     picture.src ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={picture.src} alt="" draggable={false} className="h-full w-full object-cover" />
+                      <img src={picture.src} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover" />
                     ) : (
                       <Drawn which={picture.drawn!} />
                     )

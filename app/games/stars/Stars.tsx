@@ -73,7 +73,7 @@ export function StarShapes() {
     setChosen(null);
     setAt(at + 1);
     if (at + 1 === ROUND) {
-      setRecord(keepBest(`stars:${level}`, right));
+      setRecord(keepBest(`stars:${level}`, right) && right > 0);
       play("win");
     }
   };
@@ -130,7 +130,7 @@ export function StarShapes() {
         ) : null}
       </div>
       <div className="mt-3 w-full max-w-[640px]">
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid grid-cols-2 gap-2 ${over ? "invisible" : ""}`}>
           {(q?.names ?? ["", "", "", ""]).map((id, i) => {
             const state = !chosen || !id ? "" : id === q!.shape ? "right" : id === chosen ? "wrong" : "other";
             return (

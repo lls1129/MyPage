@@ -48,11 +48,11 @@ const Puzzle = (
   <Svg>
     <defs>
       {PIECES.map(([x, y], i) => (
-        <clipPath key={i} id={`piece-${i}`}>
+        <clipPath key={i} id={`game-piece-${i}`}>
           <rect x={x * 38} y={y * 38} width="36" height="36" rx="5" />
         </clipPath>
       ))}
-      <g id="scene">
+      <g id="game-scene">
         <path d="M0 0h114v114H0Z" fill={LAVENDER(200)} />
         <circle cx="80" cy="30" r="17" fill="#FFF1D2" />
         <path d="M0 74c22-18 40-12 58 0s38 8 56-6v46H0Z" fill={LAVENDER(400)} />
@@ -65,7 +65,7 @@ const Puzzle = (
       {PIECES.map(([x, y], i) => (
         // One piece is on its way.
         <g key={i} transform={i === 7 ? "translate(14 0)" : undefined}>
-          <use href="#scene" clipPath={`url(#piece-${i})`} />
+          <use href="#game-scene" clipPath={`url(#game-piece-${i})`} />
         </g>
       ))}
     </g>
@@ -100,11 +100,17 @@ const Stars = (
 const ROW: [number, number, number][] = [[42, 38, 2], [80, 38, 5], [118, 38, 0], [156, 38, 3], [42, 76, 0], [80, 76, 0], [118, 76, 4], [156, 76, 1], [42, 114, 3], [80, 114, 1], [118, 114, 2], [156, 114, 5]];
 const Sweets = (
   <Svg>
-    {ROW.map(([x, y, kind]) => (
-      <svg key={`${x}${y}`} x={x - 18} y={y - 18} width="36" height="36">
-        <SweetPicture kind={kind} />
-      </svg>
-    ))}
+    {ROW.map(([x, y, kind], i) => {
+      // Each kind is drawn once, and then used again.
+      const first = ROW.find((r) => r[2] === kind)!;
+      return first === ROW[i] ? (
+        <svg key={i} id={`game-sweet-${kind}`} x={x - 18} y={y - 18} width="36" height="36">
+          <SweetPicture kind={kind} />
+        </svg>
+      ) : (
+        <use key={i} href={`#game-sweet-${kind}`} x={x - first[0]} y={y - first[1]} />
+      );
+    })}
   </Svg>
 );
 

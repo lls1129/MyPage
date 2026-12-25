@@ -6,13 +6,13 @@ import { ours, sleep } from "../support/patience.mjs";
 
 export const PAGES = [
   "/", "/photos", "/photos/album/cats", "/photos/favorites", "/astronomy", "/astronomy/album/moon",
-  `/astronomy/photo/${ids.astro(1)}`, "/meals", "/pets", `/pets/${ids.pets.miso}`, "/divination", "/bio",
+  `/astronomy/photo/${ids.astro(1)}`, "/meals", "/pets", `/pets/${ids.pets.miso}`, "/divination", "/games", "/games/puzzle", "/bio",
   "/blog", "/blog/staying-soft", "/whats-new", "/login", "/search?q=cat",
 ];
 
 const FOR_THE_ADMIN = [
   "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio",
-  "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore",
+  "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore", "/games", "/games/pairs",
 ];
 
 async function open({ site, tab, check }) {
@@ -74,6 +74,9 @@ async function tablet({ site, tab, check }) {
   const sideways = await tab({ as: "admin", width: 1024, height: 768 });
   await sideways.goto(`${site}/pets`);
   check("tablet: all tabs fit, for the admin too", await sideways.until(`${row}.scrollWidth<=${row}.clientWidth`), await sideways.evaluate(`${row}.scrollWidth-${row}.clientWidth`));
+  const laptop = await tab({ as: "admin", width: 1280, height: 720 });
+  await laptop.goto(`${site}/pets`);
+  check("laptop: they do as well", await laptop.until(`${row}.scrollWidth<=${row}.clientWidth`), await laptop.evaluate(`${row}.scrollWidth-${row}.clientWidth`));
   // Upright they don't, and the row scrolls.
   const upright = await tab({ width: 768, height: 1024 });
   await upright.goto(`${site}/pets`);

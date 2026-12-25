@@ -113,7 +113,7 @@ export function Starfall() {
           walk();
         }
         e.preventDefault();
-      } else if ((e.key === " " || e.key === "p" || e.key === "Escape") && (stage === "playing" || stage === "paused") && !(e.key === " " && (e.target as Element).closest?.("button, a"))) {
+      } else if ((e.key === " " || e.key === "p" ? stage === "playing" || stage === "paused" : e.key === "Escape" && stage === "playing") && !(e.key === " " && (e.target as Element).closest?.("button, a"))) {
         setStage(stage === "playing" ? "paused" : "playing");
         e.preventDefault();
       }
@@ -180,13 +180,13 @@ export function Starfall() {
           follow(e);
         }}
         onPointerMove={follow}
-        className="game-board night theme-keep relative aspect-4/5 touch-none select-none overflow-hidden rounded-lg border border-skynavy-500 bg-[linear-gradient(#0F0D2E,#2B2468_62%,#6357B8)] [--shape:.8]"
+        className="game-board @container night theme-keep relative aspect-4/5 touch-none select-none overflow-hidden rounded-lg border border-skynavy-500 bg-[linear-gradient(#0F0D2E,#2B2468_62%,#6357B8)] [--shape:.8]"
       >
         <Backdrop />
         <canvas ref={canvas} role="img" aria-label="a cat with a basket under falling stars" className={`absolute inset-0 h-full w-full ${stage === "playing" ? "cursor-none" : ""}`} />
         {stage === "before" ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 pb-[34%] text-center text-cream">
-            <p className="font-script text-[32px] leading-tight">the sky is falling, softly</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 pb-[33%] pt-[29%] text-center text-cream">
+            <p className="font-script text-[25px] leading-tight @xs:text-[32px]">the sky is falling, softly</p>
             <p className="max-w-[26ch] text-sm font-medium text-cream/80">
               <span className="pointer-fine:hidden">hold a finger on the picture and move the cat.</span>
               <span className="pointer-coarse:hidden">move the cat with the mouse, or with ← and →.</span>

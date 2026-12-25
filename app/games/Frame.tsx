@@ -8,7 +8,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
 import { gameOf, type GameSlug } from "@/lib/games/list";
 import type { Way } from "@/lib/games/moons";
-import { useSound } from "@/lib/games/sound";
+import { useSound, wake } from "@/lib/games/sound";
 
 const ROUND = "lift inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-white text-pink-800 hover:border-pink-200";
 export const QUIET = "lift inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-pink-100 bg-white px-3.5 py-1.5 text-sm font-semibold text-pink-800 hover:border-pink-200 disabled:pointer-events-none disabled:opacity-45";
@@ -32,6 +32,13 @@ export function Frame({ slug, numbers, buttons, choices, help, keys, children }:
 }) {
   const game = gameOf(slug);
   const [sound, toggleSound] = useSound();
+  useEffect(() => {
+    if (!sound) return;
+    const ask = () => void wake();
+    const touches = ["pointerdown", "pointerup", "keydown"] as const;
+    touches.forEach((e) => document.addEventListener(e, ask));
+    return () => touches.forEach((e) => document.removeEventListener(e, ask));
+  }, [sound]);
   return (
     <section data-game={slug} className="grid grid-cols-1 gap-x-10 gap-y-3 wide:grid-cols-[minmax(0,1fr)_minmax(210px,290px)] wide:grid-rows-[auto_auto_auto_1fr] wide:gap-y-4">
       <header className="flex items-center gap-2.5 wide:col-start-2">
@@ -89,8 +96,9 @@ export function Choice<T extends string | number>({ label, options, value, onCho
 export function Ending({ title, children, again = "↻ play again", onAgain, night = false }: { title: React.ReactNode; children?: React.ReactNode; again?: string; onAgain: () => void; night?: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    // (Not at once: whoever is still pressing a key shouldn't start over by accident.)
-    const t = setTimeout(() => button.current?.focus({ preventScroll: true }), 700);
+    // (Not at once: whoever is still pressing a key shouldn't start over by
+    // accident. And not while somebody types into the quick jump on top of it.)
+    const t = setTimeout(() => document.querySelector("[role=dialog]") || button.current?.focus({ preventScroll: true }), 700);
     return () => clearTimeout(t);
   }, []);
   return (

@@ -196,7 +196,7 @@ export function Sweets() {
               </span>
             ))}
           </div>
-          <p className="mt-2.5 min-h-5 text-xs font-semibold text-pink-800">{said || (stars < 3 ? `the next star is at ${goal}` : "three stars ✿")}</p>
+          <p className="mt-2.5 min-h-5 text-xs font-semibold text-pink-800">{over ? null : said || (stars < 3 ? `the next star is at ${goal}` : "three stars ✿")}</p>
         </div>
       }
       help={<p>swap two neighbours so that three or more of the same are in a row. four in a row, or two rows that cross, leave a sparkling one: with it goes its whole row and column. {TURNS} turns, as many points as you like.</p>}

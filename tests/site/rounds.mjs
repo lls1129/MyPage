@@ -19,6 +19,9 @@ const LIMITS = {
   "/blog": 1,
   "/blog/staying-soft": 1,
   "/divination": 1,
+  "/games": 1,
+  "/games/pairs": 1,
+  "/games/puzzle": 1,
   "/search?q=cat": 1,
 };
 

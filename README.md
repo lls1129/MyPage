@@ -1,7 +1,7 @@
 # my world ✿
 
 A personal website: photos, astronomy, an Earth + Moon explorer, a blog,
-a meal picker, pets and a divination corner. Pastel and soft on the
+a meal picker, pets, a divination corner and six small games. Pastel and soft on the
 outside; Next.js + Supabase on the inside. The design language (palette,
 type, motifs) lives in `../design-brief.md`.
 
@@ -75,6 +75,7 @@ app/
 lib/
   supabase/<thing>.ts       typed reads (public + admin variants)
   astronomy/, meals/, …     domain logic, no React
+  games/                    the rules of the games, and best results
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
   video.ts                  cutting videos and making them smaller
@@ -115,6 +116,14 @@ Conventions worth keeping:
 - **Images shown to visitors** go through `optimizedSrc` /
   `optimizedSrcSet` (`lib/image-url.ts`) → `/_next/image`. Allowed hosts
   are listed in `next.config.ts` `images.remotePatterns`.
+- **Games** (`/games`): the rules are in `lib/games/`, without React, and
+  the tests play them. `lib/games/list.ts` names them for the menu, the
+  search and the home page; to add one, give it a line there, a picture in
+  `app/games/pictures.tsx` and a folder `app/games/<slug>` whose page uses
+  `GamePage` and `Frame`. `Frame` puts the board where there's room and
+  `.game-board` makes it as big as fits without scrolling, on any screen.
+  `useKeys` and `useSwipes` are for keys and fingers. What somebody reaches
+  stays in their own browser (`keepBest`); nothing is sent anywhere.
 - **Modals** render with `createPortal(…, document.body)` and lock scroll
   with `lockBodyScroll()` (ref-counted) in a mount-only effect.
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
@@ -337,7 +346,8 @@ python3 -I scripts/globe/home.py public/globe/1 public/globe/1/home   # the eart
 
 (`earth-day-tiny` and `moon-tiny` belong into `app/explore/surfaces.ts`, not
 into the folder; `scripts/globe/zodiac.mjs` draws the twelve signs for
-`/divination`.)
+`/divination`, `scripts/globe/shapes.mjs` the constellations for the game
+“star shapes”, both from the files that are there.)
 
 ---
 
