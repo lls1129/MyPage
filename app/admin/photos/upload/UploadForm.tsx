@@ -36,6 +36,7 @@ import { TagChipInput, TagSuggestions, joinTags } from "@/app/components/TagInpu
 import { announceDeleted } from "@/app/components/DeletedNotice";
 import { normalizeOverlays } from "@/app/components/cover-overlays";
 import type { Album } from "@/lib/supabase/albums";
+import { Icon } from "@/app/components/Icon";
 
 const BUCKET = "photos";
 
@@ -535,7 +536,7 @@ export function UploadForm({
         </label>
         <label className="flex items-center gap-2 text-sm text-ink/85 font-semibold cursor-pointer select-none">
           <input type="checkbox" name="drop_pin" className="accent-pink-400 w-4 h-4" />
-          📍 drop a diary pin on the globe
+          <Icon name="place" /> drop a diary pin on the globe
         </label>
         {/* Helper on its own row so the long explanatory text can't
             wrap and squeeze the checkbox label on phones. */}

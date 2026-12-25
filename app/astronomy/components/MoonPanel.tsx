@@ -44,7 +44,7 @@ export function MoonPanel({
   }, [start, end]);
 
   return (
-    <section id="moon" className="scroll-mt-6 rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 sm:p-6 md:p-8 flex flex-col gap-7">
+    <section id="moon" className="night scroll-mt-6 rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 sm:p-6 md:p-8 flex flex-col gap-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h2 className="label text-pink-200">the moon ✦</h2>

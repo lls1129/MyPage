@@ -1,5 +1,6 @@
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
+import { albumOrderKey, getSetting } from "./settings";
 import { createAdminClient, isAdminConfigured } from "./admin";
 
 export type AlbumKind = "photos" | "astrophotos";
@@ -204,6 +205,13 @@ export type AlbumWithCover = Album & {
   count: number;
 };
 
+/** Things in the order of a list of ids; what isn't in the list comes last. */
+export function inOrder<T extends { id: string }>(things: T[], order: unknown): T[] {
+  if (!Array.isArray(order)) return things;
+  const place = new Map(order.map((id, i) => [id, i]));
+  return [...things].sort((a, b) => (place.get(a.id) ?? order.length) - (place.get(b.id) ?? order.length));
+}
+
 // List albums for a given library. Public RLS already hides
 // hidden albums; pass `includeHidden=true` (admin context only) to
 // fetch them all via the service-role client.
@@ -218,13 +226,12 @@ export async function listAlbums(
       includeHidden && isAdminConfigured()
         ? createAdminClient()
         : await createClient();
-    const { data, error } = await client
-      .from("albums")
-      .select("*")
-      .eq("kind", kind)
-      .order("name", { ascending: true });
+    const [{ data, error }, order] = await Promise.all([
+      client.from("albums").select("*").eq("kind", kind).order("name", { ascending: true }),
+      getSetting(albumOrderKey(kind)),
+    ]);
     if (error) return [];
-    return (data ?? []).map((r) => normalizeAlbum(r as Record<string, unknown>));
+    return inOrder((data ?? []).map((r) => normalizeAlbum(r as Record<string, unknown>)), order);
   } catch {
     return [];
   }

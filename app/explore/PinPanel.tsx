@@ -5,6 +5,7 @@ import { latLonOf, positionOf } from "@/lib/pin-position";
 import type { Pin, PinBody, PinPicture, PinType } from "@/lib/supabase/pins";
 import { TYPE_GLYPHS, TYPE_LABELS } from "./pin-style";
 import { PlaceName } from "./PlaceName";
+import { Icon } from "../components/Icon";
 
 const TYPES: PinType[] = ["travel", "diary", "astronomy"];
 
@@ -126,7 +127,7 @@ function Postcard({ pin, body, pictures, compact, onClose, onOpenPhoto }: Shown)
             ))}
           </ul>
         ) : null}
-        <p className="font-mono text-[10px] text-ink/60">{formatCoords(lat, lon)}</p>
+        <p className="tabular-nums text-[10px] text-ink/60">{formatCoords(lat, lon)}</p>
       </div>
     </article>
   );
@@ -196,7 +197,7 @@ function Form({ pin, body, isDraft, pending, pictures, compact = false, onSetTyp
             title={isDraft ? "discard draft" : "delete pin"}
             className={round + "bg-pink-50 text-pink-600 hover:bg-pink-100"}
           >
-            {isDraft ? "✕" : "🗑"}
+            {isDraft ? "✕" : <Icon name="trash" size={16} />}
           </button>
         </div>
       </div>
@@ -231,7 +232,7 @@ function Form({ pin, body, isDraft, pending, pictures, compact = false, onSetTyp
       <div className="flex items-end justify-between gap-3">
         <p className={"min-w-0 font-semibold text-lavender-600 " + (compact ? "text-[11px]" : "text-xs")}>
           <PlaceName body={body} lat={lat} lon={lon} />
-          <span className="block font-mono text-[10px] font-normal text-ink/60">{formatCoords(lat, lon)}</span>
+          <span className="block tabular-nums text-[10px] font-normal text-ink/60">{formatCoords(lat, lon)}</span>
         </p>
         <button
           type="button"

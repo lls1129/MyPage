@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { matcher } from "@/lib/match";
 import type { PinBody } from "@/lib/supabase/pins";
 import { findOnEarth, findOnMoon, kmBetween, type PinChoice, type Spot } from "./spots";
+import { Icon, type IconName } from "../components/Icon";
 
 const PLACEHOLDER = { both: "kyoto, tycho…", earth: "kyoto, yosemite…", moon: "tycho, sea of rains…" };
 
@@ -96,7 +97,7 @@ export function PlaceSearch({
               key={pin.id}
               busy={busy || done}
               onClick={() => onChoose(pin)}
-              icon="📍"
+              icon="place"
               name={pin.name}
               about={
                 (!question ? "" : spot && spot.name !== pin.name ? `your pin at ${spot.name}` : "your pin") +
@@ -109,7 +110,7 @@ export function PlaceSearch({
               key={`${s.name}/${s.lat}/${s.lon}`}
               busy={busy}
               onClick={() => onChoose(s)}
-              icon={s.body === "moon" ? "🌙" : "🌍"}
+              icon={s.body}
               name={s.name}
               about={s.about}
             />
@@ -152,7 +153,7 @@ function Choice({
 }: {
   busy: boolean;
   onClick: () => void;
-  icon: string;
+  icon: IconName;
   name: string;
   about: string;
 }) {

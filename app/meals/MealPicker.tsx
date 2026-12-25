@@ -15,6 +15,7 @@ import {
   type ExternalSnapshot,
 } from "./actions";
 import { MealUploader } from "./MealUploader";
+import { Icon } from "../components/Icon";
 
 const MOODS = ["any", "cozy", "light", "fast", "fancy", "spicy", "slow"] as const;
 type Mood = (typeof MOODS)[number];
@@ -625,7 +626,7 @@ export function MealPicker({
       ) : null}
 
       {/* Filter bar */}
-      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-5 flex flex-col gap-4">
+      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
         <FilterRow label="mood">
           {MOODS.map((m) => (
             <FilterChip
@@ -648,7 +649,6 @@ export function MealPicker({
           ))}
         </FilterRow>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
             <span className="label text-pink-600">cuisine</span>
             <select
@@ -680,9 +680,8 @@ export function MealPicker({
               className="bg-pink-50 border border-pink-100 rounded-sm px-3 py-2 text-sm text-ink placeholder:text-pink-400 focus:outline-none focus:border-pink-200"
             />
           </label>
-        </div>
 
-        <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-end justify-between gap-3 flex-wrap sm:col-span-2">
           <div className="flex flex-col gap-1">
             <span className="label text-pink-600">pool</span>
             <div className="inline-flex flex-wrap gap-1.5">
@@ -714,20 +713,20 @@ export function MealPicker({
         </div>
 
         {pool === "favorites" && poolCounts.favs === 0 && isAdmin ? (
-          <p className="text-[11px] text-lavender-600 italic">
+          <p className="text-xs text-lavender-600 sm:col-span-2">
             no favorites yet — switch to <strong>all</strong> and tap
             <strong> ♡ favorite </strong>on meals you want to save.
           </p>
         ) : null}
         {pool === "want-to-try" && poolCounts.wantToTry === 0 && isAdmin ? (
-          <p className="text-[11px] text-lavender-600 italic">
+          <p className="text-xs text-lavender-600 sm:col-span-2">
             nothing on your list yet — switch to <strong>all</strong> and tap
             <strong> + on my list </strong>on meals you want to make.
           </p>
         ) : null}
 
         {isAdmin ? (
-          <div className="flex flex-col gap-1.5 text-[11px] font-semibold pt-2 border-t border-pink-50">
+          <div className="flex flex-col gap-1.5 text-[11px] font-semibold pt-3 border-t border-pink-100 sm:col-span-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="label text-pink-600">visibility</span>
               <button
@@ -761,7 +760,7 @@ export function MealPicker({
         {current ? (
           <>
             <div className="flex flex-col md:flex-row md:items-start gap-5 md:gap-7">
-              <div className="flex flex-col gap-2 md:w-60 md:shrink-0">
+              <div className="flex flex-col gap-2 md:w-72 lg:w-80 md:shrink-0">
                 {hasDisplayImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -772,7 +771,7 @@ export function MealPicker({
                   />
                 ) : (
                   <div className="w-32 h-32 md:w-36 md:h-36 mx-auto md:mx-0 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center text-5xl">
-                    {current.glyph || "🍽"}
+                    {current.glyph || <Icon name="bowl" className="text-pink-400" />}
                   </div>
                 )}
                 {/* Admin: drop in a custom photo (overrides whatever
@@ -870,7 +869,7 @@ export function MealPicker({
                 ) : current.ingredients.length > 0 ? (
                   <div>
                     <p className="label text-pink-600 mb-2">ingredients</p>
-                    <p className="text-[11px] text-ink/65 font-mono">
+                    <p className="text-[11px] text-ink/65 tabular-nums">
                       {current.ingredients.join(" · ")}
                     </p>
                   </div>
@@ -1051,7 +1050,7 @@ function VisibilityToggle({
       }
     >
       <span className="text-pink-600 mr-1.5 font-normal">{label}:</span>
-      {isPublic ? "🌐 public" : "🔒 only me"}
+      <Icon name={isPublic ? "globe" : "lock"} /> {isPublic ? "public" : "only me"}
     </button>
   );
 }

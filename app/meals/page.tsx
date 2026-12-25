@@ -12,6 +12,8 @@ import {
   getMealsFavoritesPublic,
 } from "@/lib/supabase/settings";
 import { MealPicker } from "./MealPicker";
+import { PageHeader } from "../components/PageHeader";
+import { Bowl } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "meals · my world",
@@ -46,17 +48,12 @@ export default async function MealsPage(props: PageProps<"/meals">) {
 
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">meals ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          what to eat?
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          filter by mood, time, cuisine, or what's in the fridge. shuffle for a
-          fresh pick from the album, or ✦ surprise me pulls a random recipe
-          from themealdb.
-        </p>
-      </header>
+      <PageHeader
+        label="meals ✦"
+        title="what to eat?"
+        intro="filter by mood, time, cuisine, or what’s in the fridge. shuffle picks one from the album, and ✦ surprise me gets a random recipe from themealdb."
+        drawing={<Bowl />}
+      />
 
       {result.kind === "schema-missing" ? (
         <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-6">

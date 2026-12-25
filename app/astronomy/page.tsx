@@ -28,8 +28,10 @@ import { IssPanel } from "./components/IssPanel";
 import { parseBortle } from "@/lib/astronomy/bortle";
 import { ATLAS_YEAR, fetchSkyBrightness } from "@/lib/astronomy/sky-brightness";
 import { issPassesFor } from "@/lib/astronomy/iss";
-import { AlbumCardGrid } from "../components/AlbumCardGrid";
+import { AlbumShelf } from "../components/AlbumShelf";
 import { AstrophotoAlbumAdmin } from "./components/AstrophotoAlbumAdmin";
+import { PageHeader } from "../components/PageHeader";
+import { Telescope } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "astronomy · my world",
@@ -137,16 +139,12 @@ export default async function AstronomyPage(
   const astrophotoAlbumsWithCovers = withCovers(astrophotoAlbums, allAstrophotos);
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">astronomy ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          tonight&apos;s sky
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          what&apos;s up there, worked out live for one spot on Earth. walk
-          through the night with the slider, or point at something to see what
-          it is.
-        </p>
+      <PageHeader
+        label="astronomy ✦"
+        title="tonight’s sky"
+        intro="what’s up there, worked out live for one spot on Earth. walk through the night with the slider, or point at something to see what it is."
+        drawing={<Telescope />}
+      >
         <nav aria-label="on this page" className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
           {[
             ["#moon", "☾ the moon"],
@@ -159,7 +157,7 @@ export default async function AstronomyPage(
             </a>
           ))}
         </nav>
-      </header>
+      </PageHeader>
 
       <div className="flex flex-col gap-4">
         <LocationPicker current={location} bortle={bortle?.bortle ?? null} sky={atlasSky} />
@@ -173,7 +171,7 @@ export default async function AstronomyPage(
       </div>
 
       {/* Dark navy panel */}
-      <section id="tonight" className="rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-4 sm:p-6 md:p-8 flex flex-col gap-7">
+      <section id="tonight" className="night rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-4 sm:p-6 md:p-8 flex flex-col gap-7">
         {/* static for the night */}
         <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Metric label="sunset" value={clockTime(sun?.start, location.timezone)} sub={sun ? `up again ${clockTime(sun.end, location.timezone)}` : "not today, this far north or south"} />
@@ -248,11 +246,7 @@ export default async function AstronomyPage(
 
         {astrophotoAlbumsWithCovers.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <p className="label text-lavender-600">albums</p>
-            <AlbumCardGrid
-              albums={astrophotoAlbumsWithCovers}
-              basePath="/astronomy/album"
-            />
+            <AlbumShelf library="astrophotos" albums={astrophotoAlbumsWithCovers} canArrange={isAdmin} />
           </div>
         ) : null}
 

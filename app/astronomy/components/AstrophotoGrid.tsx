@@ -376,7 +376,7 @@ export function AstrophotoGrid({
                       {date ?? "—"}
                     </p>
                     {detail ? (
-                      <p className="text-[11px] text-ink/70 font-mono mt-2 truncate">
+                      <p className="text-[11px] text-ink/70 tabular-nums mt-2 truncate">
                         {detail}
                       </p>
                     ) : null}

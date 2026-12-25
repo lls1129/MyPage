@@ -6,6 +6,7 @@ import { signOut } from "./actions";
 import { BackupAge } from "./backup/BackupAge";
 import { getLastBackup, getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
+import { Cat, HeartJar, Notebook, Prints, SleepingCat, Telescope } from "../components/drawings";
 
 export const dynamic = "force-dynamic";
 
@@ -13,38 +14,38 @@ const TOOLS = [
   {
     href: "/admin/photos/upload",
     label: "upload photo",
-    desc: "drop a new photo into /photos. EXIF date is read automatically.",
-    glyph: "✿",
+    desc: "one or many. the day each was taken is read from the file.",
+    drawing: <Prints />,
   },
   {
     href: "/admin/astrophotos/upload",
     label: "upload astrophoto",
-    desc: "for the slow album under /astronomy — with telescope/exposure metadata.",
-    glyph: "✦",
+    desc: "for the slow album under tonight’s sky, with telescope and exposure.",
+    drawing: <Telescope />,
   },
   {
     href: "/admin/blog",
     label: "write",
-    desc: "blog posts and drafts — write here, publish when it’s ready.",
-    glyph: "✎",
+    desc: "blog posts and drafts. publish one when it’s ready.",
+    drawing: <Notebook />,
   },
   {
     href: "/admin/bio",
     label: "about you",
     desc: "the bio page: your picture, your words, your links.",
-    glyph: "❀",
+    drawing: <Cat />,
   },
   {
     href: "/admin/deleted",
     label: "recently deleted",
     desc: "photos, astrophotos, posts and pets you deleted. bring them back, or delete them for good.",
-    glyph: "↺",
+    drawing: <SleepingCat />,
   },
   {
     href: "/admin/backup",
     label: "backup",
     desc: "everything on the site in one file: photos, posts, albums, pins, meals.",
-    glyph: "⤓",
+    drawing: <HeartJar />,
   },
 ];
 
@@ -70,13 +71,11 @@ export default async function AdminHome() {
             <li key={tool.href}>
               <Link
                 href={tool.href}
-                className="lift block rounded-lg bg-white border border-pink-100 shadow-soft p-5 hover:border-pink-200"
+                className="lift block h-full rounded-lg bg-white border border-pink-100 shadow-soft p-5 hover:border-pink-200"
               >
-                <div className="flex items-start gap-3">
-                  <span className="font-script text-pink-600 text-2xl leading-none">
-                    {tool.glyph}
-                  </span>
-                  <div>
+                <div className="flex items-center gap-4">
+                  <div className="w-[72px] shrink-0">{tool.drawing}</div>
+                  <div className="min-w-0">
                     <p className="font-script text-pink-800 text-xl leading-tight">
                       {tool.label}
                     </p>

@@ -63,7 +63,7 @@ export async function MemoryStrip() {
   return (
     <Link
       href={`/photos?photo=${encodeURIComponent(photo.id)}`}
-      className="group lift relative grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-6 overflow-hidden rounded-lg border border-pink-100 bg-[radial-gradient(circle_at_12%_18%,#FBEAF0_0,transparent_46%),radial-gradient(circle_at_88%_86%,#EEEDFE_0,transparent_52%)] bg-white px-5 py-8 shadow-soft hover:border-pink-200 sm:grid-cols-[auto_minmax(0,1fr)] sm:px-10 sm:py-8"
+      className="group lift relative grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-6 overflow-hidden rounded-lg border border-pink-100 bg-[radial-gradient(circle_at_12%_18%,var(--color-pink-50)_0,transparent_46%),radial-gradient(circle_at_88%_86%,var(--color-lavender-50)_0,transparent_52%)] bg-white px-5 py-8 shadow-soft hover:border-pink-200 sm:grid-cols-[auto_minmax(0,1fr)] sm:px-10 sm:py-8"
       data-testid="memory-strip"
     >
       {/* A print with a strip of tape. */}

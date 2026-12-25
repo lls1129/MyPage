@@ -33,7 +33,7 @@ export function MoonStripClient({ initialSnapshot, nowISO, events }: { initialSn
   const at = now + hours * HOUR;
 
   return (
-    <section className="flex flex-col justify-between gap-5 rounded-lg border border-skynavy-500 bg-skynavy-700 p-5 text-cream shadow-soft sm:p-6">
+    <section className="night flex flex-col justify-between gap-5 rounded-lg border border-skynavy-500 bg-skynavy-700 p-5 text-cream shadow-soft sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <h2 className="label text-pink-200">the moon ✦</h2>
         <Link href="/astronomy#moon" className="-my-1 rounded-pill px-2 py-1 text-xs font-semibold text-cream/75 hover:text-cream">

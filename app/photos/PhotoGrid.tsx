@@ -647,10 +647,9 @@ function useColumnCount(): number {
   return cols;
 }
 
-// Round-robin distribute photos across N flex-col columns. Avoids the
-// CSS multi-column layout quirks that were hiding photos in columns
-// 2/3 on PC. Column count adapts to viewport on resize; on mobile
-// (1 column) every photo stacks in a single column.
+// The photos in columns. (CSS columns were hiding photos in columns 2/3 on
+// PC.) Each photo goes where there's the most room, so the columns end at
+// about the same height. On phones there's one column.
 function MasonryGrid({
   photos,
   albumMap,
@@ -702,14 +701,14 @@ function MasonryGrid({
 }) {
   const cols = useColumnCount();
   const buckets = useMemo(() => {
-    const out: { photo: Photo; globalIndex: number }[][] = Array.from(
-      { length: cols },
-      () => []
-    );
-    photos.forEach((photo, i) => {
-      out[i % cols].push({ photo, globalIndex: i });
+    const out = Array.from({ length: cols }, () => ({ height: 0, tiles: [] as { photo: Photo; globalIndex: number }[] }));
+    photos.forEach((photo, globalIndex) => {
+      const pic = finishedOf(photo);
+      const emptiest = out.reduce((a, b) => (b.height < a.height - 0.01 ? b : a));
+      emptiest.tiles.push({ photo, globalIndex });
+      emptiest.height += (pic?.w && pic?.h ? pic.h / pic.w : 1) + 0.05;
     });
-    return out;
+    return out.map((column) => column.tiles);
   }, [photos, cols]);
 
   return (
@@ -845,7 +844,7 @@ function PhotoTile({
   return (
     <div
       className={
-        "group block w-full mb-4 break-inside-avoid relative overflow-hidden lift " +
+        "group block w-full relative overflow-hidden lift " +
         outerRadiusClass +
         " " +
         padClass +

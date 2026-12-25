@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { pinsToChoose, putOnGlobe, takeOffGlobe } from "../explore/admin-actions";
 import { PlaceSearch } from "../explore/PlaceSearch";
 import type { PinChoice, Spot } from "../explore/spots";
+import { Icon } from "./Icon";
 
 /** Pins that were made here during this visit, with the note they got. Such
  *  a pin goes away again when its last picture is taken off. */
@@ -81,7 +82,7 @@ export function GlobeTool({ ids }: { ids: string[] }) {
                   title="see it on the globe"
                   className="min-w-0 flex-1 truncate rounded-sm py-1 underline decoration-pink-200 underline-offset-2 hover:text-pink-600"
                 >
-                  {pin.body === "moon" ? "🌙" : "🌍"} {pin.name}
+                  <Icon name={pin.body} /> {pin.name}
                 </Link>
                 {count < ids.length ? <span className="font-normal text-ink/60">{count} of {ids.length}</span> : null}
                 <button

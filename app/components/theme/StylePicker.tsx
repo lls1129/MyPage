@@ -16,6 +16,7 @@ import {
 } from "@/lib/theme";
 import { STYLE_EVENT, applyStyle, currentStyle, rememberSiteDefault, resetStyle } from "@/lib/theme-client";
 import { setSiteStyle } from "@/app/theme-actions";
+import { Icon } from "../Icon";
 
 export function StylePicker({
   isAdmin,
@@ -60,7 +61,7 @@ export function StylePicker({
             : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
         }
       >
-        <span aria-hidden>🎨</span>
+        <Icon name="palette" size={18} />
         {isAdmin ? null : <span className="hidden xl:inline">style</span>}
       </button>
       {open ? (
@@ -171,7 +172,7 @@ function StylePanel({ isAdmin, wide = false }: { isAdmin: boolean; wide?: boolea
         <div className="flex flex-wrap gap-1.5">
           {EFFECTS.map((e) => (
             <Chip key={e.id} active={style.effect === e.id} onClick={() => pick({ effect: e.id })}>
-              <span aria-hidden>{e.glyph}</span> {e.label}
+              {e.icon ? <Icon name={e.icon} /> : <span aria-hidden>{e.glyph}</span>} {e.label}
             </Chip>
           ))}
         </div>

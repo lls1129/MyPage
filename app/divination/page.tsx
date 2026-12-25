@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/PageShell";
 import { Divination } from "./Divination";
+import { PageHeader } from "../components/PageHeader";
+import { CrystalBall } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "divination · my world",
@@ -10,17 +12,12 @@ export const metadata: Metadata = {
 export default function DivinationPage() {
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">divination ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          six quiet questions
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          a card, six lines, a trigram, a stick, two moon blocks and your stars.
-          drawn anew each time. take them as company more than counsel: asking
-          is the point.
-        </p>
-      </header>
+      <PageHeader
+        label="divination ✦"
+        title="six quiet questions"
+        intro="a card, six lines, a trigram, a stick, two moon blocks and your stars. drawn anew each time. take them as company more than counsel: asking is the point."
+        drawing={<CrystalBall />}
+      />
 
       <Divination />
 

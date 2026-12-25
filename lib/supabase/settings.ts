@@ -71,6 +71,10 @@ export async function getGridSort(library: SortableLibrary): Promise<GridSortMod
   return isGridSortMode(value) ? value : "uploaded";
 }
 
+/** The admin's own order of a library's albums: their ids. Albums that
+ *  aren't in it come after the others, by name. */
+export const albumOrderKey = (library: SortableLibrary) => `${library}_album_order`;
+
 /** When the admin last made a backup (/admin/backup). */
 export const LAST_BACKUP = "last_backup";
 export async function getLastBackup(): Promise<Date | null> {

@@ -12,6 +12,8 @@ import { listPins, type Pin } from "@/lib/supabase/pins";
 import { listPets, type Pet } from "@/lib/supabase/pets";
 import { formatDate, type PostMeta } from "@/content/blog/posts";
 import { searchablePosts } from "@/lib/supabase/posts";
+import { PageHeader } from "../components/PageHeader";
+import { Magnifier } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "search · my world",
@@ -77,11 +79,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">search ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          find a memory
-        </h1>
+      <PageHeader label="search ✦" title="find a memory" drawing={<Magnifier />}>
         <form action="/search" className="mt-4 flex gap-2 max-w-xl" role="search">
           <input
             name="q"
@@ -110,11 +108,11 @@ export default async function SearchPage(props: PageProps<"/search">) {
             meals, pin notes and pets.
           </p>
         )}
-      </header>
+      </PageHeader>
 
       {albums.length > 0 ? (
         <Group title="albums" count={albums.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {albums.slice(0, MAX_PER_GROUP).map((a) => {
               const [base, what] = a.kind === "photos" ? ["/photos/album", "photo"] : ["/astronomy/album", "astrophoto"];
               return (
@@ -153,7 +151,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
       {blog.length > 0 ? (
         <Group title="blog" count={blog.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {blog.map((p) => (
               <li key={p.slug}>
                 <Row href={`/blog/${p.slug}`} title={p.title} meta={`${formatDate(p.date)} · ${p.readMinutes} min read`} body={p.excerpt} />
@@ -165,7 +163,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
       {astro.length > 0 ? (
         <Group title="astrophotos" count={astro.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {astro.slice(0, MAX_PER_GROUP).map((a) => (
               <li key={a.id}>
                 <Row href={`/astronomy/photo/${a.id}`} title={a.object_name || "untitled"} meta={[a.telescope, a.camera].filter(Boolean).join(" · ")} body={a.caption} thumb={a.rendered_url || a.image_url} />
@@ -177,7 +175,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
       {meals.length > 0 ? (
         <Group title="meals" count={meals.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {meals.slice(0, MAX_PER_GROUP).map((x) => (
               <li key={x.id}>
                 <Row href={`/meals?id=${encodeURIComponent(x.id)}`} title={x.name} meta={[x.cuisine, x.time_minutes ? `${x.time_minutes} min` : null, x.restaurant_name].filter(Boolean).join(" · ")} body={x.tagline} thumb={x.image_url} />
@@ -189,7 +187,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
       {pins.length > 0 ? (
         <Group title="pins" count={pins.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {pins.slice(0, MAX_PER_GROUP).map((p) => (
               <li key={p.id}>
                 <Row href={`/explore?pin=${encodeURIComponent(p.id)}`} title={p.note.length > 80 ? p.note.slice(0, 80) + "…" : p.note} meta={`${p.body} · ${p.type}`} />
@@ -201,7 +199,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
 
       {pets.length > 0 ? (
         <Group title="pets" count={pets.length}>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 md:grid-cols-2">
             {pets.map((p) => (
               <li key={p.id}>
                 <Row href={p.album_id ? `/pets/${p.id}` : "/pets"} title={p.name} meta={p.breed ?? ""} body={p.notes ?? ""} thumb={p.image_url} />

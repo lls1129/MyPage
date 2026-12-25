@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { WeatherIcon } from "./components/home/WeatherIcon";
 
 export default function ErrorPage({
   error,
@@ -21,10 +22,10 @@ export default function ErrorPage({
   }, [error]);
   return (
     <div className="mx-auto w-full max-w-[640px] px-5 py-20 flex flex-col items-center text-center gap-5">
-      <p aria-hidden className="text-5xl">🌧</p>
+      <WeatherIcon kind="rain" day size={112} />
       <h1 className="font-script text-pink-600 text-[40px] leading-none">a little cloud got in the way</h1>
       <p className="text-ink/75">
-        something went wrong loading this page. it&apos;s usually a passing hiccup — try again in a moment.
+        something went wrong loading this page. it usually passes: try again in a moment.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <button

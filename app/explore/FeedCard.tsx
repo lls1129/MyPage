@@ -82,11 +82,11 @@ export function FeedCard({
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-ink/85 mt-1">
           <li>
             <span className="text-amber-600 font-semibold">sunset</span>{" "}
-            <span className="font-mono">{feed.sunset}</span>
+            <span className="tabular-nums">{feed.sunset}</span>
           </li>
           <li>
             <span className="text-amber-600 font-semibold">sunrise</span>{" "}
-            <span className="font-mono">{feed.sunrise}</span>
+            <span className="tabular-nums">{feed.sunrise}</span>
           </li>
           <li>
             <span className="text-amber-600 font-semibold">moon</span>{" "}

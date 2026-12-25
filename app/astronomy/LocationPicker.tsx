@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { placeTitle, type Location } from "@/lib/astronomy/location";
 import { BORTLE, SKY_STORAGE_KEY } from "@/lib/astronomy/bortle";
 import type { SkyBrightness } from "@/lib/astronomy/sky-brightness";
+import { Icon } from "../components/Icon";
 
 type GeocodeHit = {
   id: number;
@@ -179,7 +180,7 @@ export function LocationPicker({
     <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-5 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 justify-between">
         <p className="text-sm font-semibold text-pink-800">
-          📍 {placeTitle(current.name)}
+          <Icon name="place" /> {placeTitle(current.name)}
           <span className="text-xs text-lavender-600 font-medium ml-2 whitespace-nowrap">
             {current.lat.toFixed(2)}°, {current.lon.toFixed(2).replace("-", "−")}°
           </span>

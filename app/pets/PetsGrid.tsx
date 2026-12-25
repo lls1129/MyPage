@@ -31,11 +31,14 @@ export function PetsGrid({
   pets,
   isAdmin,
   deletedCount = 0,
+  nobody,
 }: {
   pets: Pet[];
   isAdmin: boolean;
   /** Admin: how many are waiting in "recently deleted". */
   deletedCount?: number;
+  /** The drawing for when there are none. */
+  nobody: React.ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -87,11 +90,11 @@ export function PetsGrid({
       ) : null}
 
       {pets.length === 0 && !addingOpen ? (
-        <p className="text-sm text-lavender-600 text-center mt-4">
-          {isAdmin
-            ? "no pets yet ♡ tap + add a pet to get started."
-            : "no pets to show yet ♡"}
-        </p>
+        <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-8 text-center">
+          <div className="w-[220px]">{nobody}</div>
+          <p className="font-script text-2xl text-pink-600">nobody here yet</p>
+          <p className="text-sm text-ink/75">{isAdmin ? "tap “+ add a pet” and introduce the first one." : "they’re probably asleep somewhere warm."}</p>
+        </div>
       ) : null}
 
       <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

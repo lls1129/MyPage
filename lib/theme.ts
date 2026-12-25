@@ -6,6 +6,8 @@
 // html[data-theme=…]); fonts by swapping the font family of the script /
 // body text; effects are a decorative canvas layer (EffectsLayer).
 
+import type { IconName } from "@/app/components/Icon";
+
 export type ThemeId = "blossom" | "lilac" | "matcha" | "peach" | "paper" | "midnight";
 export type ScriptFontId = "caveat" | "dancing" | "shadows";
 export type BodyFontId = "quicksand" | "nunito" | "lora";
@@ -50,12 +52,12 @@ export const BODY_FONTS: { id: BodyFontId; label: string; cssVar: string }[] = [
   { id: "lora", label: "lora (serif)", cssVar: "--font-lora" },
 ];
 
-export const EFFECTS: { id: EffectId; label: string; glyph: string }[] = [
+export const EFFECTS: { id: EffectId; label: string; glyph?: string; icon?: IconName }[] = [
   { id: "none", label: "none", glyph: "○" },
-  { id: "seasonal", label: "seasonal", glyph: "🗓" },
-  { id: "petals", label: "petals", glyph: "🌸" },
-  { id: "snow", label: "snow", glyph: "❄" },
-  { id: "leaves", label: "leaves", glyph: "🍂" },
+  { id: "seasonal", label: "seasonal", icon: "calendar" },
+  { id: "petals", label: "petals", glyph: "✿" },
+  { id: "snow", label: "snow", icon: "snow" },
+  { id: "leaves", label: "leaves", icon: "leaf" },
   { id: "fireflies", label: "fireflies", glyph: "✦" },
   { id: "hearts", label: "hearts", glyph: "♡" },
 ];

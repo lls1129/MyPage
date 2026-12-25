@@ -68,7 +68,7 @@ export default async function AstrophotoDetailPage(
     return (
       <PageShell>
         <section className="max-w-[640px] mx-auto w-full mt-6">
-          <p className="font-mono text-sm text-pink-600">{result.message}</p>
+          <p className="tabular-nums text-sm text-pink-600">{result.message}</p>
         </section>
       </PageShell>
     );
@@ -140,7 +140,7 @@ export default async function AstrophotoDetailPage(
                     <dt className="text-[11px] uppercase tracking-wider text-lavender-600 font-semibold">
                       {f.label}
                     </dt>
-                    <dd className="text-ink/90 font-mono text-[13px] break-words">
+                    <dd className="text-ink/90 tabular-nums text-[13px] break-words">
                       {photo[f.key] as string}
                     </dd>
                   </div>

@@ -45,6 +45,7 @@ import {
 } from "../cover-overlays";
 import { ComposerStage, type Tool } from "./ComposerStage";
 import { FramedPicture } from "./FramedPicture";
+import { Icon } from "../Icon";
 
 // ---- draft model -----------------------------------------------------------
 
@@ -435,7 +436,7 @@ export function Composer({
           }}
         />
         <ToolPill
-          label="🩹 erase"
+          label={<><Icon name="plaster" /> erase</>}
           active={tool === "erase"}
           onClick={() => {
             setTool(tool === "erase" ? "select" : "erase");
@@ -728,7 +729,7 @@ export function Composer({
         <div className="flex items-center gap-2 flex-wrap border-t border-pink-100 pt-3">
           <StatusText status={status} dirty={dirty} />
           <span className="flex-1" />
-          <ToolPill label={showHistory ? "hide history" : "🕘 history"} active={showHistory} onClick={() => setShowHistory((v) => !v)} />
+          <ToolPill label={showHistory ? "hide history" : <><Icon name="history" /> history</>} active={showHistory} onClick={() => setShowHistory((v) => !v)} />
           <ToolPill label="discard" disabled={!dirty || busy} onClick={discard} />
           {!isAlbum ? (
             <ToolPill
@@ -890,7 +891,7 @@ function ToolPill({
   small,
   onClick,
 }: {
-  label: string;
+  label: React.ReactNode;
   active?: boolean;
   disabled?: boolean;
   small?: boolean;
@@ -1061,7 +1062,7 @@ function SliderRow({
     <label className="flex items-center gap-2 text-[11px]">
       <span className="font-semibold text-ink/70 w-12 shrink-0">{label}</span>
       <input type="range" value={value} min={min} max={max} step={step} onChange={(e) => onChange(parseFloat(e.target.value))} className="flex-1 accent-pink-400" />
-      <span className="font-mono text-ink/65 w-12 text-right">{format(value)}</span>
+      <span className="tabular-nums text-ink/65 w-12 text-right">{format(value)}</span>
     </label>
   );
 }

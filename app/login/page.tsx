@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/PageShell";
 import { requestOtp, verifyOtp } from "./actions";
+import { HeartKey } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "login · my world",
@@ -18,9 +19,12 @@ export default async function LoginPage(props: PageProps<"/login">) {
     <PageShell>
       <section className="max-w-[440px] mx-auto w-full mt-8">
         <header className="text-center">
+          <div className="mx-auto mb-3 w-[150px]">
+            <HeartKey />
+          </div>
           <p className="label text-lavender-600">admin only ✦</p>
           <h1 className="font-script text-pink-600 text-[44px] md:text-[52px] leading-none mt-2">
-            let me in ✿
+            let me in
           </h1>
           <p className="text-sm text-ink/80 mt-3">
             {stage === "verify"

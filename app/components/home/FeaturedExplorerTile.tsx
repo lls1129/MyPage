@@ -17,7 +17,7 @@ export function FeaturedExplorerTile() {
   return (
     <Link
       href="/explore"
-      className="theme-keep group lift relative col-span-1 row-span-2 block aspect-[4/3] overflow-hidden rounded-lg border-2 border-white bg-[radial-gradient(ellipse_at_72%_40%,#2B2468_0%,#1A1740_50%,#0F0D2E_100%)] text-cream shadow-soft md:col-span-2 md:row-span-2 md:aspect-auto"
+      className="theme-keep night group lift relative col-span-1 row-span-2 block aspect-[4/3] overflow-hidden rounded-lg border-2 border-[color:var(--mw-surface,#fff)] bg-[radial-gradient(ellipse_at_72%_40%,#2B2468_0%,#1A1740_50%,#0F0D2E_100%)] text-cream shadow-soft md:col-span-2 md:row-span-2 md:aspect-auto"
     >
       <span aria-hidden className="absolute inset-0">
         {STARS.map((s, i) => (

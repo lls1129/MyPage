@@ -195,6 +195,10 @@ async function pictures({ site, check, tab, db, backend }) {
   const v = await tab();
   await v.goto(`${site}/blog/with-pictures`);
   check("visitors see the pictures", await v.until("[...document.querySelectorAll('#post-body img')].filter(i=>i.complete&&i.naturalWidth>0).length===2"));
+  const list = await tab({ height: 1000 });
+  await list.goto(`${site}/blog`);
+  check("the list shows the first one next to the post", await list.until("[...document.querySelectorAll('a[href=\"/blog/with-pictures\"] img')].some(i=>i.complete&&i.naturalWidth>0)"));
+  await shot(list, "blog-list");
   const shared = await previewOf(`${site}/blog/with-pictures`);
   check("a shared link shows the first one", !!urls[0] && shared.picture === urls[0], shared.picture);
   check("with their size, so the page doesn't jump", (await v.evaluate("document.querySelector('#post-body img').getAttribute('width')+'x'+document.querySelector('#post-body img').getAttribute('height')")) === "2400x1600");

@@ -6,6 +6,7 @@ import { changeTags } from "@/lib/tags";
 import { useClearDeletedNotice } from "./DeletedNotice";
 import { GlobeTool } from "./GlobeTool";
 import { TagChipInput, TagSuggestions } from "./TagInput";
+import { Icon } from "./Icon";
 
 export type TagTools = {
   /** Every tag used on the site, to pick from. */
@@ -123,7 +124,7 @@ export function SelectionBar({
         </div>
         <div className="sm:relative max-sm:order-1">
           <BarBtn onClick={() => toggle("date")} disabled={busy} active={open === "date"}>
-            <span className="max-sm:hidden">📅 </span>date…
+            <Icon name="calendar" className="mr-1 max-sm:hidden" />date…
           </BarBtn>
           {open === "date" ? (
             <div className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[220px] rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2">
@@ -224,7 +225,7 @@ export function SelectionBar({
         ) : null}
         <div className="sm:relative max-sm:order-1">
           <BarBtn onClick={() => toggle("globe")} disabled={busy} active={open === "globe"}>
-            <span className="max-sm:hidden">🌍 </span>globe…
+            <Icon name="earth" className="mr-1 max-sm:hidden" />globe…
           </BarBtn>
           {open === "globe" ? (
             // It hangs above the bar, so if it grew, everything in it would

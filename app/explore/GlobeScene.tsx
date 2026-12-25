@@ -24,6 +24,7 @@ import { Rig } from "./globe/Rig";
 import { Companion, Sky, starsOver, toward } from "./globe/Sky";
 import { Stage } from "./globe/stage";
 import { VIEW_ANGLE, ease, focal, middleOf, unit } from "./globe/view";
+import { Icon } from "../components/Icon";
 
 export type GlobePin = { pin: Pin; selected: boolean; isDraft: boolean; thumbUrl: string | null };
 
@@ -247,7 +248,7 @@ function Buttons({ aside, whole, zoom, daylight, onDaylight }: { aside: boolean;
     // On a phone an open window needs their place.
     <div className={"absolute bottom-3 right-3 z-[90] flex flex-col gap-1.5 transition-opacity " + (aside ? "max-sm:pointer-events-none max-sm:opacity-0" : "")}>
       <button type="button" className={look} onClick={onDaylight} aria-pressed={daylight} title={daylight ? "daylight everywhere · tap for day and night as they are now" : "day and night as they are now · tap for daylight everywhere"} aria-label="daylight everywhere">
-        {daylight ? "☀" : "☾"}
+        <Icon name={daylight ? "sun" : "moon"} />
       </button>
       <button type="button" className={look} onClick={whole} title="the whole globe" aria-label="the whole globe">
         ◎

@@ -13,6 +13,7 @@ import { finishedOf } from "@/lib/compose/finished";
 import { photoEditsFromRow } from "@/lib/compose/spec";
 import { useFavorites } from "@/lib/favorites";
 import { optimizedSrc } from "@/lib/image-url";
+import { Icon } from "../components/Icon";
 
 const PRIMARY =
   "lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-pink-200 text-white shadow-soft hover:bg-pink-400 disabled:opacity-60";
@@ -60,7 +61,7 @@ export function PhotoDemo({ photos, albums }: { photos: Photo[]; albums: Album[]
         </button>
         {/* Plain <a>: /photos/random is a redirect, not a page. */}
         <a href="/photos/random" className={SECONDARY}>
-          <span aria-hidden>🎲</span> surprise me
+          <Icon name="dice" /> surprise me
         </a>
         <Link href="/photos/favorites" className={SECONDARY} data-testid="tour-favs">
           <span aria-hidden>♡</span> my favourites · {favs.length}

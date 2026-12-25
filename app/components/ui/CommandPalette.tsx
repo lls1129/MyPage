@@ -9,8 +9,9 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { EFFECTS, THEMES } from "@/lib/theme";
 import { applyStyle } from "@/lib/theme-client";
+import { Icon } from "../Icon";
 
-type Cmd = { id: string; label: string; hint: string; glyph: string; run: () => void; keywords?: string };
+type Cmd = { id: string; label: string; hint: string; glyph: React.ReactNode; run: () => void; keywords?: string };
 
 function typingInField(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -65,7 +66,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       setOpen(false);
       router.push(href);
     };
-    const pages: Cmd[] = [
+    const pages: Cmd[] = ([
       ["/", "home", "✿"],
       ["/photos", "photos", "❀"],
       ["/astronomy", "astronomy · tonight's sky", "✦"],
@@ -73,9 +74,9 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       ["/divination", "divination", "☯"],
       ["/bio", "bio", "♡"],
       ["/blog", "blog", "✎"],
-      ["/meals", "meals · what to eat?", "🍜"],
-      ["/pets", "pets", "🐾"],
-    ].map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
+      ["/meals", "meals · what to eat?", <Icon key="i" name="bowl" />],
+      ["/pets", "pets", <Icon key="i" name="paw" />],
+    ] as [string, string, React.ReactNode][]).map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
     if (showNew) {
       pages.splice(1, 0, {
         id: "go:/whats-new",
@@ -98,7 +99,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       {
         id: "random",
         label: "surprise me — a random photo",
-        glyph: "🎲",
+        glyph: <Icon name="dice" />,
         hint: "photo",
         keywords: "random shuffle",
         run: () => {
@@ -121,7 +122,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
     const effects: Cmd[] = EFFECTS.map((e) => ({
       id: "fx:" + e.id,
       label: `ambience: ${e.label}`,
-      glyph: e.glyph,
+      glyph: e.icon ? <Icon name={e.icon} /> : e.glyph,
       hint: "style",
       keywords: "effect animation",
       run: () => {

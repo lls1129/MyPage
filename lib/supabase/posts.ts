@@ -5,7 +5,7 @@
 import "server-only";
 import { cache } from "react";
 import { posts as FILES, type PostMeta } from "@/content/blog/posts";
-import { byDate, type Post, type PostWithBody } from "@/lib/blog";
+import { byDate, picturesIn, type Post, type PostWithBody } from "@/lib/blog";
 import { createAdminClient, isAdminConfigured } from "./admin";
 import { readSupabaseEnv } from "./env";
 import { isMissingTable } from "./missing";
@@ -63,6 +63,23 @@ export const listPosts = cache(async (drafts = false): Promise<Post[] | null> =>
     return null;
   }
 });
+
+/** The first picture in each post on a page of the list, by the post's id.
+ *  (Asked for by its place in the list, so that it can go out together with
+ *  `listPosts`.) */
+export async function firstPictures(from: number, count: number, tag: string | null, drafts = false): Promise<Map<string, string>> {
+  if (!readSupabaseEnv().configured) return new Map();
+  try {
+    const all = (await client(drafts)).from("blog_posts").select("id,body").is("removed_at", null);
+    const { data } = await (tag ? all.contains("tags", [tag]) : all)
+      .order("posted_on", { ascending: false, nullsFirst: true })
+      .order("created_at", { ascending: false })
+      .range(from, from + count - 1);
+    return new Map((data ?? []).map((r): [string, string] => [r.id, picturesIn(r.body)[0]]).filter(([, url]) => url));
+  } catch {
+    return new Map();
+  }
+}
 
 /** Posts with their text, for the site's search. */
 export async function searchablePosts(): Promise<PostWithBody[]> {

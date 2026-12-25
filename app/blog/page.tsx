@@ -3,7 +3,11 @@ import Link from "next/link";
 import { PageShell } from "../components/PageShell";
 import { formatDate } from "@/content/blog/posts";
 import { getCurrentAdmin } from "@/lib/supabase/server";
-import { canWritePosts, listPosts } from "@/lib/supabase/posts";
+import { canWritePosts, firstPictures, listPosts } from "@/lib/supabase/posts";
+import { optimizedSrc } from "@/lib/image-url";
+import type { Post } from "@/lib/blog";
+import { PageHeader } from "../components/PageHeader";
+import { Notebook } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "blog · my world",
@@ -29,29 +33,23 @@ export default async function BlogIndex({
 }) {
   const sp = await searchParams;
   const isAdmin = Boolean(await getCurrentAdmin());
-  const [loaded, canWrite] = await Promise.all([listPosts(isAdmin), isAdmin ? canWritePosts() : false]);
+  const requested = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const [loaded, canWrite, pictures] = await Promise.all([
+    listPosts(isAdmin),
+    isAdmin ? canWritePosts() : false,
+    firstPictures((requested - 1) * PAGE_SIZE, PAGE_SIZE, sp.tag || null, isAdmin),
+  ]);
   const posts = loaded ?? [];
   const allTags = Array.from(new Set(posts.flatMap((p) => p.tags))).sort();
   const tag = sp.tag && allTags.includes(sp.tag) ? sp.tag : null;
   const matching = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
-  const requested = Number.parseInt(sp.page ?? "1", 10);
-  const page = Number.isFinite(requested)
-    ? Math.min(Math.max(requested, 1), pageCount)
-    : 1;
+  const page = Math.min(requested, pageCount);
   const sorted = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">writing ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          the blog
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          short notes, mostly about staying soft, looking up, and small
-          well-fed days.
-        </p>
+      <PageHeader label="writing ✦" title="the blog" intro="short notes, mostly about staying soft, looking up, and small well-fed days." drawing={<Notebook />}>
         <a
           href="/blog/rss.xml"
           className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:text-amber-800"
@@ -74,10 +72,10 @@ export default async function BlogIndex({
             </Link>
           </div>
         ) : null}
-      </header>
+      </PageHeader>
 
       {allTags.length > 1 ? (
-        <nav aria-label="filter by tag" className="flex flex-wrap gap-2 mt-4">
+        <nav aria-label="filter by tag" className="flex flex-wrap gap-2">
           {[null, ...allTags].map((t) => {
             const active = t === tag;
             return (
@@ -100,45 +98,14 @@ export default async function BlogIndex({
       ) : null}
 
       {posts.length === 0 ? (
-        <p className="mt-6 text-sm text-ink/75">
-          {loaded ? "nothing here yet ✿" : "the posts couldn’t be loaded just now — please try again in a moment."}
+        <p className="text-sm text-ink/75">
+          {loaded ? "nothing written yet. the first page is always the hardest ✿" : "the posts couldn’t be loaded just now. please try again in a moment."}
         </p>
       ) : null}
 
-      <ul className="flex flex-col gap-4 mt-4">
-        {sorted.map((post) => (
-          <li key={post.slug}>
-            <Link
-              href={`/blog/${post.slug}`}
-              className="lift block rounded-lg bg-white border border-pink-100 shadow-soft p-6 hover:border-pink-200"
-            >
-              <div className="flex items-baseline justify-between gap-4 flex-wrap">
-                <h2 className="font-serif text-pink-800 text-xl leading-snug">
-                  {post.title || "untitled"}
-                </h2>
-                <span className="text-xs text-lavender-600 font-semibold whitespace-nowrap">
-                  {post.published ? null : (
-                    <span className="rounded-pill bg-amber-100 text-amber-900 px-2 py-[2px] mr-1.5">draft</span>
-                  )}
-                  {post.date ? `${formatDate(post.date)} · ` : ""}
-                  {post.readMinutes} min read
-                </span>
-              </div>
-              <p className="font-serif text-ink/85 text-[15px] leading-[1.7] mt-2">
-                {post.excerpt}
-              </p>
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                {post.tags.map((t) => (
-                  <span
-                    key={t}
-                    className="text-[11px] text-pink-800 bg-pink-50 border border-pink-100 rounded-pill px-2 py-[2px] font-semibold"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </Link>
-          </li>
+      <ul className="flex flex-col gap-5">
+        {sorted.map((post, i) => (
+          <PostCard key={post.slug} post={post} picture={pictures.get(post.id ?? "")} newest={page === 1 && !tag && i === 0} last={i === sorted.length - 1} />
         ))}
       </ul>
 
@@ -173,5 +140,49 @@ export default async function BlogIndex({
         </nav>
       ) : null}
     </PageShell>
+  );
+}
+
+/** "2026-05-04" → 4 and "may 2026" */
+function dayOf(date: string): { day: number; month: string } | null {
+  const at = new Date(`${date}T12:00:00Z`);
+  if (!date || Number.isNaN(at.getTime())) return null;
+  return { day: at.getUTCDate(), month: at.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).toLowerCase() };
+}
+
+function PostCard({ post, picture, newest, last }: { post: Post; picture?: string; newest: boolean; last: boolean }) {
+  const date = dayOf(post.date);
+  return (
+    <li className="grid gap-x-6 sm:grid-cols-[76px_minmax(0,1fr)]">
+      {/* The day it's from, on a line that runs down to the next one. */}
+      <div aria-hidden className="hidden flex-col items-center pt-5 text-center sm:flex">
+        <span className="font-script text-[38px] leading-none text-pink-600">{date?.day ?? "✎"}</span>
+        <span className="mt-1 text-[11px] font-semibold text-lavender-600">{date?.month ?? "no date yet"}</span>
+        {last ? null : <span className="mt-3 -mb-5 flex-1 border-l-2 border-dotted border-pink-200" />}
+      </div>
+      <Link href={`/blog/${post.slug}`} className="group lift flex flex-col overflow-hidden rounded-lg border border-pink-100 bg-white shadow-soft hover:border-pink-200 sm:flex-row">
+        <div className="min-w-0 flex-1 p-6 sm:p-7">
+          <h2 className={"font-serif leading-snug text-pink-800 " + (newest ? "text-2xl" : "text-xl")}>{post.title || "untitled"}</h2>
+          <p className="mt-1 text-xs font-semibold text-lavender-600">
+            {post.published ? null : <span className="mr-1.5 rounded-pill bg-amber-100 px-2 py-[2px] text-amber-900">draft</span>}
+            {post.date ? `${formatDate(post.date)} · ` : ""}
+            {post.readMinutes} min read
+          </p>
+          <p className="mt-3 font-serif text-[15px] leading-[1.7] text-ink/85">{post.excerpt}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {post.tags.map((t) => (
+              <span key={t} className="rounded-pill border border-pink-100 bg-pink-50 px-2 py-[2px] text-[11px] font-semibold text-pink-800">
+                {t}
+              </span>
+            ))}
+            <span className="ml-auto text-sm font-semibold text-pink-600 group-hover:text-pink-800">read it →</span>
+          </div>
+        </div>
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={optimizedSrc(picture, 640)} alt="" loading="lazy" className="order-first h-48 w-full object-cover sm:order-last sm:h-auto sm:max-h-[300px] sm:w-[240px] sm:border-l sm:border-pink-100" />
+        ) : null}
+      </Link>
+    </li>
   );
 }

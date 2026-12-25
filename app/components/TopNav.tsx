@@ -109,7 +109,7 @@ export function TopNav({
   }, [showNew, admin]);
   const mask =
     fade.left || fade.right
-      ? `linear-gradient(to right, transparent 0, #000 ${fade.left ? 28 : 0}px, #000 calc(100% - ${fade.right ? 28 : 0}px), transparent 100%)`
+      ? `linear-gradient(to right, transparent 0, #000 ${fade.left ? 48 : 0}px, #000 calc(100% - ${fade.right ? 40 : 0}px), transparent 100%)`
       : undefined;
 
   return (
@@ -130,7 +130,8 @@ export function TopNav({
             their natural width. Scrollbar hidden — drag/trackpad to scroll. */}
         <ul
           ref={listRef}
-          className="hidden md:flex items-center gap-2 flex-1 min-w-0 overflow-x-auto no-scrollbar"
+          // (The padding is there so that shadows aren't cut off.)
+          className="hidden md:flex items-center gap-2 flex-1 min-w-0 -my-6 -ml-5 -mr-3 py-6 pl-5 pr-3 overflow-x-auto no-scrollbar"
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         >
           {items.map((item) => {

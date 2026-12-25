@@ -344,6 +344,13 @@ html[data-theme="midnight"] :is([class*="bg-white/"], [class*="bg-cream/"]):not(
 html[data-theme="midnight"] :is(.border-white, [class*="border-white/"]):not(.theme-keep, .theme-keep *) {
   border-color: var(--color-pink-100);
 }
+/* Panels that are navy in every theme (`.night`): their light accents stay
+   light. */
+html[data-theme="midnight"] .night {
+  --color-pink-200: #ED93B1;
+  --color-lavender-200: #AFA9EC;
+  --color-amber-100: #FAC775;
+}
 /* Navy text was written for light cards; on dark cards it becomes ink. */
 html[data-theme="midnight"] :is(.text-skynavy-900, .text-skynavy-700, .text-skynavy-500):not(.theme-keep, .theme-keep *) {
   color: var(--color-ink);

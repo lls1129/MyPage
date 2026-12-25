@@ -19,11 +19,11 @@ async function globe({ site, tab, check, shot }) {
   check("the Moon's map isn't, yet, and nothing that is only for looking closely", !pictures(p).some((f) => /moon|4k|8k|borders/.test(f)), pictures(p));
   check("the Earth is drawn", await eventually(async () => (await brightness(p)) > 55), await brightness(p));
   await shot(p, "earth");
-  await p.click(byText("🌙 moon", "button"));
+  await p.click("[...document.querySelectorAll('button')].find(b=>/^ ?moon/.test(b.textContent))");
   check("switching to the Moon fetches its map", await eventually(() => pictures(p).includes("moon-2k.webp")), pictures(p));
   check("the Moon is drawn", await eventually(async () => (await brightness(p)) > 80), await brightness(p));
   await shot(p, "moon");
-  await p.click(byText("🌍 earth", "button"));
+  await p.click("[...document.querySelectorAll('button')].find(b=>/^ ?earth/.test(b.textContent))");
   await sleep(300);
   check("back on Earth nothing is fetched again", pictures(p).length === new Set(pictures(p)).size, pictures(p));
   check("browsers keep the maps for a year", /max-age=31536000, immutable/.test((await fetch(`${site}/globe/1/earth-day-2k.webp`)).headers.get("cache-control")));

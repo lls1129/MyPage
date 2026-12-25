@@ -80,14 +80,14 @@ async function dates(ctx) {
     for (const id of two) await p.click(`${tile(id)}.querySelector('button')`);
   };
   await pick();
-  await p.click(byText("📅 date"));
+  await p.click(byText("date…"));
   await p.choose("document.querySelector('#selection-date')", "2023-02-28");
   await p.click(byText("set for all 2"));
   const both = async (want) => (await Promise.all(two.map((id) => row("photo", id)))).every((r) => (r.taken_at?.toISOString() ?? null) === want);
   check("several photos get a date at once", await eventually(() => both("2023-02-28T12:00:00.000Z")));
   await p.until(`!!${byText("☐ select")}`);
   await pick();
-  await p.click(byText("📅 date"));
+  await p.click(byText("date…"));
   await p.click(byText("no date"));
   check("and lose it again", await eventually(() => both(null)));
 
@@ -349,7 +349,7 @@ async function copies(ctx) {
   check("“save as a copy” puts the changes in a new photo", saved?.rotation === 90 && saved.flipped, saved);
   check("and not in this one", (await row("photo", second)).rotation === 0);
   check("the editor says so", await p.until("document.querySelector('[data-testid=composer]').textContent.includes('saved as a new photo')", 20000));
-  await p.click(byText("🕘 history", "form button"));
+  await p.click(byText("history", "form button"));
   await p.until("document.querySelectorAll('[data-testid=composer-history] img').length>=1");
   await p.click("[...document.querySelectorAll('[data-testid=composer-history] button')].filter(b=>b.textContent.includes('⧉ copy')).at(-1)");
   const old = await eventually(async () => (await versions("photo", url)).find((r) => r.id !== second && r.id !== saved.id), 20000);
@@ -362,6 +362,8 @@ async function copies(ctx) {
   const twin = await eventually(async () => (await versions("photo", shared.image_url)).find((r) => r.id !== shared.id));
   await db.query("update photos set removed_at = now() where id = $1", [shared.id]);
   await p.goto(`${site}/admin/deleted`);
+  // (The list is loaded again when pictures have been finished in the background.)
+  await p.until("!document.body.textContent.includes('updating pictures')", 20000);
   await p.click(`[...document.querySelector('[data-deleted-id="${shared.id}"]').querySelectorAll('button')].find(b=>b.textContent.includes('forever'))`);
   check("deleting one version for good keeps the file for the other", (await eventually(async () => !(await row("photo", shared.id)))) && fileExists(twin.image_url));
   await db.query("update photos set removed_at = now() where id = $1", [twin.id]);

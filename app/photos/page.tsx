@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -11,8 +12,11 @@ import { photoPreview } from "@/lib/preview";
 import { countTags } from "@/lib/tags";
 import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "./PhotoGrid";
-import { AlbumCardGrid } from "../components/AlbumCardGrid";
+import { AlbumShelf } from "../components/AlbumShelf";
 import { AlbumAdmin } from "./AlbumAdmin";
+import { PageHeader } from "../components/PageHeader";
+import { Prints, SleepingCat } from "../components/drawings";
+import { Icon } from "../components/Icon";
 
 // Don't cache — we want fresh photo lists when admin adds/removes.
 export const dynamic = "force-dynamic";
@@ -63,33 +67,27 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
 
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">photos ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          little moments
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          a slow album. tap any photo to open it · arrow keys to walk through · ▶ for a slideshow.
-        </p>
+      <PageHeader label="photos ✦" title="little moments" intro="a slow album. tap any photo to open it, use the arrow keys to walk through, or ▶ for a slideshow." drawing={<Prints />}>
+        <div className="mt-4 flex flex-wrap gap-2">
         {/* Plain <a>: /photos/random is a redirect route handler. */}
         <a
           href="/photos/random"
-          className="lift mt-4 inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+          className="lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
         >
-          <span aria-hidden>🎲</span> surprise me
+          <Icon name="dice" /> surprise me
         </a>
         <a
           href="/photos/favorites"
-          className="lift mt-4 ml-2 inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
+          className="lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
         >
           <span aria-hidden>♡</span> my favourites
         </a>
-      </header>
+        </div>
+      </PageHeader>
 
       {albumsWithCovers.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <p className="label text-lavender-600">albums</p>
-          <AlbumCardGrid albums={albumsWithCovers} basePath="/photos/album" />
+          <AlbumShelf library="photos" albums={albumsWithCovers} canArrange={isAdmin} />
         </section>
       ) : null}
 
@@ -116,14 +114,18 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
       result.photos.length === 0 &&
       albumsWithCovers.length === 0 ? (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">
-          <p className="font-script text-pink-600 text-3xl">no photos yet ✿</p>
-          <p className="text-sm text-ink/80 mt-3">
-            run the seed file (
-            <code className="font-mono bg-pink-50 px-1.5 rounded text-xs">
-              supabase/seed_photos.sql
-            </code>
-            ) in your Supabase SQL editor to drop in a few placeholders, or wait
-            for the upload milestone.
+          <div className="mx-auto w-[200px]">
+            <SleepingCat />
+          </div>
+          <p className="font-script text-pink-600 text-3xl mt-2">no photos yet</p>
+          <p className="text-sm text-ink/80 mt-2">
+            {isAdmin ? (
+              <Link href="/admin/photos/upload" className="font-semibold text-pink-600 hover:text-pink-800">
+                upload the first one →
+              </Link>
+            ) : (
+              "the first ones are on their way."
+            )}
           </p>
         </div>
       ) : null}
@@ -137,7 +139,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
           <p className="text-sm text-ink/80 mt-3">
             open Supabase Dashboard → <strong>SQL Editor</strong>, paste the
             contents of{" "}
-            <code className="font-mono bg-pink-50 px-1.5 rounded text-xs">
+            <code className="tabular-nums bg-pink-50 px-1.5 rounded text-xs">
               supabase/migrations/0001_photos.sql
             </code>
             , click <strong>Run</strong>. Then refresh this page.
@@ -151,9 +153,9 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
             supabase isn&apos;t configured yet
           </p>
           <p className="text-sm text-ink/80 mt-3">
-            set <code className="font-mono bg-pink-50 px-1.5 rounded text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
+            set <code className="tabular-nums bg-pink-50 px-1.5 rounded text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
             and{" "}
-            <code className="font-mono bg-pink-50 px-1.5 rounded text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{" "}
+            <code className="tabular-nums bg-pink-50 px-1.5 rounded text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{" "}
             in your environment to load this page.
           </p>
         </div>
@@ -162,7 +164,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
       {result.kind === "error" ? (
         <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8">
           <p className="label text-lavender-600">error ✦</p>
-          <p className="text-sm text-ink/80 mt-3 font-mono">{result.message}</p>
+          <p className="text-sm text-ink/80 mt-3 tabular-nums">{result.message}</p>
         </div>
       ) : null}
     </PageShell>

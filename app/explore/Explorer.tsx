@@ -31,6 +31,7 @@ import { PinPanel } from "./PinPanel";
 import type { GlobePin } from "./GlobeScene";
 import { FlatMap } from "./FlatMap";
 import { latLonOf, pinPositionAt, positionOf, type PinPosition } from "@/lib/pin-position";
+import { Icon } from "../components/Icon";
 
 // Only for the admin, so visitors don't have to download it.
 const PhotoPicker = dynamic(() => import("../components/PhotoPicker").then((m) => m.PhotoPicker));
@@ -549,10 +550,10 @@ export function Explorer({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <BodyButton active={body === "earth"} count={counts.earth} onClick={() => handleSwitchBody("earth")}>
-          🌍 earth
+          <Icon name="earth" /> earth
         </BodyButton>
         <BodyButton active={body === "moon"} count={counts.moon} onClick={() => handleSwitchBody("moon")}>
-          🌙 moon
+          <Icon name="moon" /> moon
         </BodyButton>
         <span className="flex-1" />
         <button

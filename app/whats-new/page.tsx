@@ -24,6 +24,9 @@ import { listAlbums } from "@/lib/supabase/albums";
 import { listPosts } from "@/lib/supabase/posts";
 import { EditorSandbox, PhotoDemo, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
+import { PageHeader } from "../components/PageHeader";
+import { Sprout } from "../components/drawings";
+import { Icon } from "../components/Icon";
 
 export const metadata: Metadata = {
   title: "what's new · my world",
@@ -70,15 +73,12 @@ export default async function WhatsNewPage() {
     <PageShell>
       <ReadingProgress targetId="whats-new" />
       <div id="whats-new" className="flex flex-col gap-8">
-        <header className="mt-2">
-          <p className="label text-lavender-600 mb-2">what’s new ✦</p>
-          <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-            fresh little things
-          </h1>
-          <p className="text-ink/80 text-sm mt-3 max-w-prose">
-            everything added lately, gathered on one page — and you can try each thing right here.
-            this tab is only visiting; it will quietly leave once the new things feel like home.
-          </p>
+        <PageHeader
+          label="what’s new ✦"
+          title="fresh little things"
+          intro="everything added lately, gathered on one page, and you can try each thing right here. this tab is only visiting: it will quietly leave once the new things feel like home."
+          drawing={<Sprout />}
+        >
           <nav aria-label="on this page" className="flex flex-wrap gap-1.5 mt-4">
             {jumps.map(([href, label]) => (
               <a
@@ -90,7 +90,7 @@ export default async function WhatsNewPage() {
               </a>
             ))}
           </nav>
-        </header>
+        </PageHeader>
 
         {isAdmin ? (
           <aside className="rounded-lg border border-dashed border-lavender-200 bg-lavender-50/60 px-4 py-3 flex flex-col gap-1">
@@ -102,9 +102,9 @@ export default async function WhatsNewPage() {
         {/* ---- styles ---------------------------------------------------- */}
         <Card
           id="styles"
-          glyph="🎨"
+          glyph={<Icon name="palette" />}
           title="make it yours"
-          where="🎨 in the menu · every page"
+          where="in the menu · every page"
         >
           <p className="text-sm text-ink/80 max-w-prose">
             pick a colour theme, a handwriting, a text font, the corner shape and a little weather.
@@ -253,7 +253,7 @@ export default async function WhatsNewPage() {
                   changes stay a draft until you press <strong>save picture</strong>.
                 </li>
                 <li>
-                  <strong>🕘 history</strong> keeps every save (newest 30). restore any of them — including
+                  <strong><Icon name="history" /> history</strong> keeps every save (newest 30). restore any of them — including
                   the original — and nothing newer is lost.
                 </li>
               </ul>
@@ -299,7 +299,7 @@ function Card({
   children,
 }: {
   id?: string;
-  glyph: string;
+  glyph: React.ReactNode;
   title: string;
   /** Where the feature normally lives on the site. */
   where: string;

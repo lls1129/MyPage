@@ -9,6 +9,8 @@ import {
   getCardPhotoMode,
 } from "@/lib/supabase/settings";
 import { Explorer } from "./Explorer";
+import { PageHeader } from "../components/PageHeader";
+import { FoldedMap } from "../components/drawings";
 
 export const metadata: Metadata = {
   title: "explore · my world",
@@ -35,19 +37,12 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
 
   return (
     <PageShell>
-      <header className="mt-2">
-        <p className="label text-lavender-600 mb-2">explore ✦</p>
-        <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none">
-          earth + moon
-        </h1>
-        <p className="text-ink/80 text-sm mt-3 max-w-prose">
-          spin the globe, zoom in,{" "}
-          {admin
-            ? "tap the surface to drop a pin and leave yourself a memory"
-            : "tap pins to read the note that came with them"}
-          .
-        </p>
-      </header>
+      <PageHeader
+        label="explore ✦"
+        title="earth + moon"
+        intro={`spin the globe, zoom in, ${admin ? "tap the surface to drop a pin and leave yourself a memory" : "tap pins to read the note that came with them"}.`}
+        drawing={<FoldedMap />}
+      />
 
       {result.kind === "schema-missing" ? (
         <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-6">
@@ -57,7 +52,7 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
           </h2>
           <p className="text-sm text-ink/80 mt-3">
             paste{" "}
-            <code className="font-mono bg-pink-50 px-1.5 rounded text-xs">
+            <code className="tabular-nums bg-pink-50 px-1.5 rounded text-xs">
               supabase/migrations/0004_pins.sql
             </code>{" "}
             into Supabase Dashboard → SQL Editor → Run, then refresh.
@@ -76,7 +71,7 @@ export default async function ExplorePage(props: PageProps<"/explore">) {
       {result.kind === "error" ? (
         <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-6">
           <p className="label text-lavender-600">error ✦</p>
-          <p className="font-mono text-sm text-pink-600 mt-2">{result.message}</p>
+          <p className="tabular-nums text-sm text-pink-600 mt-2">{result.message}</p>
         </div>
       ) : null}
 

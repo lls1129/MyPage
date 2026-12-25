@@ -16,7 +16,7 @@ function Wheel({ chosen }: { chosen: Trigram | null }) {
     <svg viewBox="0 0 220 220" className="h-[222px]" role="img" aria-label={chosen ? `the trigram ${chosen.english.toLowerCase()} on a wheel of eight` : "a wheel of eight trigrams"}>
       <path d="M88-34 110-58 132-34Z" transform="translate(0 62)" fill="none" />
       <g className="transition-transform duration-[900ms] ease-[cubic-bezier(.3,1.3,.5,1)] motion-reduce:transition-none" style={{ transform: `rotate(${place * -45}deg)`, transformOrigin: "110px 110px" }}>
-        <polygon points={RING.map((_, i) => [22.5 + i * 45].map((a) => `${(110 + 104 * Math.sin((a * Math.PI) / 180)).toFixed(1)},${(110 - 104 * Math.cos((a * Math.PI) / 180)).toFixed(1)}`)[0]).join(" ")} fill="#fff" fillOpacity=".75" stroke="var(--color-pink-200)" strokeWidth="2" />
+        <polygon points={RING.map((_, i) => [22.5 + i * 45].map((a) => `${(110 + 104 * Math.sin((a * Math.PI) / 180)).toFixed(1)},${(110 - 104 * Math.cos((a * Math.PI) / 180)).toFixed(1)}`)[0]).join(" ")} fill="var(--mw-surface, #fff)" fillOpacity=".75" stroke="var(--color-pink-200)" strokeWidth="2" />
         {RING.map((name, i) => {
           const here = chosen?.english === name;
           return (
@@ -75,7 +75,7 @@ function Cycle({ yours }: { yours: Element }) {
         const [x, y] = spot(i, 72);
         return (
           <g key={e}>
-            <circle cx={x} cy={y} r="19" fill={i === me ? "var(--color-pink-200)" : "#fff"} stroke="var(--color-pink-200)" strokeWidth="1.5" />
+            <circle cx={x} cy={y} r="19" fill={i === me ? "var(--color-pink-200)" : "var(--mw-surface, #fff)"} stroke="var(--color-pink-200)" strokeWidth="1.5" />
             <text x={x} y={y + 3.5} textAnchor="middle" fontSize="10.5" fontWeight="700" fill={i === me ? "#fff" : "var(--color-pink-800)"}>
               {e}
             </text>

@@ -30,7 +30,7 @@ export function DeepSkyPanel(props: Props) {
   const { darkStartISO, darkEndISO, moonNote, skyNote, location } = props;
   const dark = darkStartISO && darkEndISO ? { start: new Date(darkStartISO).getTime(), end: new Date(darkEndISO).getTime() } : null;
   return (
-    <section id="deep-sky" className="scroll-mt-6 rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 sm:p-6 md:p-8 flex flex-col gap-6">
+    <section id="deep-sky" className="night scroll-mt-6 rounded-lg bg-skynavy-700 border border-skynavy-500 shadow-soft text-cream p-5 sm:p-6 md:p-8 flex flex-col gap-6">
       <header className="flex flex-col gap-x-10 gap-y-3 md:flex-row md:items-end md:justify-between">
         <div className="shrink-0">
           <h2 className="label text-pink-200">deep sky tonight ✦</h2>
@@ -128,7 +128,7 @@ function Targets({ nowISO, topTargets, photographicCount, magCutoff = 10, locati
               >
                 <DeepSkyIcon type={t.dso.type} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-script text-[21px] leading-tight text-cream">{name ?? shortName(t.dso)}</p>
+                  <p className="line-clamp-2 font-script text-[21px] leading-tight text-cream">{name ?? shortName(t.dso)}</p>
                   <p className="text-[11.5px] font-medium leading-snug text-cream/65">
                     {name ? `${shortName(t.dso)} · ` : ""}
                     {dsoTypeLabel(t.dso.type)} in {t.constellation}
