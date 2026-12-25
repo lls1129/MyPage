@@ -25,6 +25,16 @@
   --color-amber-600: #BA7517;
   --color-amber-800: #854F0B;
 
+  /* Steps in between, mixed from their neighbours, so that every theme below
+     has them too. (Without them Tailwind's own pinks would step in.) */
+  --color-pink-300: color-mix(in oklab, var(--color-pink-200), var(--color-pink-400));
+  --color-pink-500: color-mix(in oklab, var(--color-pink-400), var(--color-pink-600));
+  --color-pink-700: color-mix(in oklab, var(--color-pink-600), var(--color-pink-800));
+  --color-lavender-700: color-mix(in oklab, var(--color-lavender-600), var(--color-lavender-800));
+  --color-amber-200: color-mix(in oklab, var(--color-amber-100) 60%, var(--color-amber-400));
+  --color-amber-300: color-mix(in oklab, var(--color-amber-100) 30%, var(--color-amber-400));
+  --color-amber-900: color-mix(in oklab, var(--color-amber-800) 70%, var(--color-ink));
+
   /* Sky-navy — only dark surface in the design */
   --color-skynavy-900: #0F0D2E;
   --color-skynavy-700: #1A1740;
@@ -393,6 +403,10 @@ html[data-theme="midnight"] .night {
 /* Navy text was written for light cards; on dark cards it becomes ink. */
 html[data-theme="midnight"] :is(.text-skynavy-900, .text-skynavy-700, .text-skynavy-500):not(.theme-keep, .theme-keep *) {
   color: var(--color-ink);
+}
+/* What the browser draws itself: the calendar in a date field, a tick box. */
+html[data-theme="midnight"] :is(input, select, textarea, progress):not(.theme-keep, .theme-keep *) {
+  color-scheme: dark;
 }
 html[data-theme="midnight"] img {
   /* photos stay true to colour, just a touch less glaring on dark */

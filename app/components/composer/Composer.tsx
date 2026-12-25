@@ -17,7 +17,7 @@ import {
 } from "@/app/compose-actions";
 import { enqueueRenderJobs, makeCopy } from "@/lib/compose/jobs";
 import { loadSource, readyFonts } from "@/lib/compose/load";
-import { renderToCanvas } from "@/lib/compose/render";
+import { renderToCanvas, shadeOf } from "@/lib/compose/render";
 import type { Fonts } from "@/lib/compose/geometry";
 import {
   albumSpec,
@@ -30,11 +30,7 @@ import {
   type RenderSpec,
 } from "@/lib/compose/spec";
 import { optimizedSrc } from "@/lib/image-url";
-import {
-  FILTERS,
-  FRAMES,
-  FRAME_SIZES,
-} from "../cover-decorations";
+import { FRAME_SIZES } from "../cover-decorations";
 import {
   newOverlayId,
   OVERLAY_LIMIT,
@@ -45,6 +41,7 @@ import {
 } from "../cover-overlays";
 import { ComposerStage, type Tool } from "./ComposerStage";
 import { FramedPicture } from "./FramedPicture";
+import { LookPicker, useStamp } from "./LookPicker";
 import { Icon } from "../Icon";
 
 // ---- draft model -----------------------------------------------------------
@@ -241,6 +238,7 @@ export function Composer({
   }, [source]);
 
   const spec = useMemo(() => specFrom(target, draft), [target, draft]);
+  const stamp = useStamp(img, spec, fonts);
 
   // Dev-only test hook (real-input browser tests read the draft).
   useEffect(() => {
@@ -424,7 +422,7 @@ export function Composer({
     <div className="flex flex-col gap-3" data-testid="composer">
       {/* Tool bar */}
       <div className="flex items-center gap-1.5 flex-wrap">
-        <ToolPill label="✋ select" active={tool === "select"} onClick={() => setTool("select")} />
+        <ToolPill label={<><Icon name="pointer" /> select</>} active={tool === "select"} onClick={() => setTool("select")} />
         <ToolPill
           label="✎ draw"
           active={tool === "draw"}
@@ -605,12 +603,7 @@ export function Composer({
       {tool === "draw" ? (
         <Panel>
           <p className="text-[10px] text-ink/70">drag on the picture to draw. every stroke until you leave draw mode is one layer.</p>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] text-ink/70 font-semibold w-12 shrink-0">color</span>
-            {COLOR_OPTIONS.map((c) => (
-              <ToolPill key={c.id} small label={c.label} active={brush.color === c.id} onClick={() => setBrush((b) => ({ ...b, color: c.id }))} />
-            ))}
-          </div>
+          <ColorRow of="stroke" value={brush.color} onPick={(color) => setBrush((b) => ({ ...b, color }))} />
           <SliderRow
             label="brush"
             value={brush.width}
@@ -660,29 +653,31 @@ export function Composer({
 
       {/* Filter + frame */}
       <div className="flex flex-col gap-2 rounded-md bg-pink-50/60 border border-pink-100 p-2.5">
-        <ChoiceRow
-          label="filter"
+        <LookPicker
+          what="filter"
           inherit={isAlbum ? undefined : target.album?.cover_filter ?? null}
           value={draft.filter}
-          options={FILTERS.map((f) => ({ id: f.id, label: f.label }))}
+          stamp={stamp}
           onPick={(filter) => apply((d) => ({ ...d, filter }))}
         />
-        <ChoiceRow
-          label="frame"
+        <LookPicker
+          what="frame"
           inherit={isAlbum ? undefined : target.album?.cover_frame ?? null}
           value={draft.frame}
-          options={FRAMES.map((f) => ({ id: f.id, label: f.label }))}
+          stamp={stamp}
+          filter={spec.filter}
           onPick={(frame) => apply((d) => ({ ...d, frame }))}
         />
         {ef.frame ? (
-          <ChoiceRow
-            label="width"
-            inherit={isAlbum ? undefined : target.album?.cover_frame_width ?? "medium"}
-            noNone
-            value={draft.frame_width}
-            options={FRAME_SIZES.map((s) => ({ id: s.id, label: s.label }))}
-            onPick={(frame_width) => apply((d) => ({ ...d, frame_width: frame_width || (isAlbum ? "medium" : null) }))}
-          />
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p className="label text-pink-600 shrink-0 w-12">width</p>
+            {isAlbum ? null : (
+              <ToolPill small label={`like the album (${target.album?.cover_frame_width ?? "medium"})`} active={draft.frame_width === null} onClick={() => apply((d) => ({ ...d, frame_width: null }))} />
+            )}
+            {FRAME_SIZES.map((size) => (
+              <ToolPill key={size.id} small label={size.label} active={draft.frame_width === size.id} onClick={() => apply((d) => ({ ...d, frame_width: size.id }))} />
+            ))}
+          </div>
         ) : null}
         {isAlbum && ef.frame ? (
           <div className="flex items-center gap-2 flex-wrap">
@@ -709,7 +704,7 @@ export function Composer({
                 <PreviewCanvas img={img} spec={spec} fonts={fonts} />
               </FramedPicture>
             );
-            return renderPreview ? renderPreview(pic) : <div className="w-[132px] shrink-0">{pic}</div>;
+            return renderPreview ? renderPreview(pic) : <div className="w-[132px] shrink-0 rounded-md shadow-[0_3px_14px_rgba(75,21,40,0.18)]">{pic}</div>;
           })()}
           <p className="text-[10px] text-ink/60 leading-snug pt-1">
             preview — exactly what visitors will see{isAlbum ? " on the album card" : ""}.
@@ -949,36 +944,24 @@ function InlineInput({
   );
 }
 
-/** One chip row. `inherit` present → photo semantics (null = follow
- *  album, "" = none); absent → album semantics (null = none). */
-function ChoiceRow({
-  label,
-  inherit,
-  value,
-  options,
-  noNone,
-  onPick,
-}: {
-  label: string;
-  inherit?: string | null;
-  value: string | null;
-  options: { id: string; label: string }[];
-  noNone?: boolean;
-  onPick: (v: string | null) => void;
-}) {
-  const photo = inherit !== undefined;
-  const inheritName = inherit ? options.find((o) => o.id === inherit)?.label ?? inherit : null;
+/** What to colour, and the shades it can have there. */
+function ColorRow({ of, value, onPick }: { of: "caption" | "highlight" | "stroke"; value: OverlayColor; onPick: (color: OverlayColor) => void }) {
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <p className="label text-pink-600 shrink-0 w-12">{label}</p>
-      {photo ? (
-        <ToolPill small label={inheritName ? `follow album · ${inheritName}` : "follow album"} active={value === null} onClick={() => onPick(null)} />
-      ) : null}
-      {noNone ? null : (
-        <ToolPill small label="none" active={photo ? value === "" : value === null} onClick={() => onPick(photo ? "" : null)} />
-      )}
-      {options.map((o) => (
-        <ToolPill key={o.id} small label={o.label} active={value === o.id} onClick={() => onPick(o.id)} />
+      <span className="text-[10px] text-ink/70 font-semibold w-12 shrink-0">color</span>
+      {COLOR_OPTIONS.map((c) => (
+        <ToolPill
+          key={c.id}
+          small
+          label={
+            <span className="inline-flex items-center gap-1">
+              <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink/20" style={{ background: shadeOf(of, c.id) }} />
+              {c.label}
+            </span>
+          }
+          active={value === c.id}
+          onClick={() => onPick(c.id)}
+        />
       ))}
     </div>
   );
@@ -1021,12 +1004,7 @@ function SelectedControls({
         </>
       ) : null}
       {o.type === "caption" || o.type === "highlight" ? (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] text-ink/70 font-semibold w-12 shrink-0">color</span>
-          {COLOR_OPTIONS.map((c) => (
-            <ToolPill key={c.id} small label={c.label} active={o.color === c.id} onClick={() => onChange({ color: c.id } as Partial<CoverOverlay>)} />
-          ))}
-        </div>
+        <ColorRow of={o.type} value={o.color} onPick={(color) => onChange({ color } as Partial<CoverOverlay>)} />
       ) : null}
       {o.type === "caption" ? (
         <input

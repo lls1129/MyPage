@@ -37,6 +37,11 @@ const TEXT_STYLE: Record<OverlayColor, { fill: string; shadow: string }> = {
   white: { fill: "#FFFFFF", shadow: "rgba(0,0,0,0.55)" },
 };
 
+/** The colour something gets when it's painted with this one. */
+export function shadeOf(of: "caption" | "highlight" | "stroke", color: OverlayColor): string {
+  return of === "caption" ? TEXT_STYLE[color].fill : OVERLAY_SHAPE_SVG[color][of === "stroke" ? "stroke" : "fill"];
+}
+
 /** Text glyph stickers (✿ ✦ …) take this color; emoji ignore it. */
 const STICKER_INK = "#4B1528";
 

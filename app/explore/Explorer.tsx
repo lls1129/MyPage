@@ -578,7 +578,7 @@ export function Explorer({
           "bg-[radial-gradient(ellipse_at_center,#1a1530_0%,#0a0818_100%)] overflow-hidden theme-keep " +
           (fullscreen
             ? "fixed inset-0 z-[120]"
-            : "relative aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-white shadow-soft")
+            : "relative aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-[var(--mw-surface,#fff)] shadow-soft")
         }
       >
         {fullscreen ? (

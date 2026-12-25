@@ -135,6 +135,24 @@ async function editor({ site, check, tab, shot }) {
   check("undo works", await p.until(`${count}===${n + 1}`, 3000));
   await p.click(byText("redo", `${C} button`));
   check("redo works", await p.until(`${count}===${n + 2}`, 3000));
+
+  // Filters and frames are shown on the picture itself.
+  const look = (name) => `[...document.querySelectorAll('${C} fieldset button')].find(b=>b.innerText.trim()===${JSON.stringify(name)})`;
+  /** The average colour of a small picture. */
+  const shade = (name) => p.evaluate(`(()=>{const c=${look(name)}?.querySelector('canvas');if(!c||c.width<50)return null;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const s=[0,0,0];for(let i=0;i<d.length;i++)if(i%4<3)s[i%4]+=d[i];return s.map(v=>Math.round(v/(d.length/4)))})()`);
+  check("every filter and frame has a picture", await p.until(`(()=>{const l=[...document.querySelectorAll('${C} fieldset button')];return l.length>=30&&l.every(b=>b.querySelector('canvas')?.width>50)})()`));
+  const [plain, mono, warm] = [await shade("none"), await shade("mono"), await shade("warm")];
+  check("a filter shows what it does", mono && Math.max(...mono) - Math.min(...mono) <= 1 && Math.max(...plain) - Math.min(...plain) > 8 && warm.join() !== plain.join(), { plain, mono, warm });
+  await p.click(look("mono"));
+  check("choosing one changes the preview, too", await p.until(`(()=>{const c=document.querySelector('[data-testid=composer-preview]'),d=c.getContext('2d').getImageData(c.width>>1,4,1,1).data;return Math.abs(d[0]-d[1])<2&&Math.abs(d[1]-d[2])<2&&${look("mono")}.getAttribute('aria-pressed')==='true'})()`, 5000));
+  check("and the frames follow", await p.until(`(()=>{const c=${look("dashed")}.querySelector('canvas'),d=c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data;return Math.abs(d[0]-d[1])<2&&Math.abs(d[1]-d[2])<2})()`, 5000));
+  await p.click(look("polaroid"));
+  const corner = (bottom) => p.evaluate(`(()=>{const c=${look("none")}.querySelector('canvas');return [...c.getContext('2d').getImageData(3,${bottom ? "c.height-4" : "3"},1,1).data].slice(0,3)})()`);
+  const [below, above] = [await corner(true), await corner(false)];
+  await p.click(byText("↻ right", `${C} button`));
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 12);
+  check("they turn with the picture", !close(below, above) && (await eventually(async () => close(await corner(false), below), 5000)), { below, above, now: await corner(false) });
+  await shot(p, "looks");
   check("no errors in the editor", !p.problems.length, p.problems.slice(0, 3));
 }
 

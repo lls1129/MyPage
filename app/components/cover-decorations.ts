@@ -62,9 +62,9 @@ export const FRAMES: FramePreset[] = [
     id: "soft",
     label: "soft pink",
     sizes: {
-      thin: "border-[2px] border-pink-300 rounded-md",
-      medium: "border-[4px] border-pink-300 rounded-md",
-      thick: "border-[8px] border-pink-300 rounded-md",
+      thin: "border-[2px] border-[oklch(82.3%_0.12_346.018)] rounded-md",
+      medium: "border-[4px] border-[oklch(82.3%_0.12_346.018)] rounded-md",
+      thick: "border-[8px] border-[oklch(82.3%_0.12_346.018)] rounded-md",
     },
     insets: {
       thin: "inset-[2px] rounded-sm",
@@ -81,7 +81,7 @@ export const FRAMES: FramePreset[] = [
       medium: "rounded-md",
       thick: "rounded-md",
     },
-    matBg: "bg-pink-300",
+    matBg: "bg-[oklch(82.3%_0.12_346.018)]",
   },
   {
     id: "dashed",
@@ -168,11 +168,11 @@ export const FRAMES: FramePreset[] = [
     id: "gilt",
     label: "gilt",
     sizes: {
-      thin: "border-[2px] border-amber-200 shadow-[inset_0_0_0_1px_rgba(239,159,39,0.35)] rounded-md",
+      thin: "border-[2px] border-[oklch(92.4%_0.12_95.746)] shadow-[inset_0_0_0_1px_rgba(239,159,39,0.35)] rounded-md",
       medium:
-        "border-[4px] border-amber-200 shadow-[inset_0_0_0_2px_rgba(239,159,39,0.35)] rounded-md",
+        "border-[4px] border-[oklch(92.4%_0.12_95.746)] shadow-[inset_0_0_0_2px_rgba(239,159,39,0.35)] rounded-md",
       thick:
-        "border-[8px] border-amber-200 shadow-[inset_0_0_0_3px_rgba(239,159,39,0.45)] rounded-md",
+        "border-[8px] border-[oklch(92.4%_0.12_95.746)] shadow-[inset_0_0_0_3px_rgba(239,159,39,0.45)] rounded-md",
     },
     insets: {
       thin: "inset-[2px] rounded-sm",
@@ -189,7 +189,7 @@ export const FRAMES: FramePreset[] = [
       medium: "rounded-md",
       thick: "rounded-md",
     },
-    matBg: "bg-amber-200",
+    matBg: "bg-[oklch(92.4%_0.12_95.746)]",
   },
   {
     id: "vignette",
@@ -255,10 +255,10 @@ export const FRAMES: FramePreset[] = [
     id: "lavender",
     label: "lavender",
     sizes: {
-      thin: "border-[3px] border-lavender-300 rounded-md",
-      medium: "border-[5px] border-lavender-300 rounded-md",
+      thin: "border-[3px] border-[#AFA9EC] rounded-md",
+      medium: "border-[5px] border-[#AFA9EC] rounded-md",
       thick:
-        "border-[10px] border-lavender-300 shadow-[inset_0_0_0_2px_rgba(196,181,253,0.5)] rounded-md",
+        "border-[10px] border-[#AFA9EC] shadow-[inset_0_0_0_2px_rgba(196,181,253,0.5)] rounded-md",
     },
     insets: {
       thin: "inset-[3px] rounded-sm",
@@ -275,7 +275,7 @@ export const FRAMES: FramePreset[] = [
       medium: "rounded-md",
       thick: "rounded-md",
     },
-    matBg: "bg-lavender-300",
+    matBg: "bg-[#AFA9EC]",
   },
 ];
 
