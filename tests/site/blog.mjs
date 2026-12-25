@@ -6,6 +6,7 @@ import path from "node:path";
 import { byText } from "../support/browser.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 import { picture, withCameraNotes } from "../support/pictures.mjs";
+import { previewOf } from "../support/preview.mjs";
 import { OUTPUT } from "../support/site.mjs";
 
 const TITLE = "document.querySelector('input[aria-label=title]')";
@@ -193,6 +194,8 @@ async function pictures({ site, check, tab, db, backend }) {
   const v = await tab();
   await v.goto(`${site}/blog/with-pictures`);
   check("visitors see the pictures", await v.until("[...document.querySelectorAll('#post-body img')].filter(i=>i.complete&&i.naturalWidth>0).length===2"));
+  const shared = await previewOf(`${site}/blog/with-pictures`);
+  check("a shared link shows the first one", !!urls[0] && shared.picture === urls[0], shared.picture);
   check("with their size, so the page doesn't jump", (await v.evaluate("document.querySelector('#post-body img').getAttribute('width')+'x'+document.querySelector('#post-body img').getAttribute('height')")) === "2400x1600");
 
   // a file that isn't a picture

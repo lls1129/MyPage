@@ -1,32 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { PageShell } from "../../../components/PageShell";
 import {
   listPhotos,
   listAllPhotosAsAdmin,
 } from "@/lib/supabase/photos";
-import { listAlbums } from "@/lib/supabase/albums";
+import { listAlbums, withCovers } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
 import { countDeleted } from "@/lib/supabase/deleted";
+import { albumPreview, photoPreview } from "@/lib/preview";
 import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "../../PhotoGrid";
 import { PhotoAlbumPageAdminWrapper } from "./PhotoAlbumPageAdminWrapper";
 
-export const metadata: Metadata = {
-  title: "album · photos · my world",
-};
-
 export const dynamic = "force-dynamic";
 
-export default async function PhotoAlbumPage(
-  props: PageProps<"/photos/album/[slug]">
-) {
-  const params = await props.params;
-  const slug = params.slug;
-  const admin = await getCurrentAdmin();
-  const isAdmin = Boolean(admin);
+/** What this visitor may see; asked for once, for the page and its preview. */
+const load = cache(async (slug: string) => {
+  const isAdmin = Boolean(await getCurrentAdmin());
   const [result, allAlbums, sort, deletedCount] = await Promise.all([
     isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
     // With the hidden ones for the admin, who has to be able to unhide them.
@@ -35,9 +29,25 @@ export default async function PhotoAlbumPage(
     isAdmin ? countDeleted("photo") : 0,
   ]);
   const album = allAlbums.find((a) => a.slug === slug);
-  if (!album) notFound();
   const allPhotos = result.kind === "ok" ? result.photos : [];
-  const photos = allPhotos.filter((p) => p.album_id === album.id);
+  const photos = album ? allPhotos.filter((p) => p.album_id === album.id) : [];
+  return { isAdmin, allAlbums, sort, deletedCount, album, allPhotos, photos };
+});
+
+export async function generateMetadata(props: PageProps<"/photos/album/[slug]">): Promise<Metadata> {
+  const [{ slug }, { photo }] = await Promise.all([props.params, props.searchParams]);
+  const { album, photos } = await load(slug);
+  if (!album) return { title: "album · photos · my world" };
+  const shared = photos.find((p) => p.id === photo);
+  return shared ? photoPreview(shared, album) : albumPreview(withCovers([album], photos)[0], "photo");
+}
+
+export default async function PhotoAlbumPage(
+  props: PageProps<"/photos/album/[slug]">
+) {
+  const { slug } = await props.params;
+  const { isAdmin, allAlbums, sort, deletedCount, album, allPhotos, photos } = await load(slug);
+  if (!album) notFound();
 
   return (
     <PageShell>

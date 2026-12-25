@@ -134,6 +134,18 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   if (phone) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   if (timezone) await cdp("Emulation.setTimezoneOverride", { timezoneId: timezone });
   if (cookies.length) await cdp("Network.setCookies", { cookies });
+  // Notices when a press lands on something else than `click` below wanted.
+  await cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: `for (const press of ["mousedown", "mouseup", "touchstart"]) addEventListener(press, ({ target }) => {
+      if (!window.__wanted) return;
+      let e = null;
+      try { e = window.__wanted(); } catch {}
+      if (e ? e.contains(target) || target.contains(e) : press === "mouseup" /* pressing may make it go away */) return;
+      const r = e?.getBoundingClientRect();
+      window.__missed ??= (r ? "it went to " + Math.round(r.x + r.width / 2) + "," + Math.round(r.y + r.height / 2) : "it was gone")
+        + ", and the press landed on " + (target.closest("button,a,[data-photo-id]") ?? target).outerHTML.slice(0, 160);
+    }, true);`,
+  });
 
   const evaluate = async (expression) => {
     // Elements can't travel out of the page; "true" says it was found.
@@ -183,6 +195,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   };
   const click = async (el) => {
     const r = await box(el);
+    await evaluate(`(window.__missed=null,window.__wanted=()=>${el},0)`);
     if (phone) {
       await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y }] });
       await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -192,6 +205,8 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
       await mouse("mouseReleased", r.x, r.y);
     }
     await sleep(80);
+    const missed = await evaluate("(window.__wanted=null,window.__missed)").catch(() => null /* on its way to another page */);
+    if (missed) throw new Error(`the page moved during a click at ${Math.round(r.x)},${Math.round(r.y)} on ${el}: ${missed}`);
   };
   // Modifiers: 1 alt, 2 ctrl, 4 ⌘, 8 shift. `command`: what the browser
   // itself does with that key in a text field ("undo"), if anything.
@@ -235,10 +250,16 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     await cdp("Emulation.setGeolocationOverride", { latitude, longitude, accuracy: 100 });
   };
 
+  /** Save what this window downloads in a folder. */
+  const downloadTo = (folder) => {
+    fs.mkdirSync(folder, { recursive: true });
+    return chrome.send("Browser.setDownloadBehavior", { behavior: "allow", browserContextId, downloadPath: folder });
+  };
+
   return {
     /** Make these addresses (with * for anything) fail to load. */
     block,
-    cdp, evaluate, until, goto, box, mouse, hover, click, key, type, fill, choose, attach, screenshot, standAt,
+    cdp, evaluate, until, goto, box, mouse, hover, click, key, type, fill, choose, attach, screenshot, standAt, downloadTo,
     problems, requests, dialogs,
     /** What to answer to confirm() from now on. */
     answerDialogs: (yes) => (answer = yes),

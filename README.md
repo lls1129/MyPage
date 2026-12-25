@@ -119,6 +119,17 @@ Conventions worth keeping:
 - **Blog posts** are Markdown in the `blog_posts` table, written at
   `/admin/blog`. Text is rendered by `app/components/Markdown.tsx`, which
   lets no HTML through.
+- **Hidden albums** take their pictures along. The database decides that
+  (rules on `photos` and `astrophotos`, 0034), so a page that reads as the
+  visitor can't get it wrong.
+- **Link previews** (what a chat shows for a shared link) take each page's
+  `title` and `description` and the general picture. For a page with a
+  picture of its own, return `linkPreview(…)` (`lib/preview.ts`) from
+  `generateMetadata`, and load the data once for both with `cache()`.
+- **Backup** (`/admin/backup`): the admin's browser packs every table and
+  every picture into one ZIP. A new table has to be added to
+  `BACKUP_TABLES` in `lib/backup.ts` (a test reminds you), and pictures it
+  uses to `filesIn`, which gives them a folder and a readable name.
 - **How dark the sky is** comes from David Lorenz's light pollution atlas
   (`lib/astronomy/sky-brightness.ts`). He asks sites to show his numbers
   (mag/arcsec²) and not to turn them into Bortle classes; the Bortle menu
@@ -174,7 +185,8 @@ Say you want a **/music** page.
    grant all on music to service_role;
    ```
 
-   Run it in the SQL editor.
+   Run it in the SQL editor, and add the table to `BACKUP_TABLES` in
+   `lib/backup.ts`.
 
 2. **Reads** — `lib/supabase/music.ts`: copy `lib/supabase/pets.ts`
    (`listPets` / `listAllPetsAsAdmin` / `getPet`). Keep its error

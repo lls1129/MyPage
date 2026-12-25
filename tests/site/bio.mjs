@@ -27,6 +27,7 @@ export default async function (ctx) {
   check("the admin is told which links are unfinished", await p.evaluate("document.body.textContent.includes('github, letterboxd, email have no address yet')"));
   await p.click(byText("edit this page"));
   await p.until(GREETING);
+  await p.until("!/loading the preview/.test(document.querySelector('[data-testid=preview]').textContent)"); // it makes the page longer
 
   // a link that isn't one
   await p.fill(field("address of github"), "javascript:alert(1)");

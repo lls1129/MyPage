@@ -1,40 +1,49 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { PageShell } from "../components/PageShell";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { listAlbums, withCovers } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
 import { countDeleted } from "@/lib/supabase/deleted";
+import { photoPreview } from "@/lib/preview";
 import { versionsOf } from "@/lib/versions";
 import { PhotoGrid } from "./PhotoGrid";
 import { AlbumCardGrid } from "../components/AlbumCardGrid";
 import { AlbumAdmin } from "./AlbumAdmin";
 
-export const metadata: Metadata = {
-  title: "photos · my world",
-  description: "little moments, kept here",
-};
-
 // Don't cache — we want fresh photo lists when admin adds/removes.
 export const dynamic = "force-dynamic";
 
-export default async function PhotosPage(props: PageProps<"/photos">) {
-  const sp = await props.searchParams;
-  const deepLinkId = typeof sp.photo === "string" ? sp.photo : null;
-  const admin = await getCurrentAdmin();
-  const isAdmin = Boolean(admin);
+/** What this visitor may see; asked for once, for the page and its preview. */
+const load = cache(async () => {
+  const isAdmin = Boolean(await getCurrentAdmin());
   const [result, allAlbums, sort, deletedCount] = await Promise.all([
     isAdmin ? listAllPhotosAsAdmin() : listPhotos(),
     listAlbums("photos", isAdmin),
     getGridSort("photos"),
     isAdmin ? countDeleted("photo") : 0,
   ]);
-  const albumsWithCovers = withCovers(allAlbums, result.kind === "ok" ? result.photos : []);
   // Uncategorized = photos with no album_id. Album-assigned photos
   // render on their own /photos/album/[slug] pages.
   const uncategorized =
     result.kind === "ok" ? result.photos.filter((p) => !p.album_id) : [];
+  return { isAdmin, result, allAlbums, sort, deletedCount, uncategorized };
+});
+
+export async function generateMetadata(props: PageProps<"/photos">): Promise<Metadata> {
+  const { photo } = await props.searchParams;
+  const shared = photo ? (await load()).uncategorized.find((p) => p.id === photo) : null;
+  if (shared) return photoPreview(shared, null);
+  return { title: "photos · my world", description: "little moments, kept here" };
+}
+
+export default async function PhotosPage(props: PageProps<"/photos">) {
+  const sp = await props.searchParams;
+  const deepLinkId = typeof sp.photo === "string" ? sp.photo : null;
+  const { isAdmin, result, allAlbums, sort, deletedCount, uncategorized } = await load();
+  const albumsWithCovers = withCovers(allAlbums, result.kind === "ok" ? result.photos : []);
 
   // ?photo=<id> deep links (lightbox share, explorer pins) may point at
   // a photo that lives in an album — forward to that album's page so

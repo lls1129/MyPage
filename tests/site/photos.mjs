@@ -100,23 +100,27 @@ async function dates(ctx) {
 async function viewer(ctx) {
   const { check, db, site } = ctx;
   const { open } = helpers(ctx);
-  const add = async (caption, day) =>
-    (await db.query("insert into photos (image_url, caption, album_id, created_at) select image_url || '?' || length($2), $2, album_id, $3 from photos where id = $1 returning id", [ids.photo(29), caption, day])).rows[0].id;
+  // In albums of its own: here photos come in and move the others, which would
+  // pull them away under the clicks of the parts that run at the same time.
+  const album = async (name) =>
+    (await db.query("insert into albums (name, slug, kind) values ($1, lower($1), 'photos') returning id", [name])).rows[0].id;
+  const add = async (to, caption, day) =>
+    (await db.query("insert into photos (image_url, caption, album_id, created_at) select image_url || '?' || length($2), $2, $3, $4 from photos where id = $1 returning id", [ids.photo(29), caption, to, day])).rows[0].id;
+  const arrivals = await album("Arrivals");
+  await add(arrivals, "Here before", "2020-01-02");
   const caption = "Stay with me";
-  const id = await add(caption, "2020-01-01");
-  const p = await open(`${WORKSHOP}?photo=${id}`);
+  const id = await add(arrivals, caption, "2020-01-01");
+  const p = await open(`/photos/album/arrivals?photo=${id}`);
   const title = "document.querySelector('[role=dialog] p.font-script')?.textContent";
   check("a link opens the viewer on its photo", await p.until(`${title}===${JSON.stringify(caption)}`), await p.evaluate(title));
   // Meanwhile a photo is added on another device, which moves all the others.
-  await add("The latecomer", new Date().toISOString());
+  await add(arrivals, "The latecomer", new Date().toISOString());
   await p.click(byText("rotate", "[role=dialog] button"));
   check("a new photo comes in behind it", await p.until("[...document.querySelectorAll('[data-photo-id]')].some(t=>t.textContent.includes('The latecomer'))", 25000));
   check("and the viewer stays on the same photo", (await p.evaluate(title)) === caption && (await p.evaluate("location.search")).includes(id), await p.evaluate(title));
 
   // An album's only photo, hidden while it is open.
-  const album = (await db.query("insert into albums (name, slug, kind) values ('Alone', 'alone', 'photos') returning id")).rows[0].id;
-  const only = await add("All alone", "2020-01-02");
-  await db.query("update photos set album_id = $2 where id = $1", [only, album]);
+  const only = await add(await album("Alone"), "All alone", "2020-01-02");
   await p.goto(`${site}/photos/album/alone?photo=${only}`);
   await p.click(byText("hide", "[role=dialog] button"));
   check("hiding the only photo closes the viewer", await p.until("!document.querySelector('[role=dialog]')"));

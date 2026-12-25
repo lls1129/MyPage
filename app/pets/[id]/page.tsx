@@ -2,28 +2,21 @@ import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { PageShell } from "../../components/PageShell";
 import { getPet } from "@/lib/supabase/pets";
 import { listAlbums } from "@/lib/supabase/albums";
 import { listPhotos, listAllPhotosAsAdmin } from "@/lib/supabase/photos";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getGridSort } from "@/lib/supabase/settings";
+import { finishedOf } from "@/lib/compose/finished";
+import { linkPreview } from "@/lib/preview";
 import { PhotoGrid } from "../../photos/PhotoGrid";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(
-  props: PageProps<"/pets/[id]">
-): Promise<Metadata> {
-  const { id } = await props.params;
-  const pet = await getPet(id, false);
-  return { title: `${pet?.name ?? "pet"} · pets · my world` };
-}
-
-// One pet's page: header card (photo, name, breed, notes) + their
-// gallery, which is a regular photo album linked via pets.album_id.
-export default async function PetPage(props: PageProps<"/pets/[id]">) {
-  const { id } = await props.params;
+/** What this visitor may see; asked for once, for the page and its preview. */
+const load = cache(async (id: string) => {
   const isAdmin = Boolean(await getCurrentAdmin());
   const [pet, result, allAlbums, sort] = await Promise.all([
     getPet(id, isAdmin),
@@ -31,6 +24,21 @@ export default async function PetPage(props: PageProps<"/pets/[id]">) {
     listAlbums("photos", isAdmin),
     getGridSort("photos"),
   ]);
+  return { isAdmin, pet, result, allAlbums, sort };
+});
+
+export async function generateMetadata(
+  props: PageProps<"/pets/[id]">
+): Promise<Metadata> {
+  const { pet } = await load((await props.params).id);
+  if (!pet) return { title: "pet · my world" };
+  return linkPreview(pet.name, pet.breed || "one of our little crew", finishedOf(pet));
+}
+
+// One pet's page: header card (photo, name, breed, notes) + their
+// gallery, which is a regular photo album linked via pets.album_id.
+export default async function PetPage(props: PageProps<"/pets/[id]">) {
+  const { isAdmin, pet, result, allAlbums, sort } = await load((await props.params).id);
   if (!pet) notFound();
 
   const album = allAlbums.find((a) => a.id === pet.album_id) ?? null;

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { PageShell } from "../../../components/PageShell";
 import { getAstrophoto, listAstrophotoVersions, type Astrophoto } from "@/lib/supabase/astrophotos";
+import { finishedOf } from "@/lib/compose/finished";
 import { photoDateLabel } from "@/lib/photo-date";
+import { linkPreview } from "@/lib/preview";
 import { versionsOf } from "@/lib/versions";
 import { listAlbums } from "@/lib/supabase/albums";
 import { getCurrentAdmin } from "@/lib/supabase/server";
@@ -13,17 +16,28 @@ import { VersionStrip } from "../../../components/VersionStrip";
 
 export const dynamic = "force-dynamic";
 
+/** What this visitor may see; asked for once, for the page and its preview. */
+const load = cache(async (id: string) => {
+  const admin = await getCurrentAdmin();
+  const [result, albums] = await Promise.all([
+    getAstrophoto(id, Boolean(admin)),
+    listAlbums("astrophotos", Boolean(admin)),
+  ]);
+  return { admin, result, albums };
+});
+
 export async function generateMetadata(
   props: PageProps<"/astronomy/photo/[id]">
 ): Promise<Metadata> {
-  const { id } = await props.params;
-  const result = await getAstrophoto(id);
+  const { result } = await load((await props.params).id);
   if (result.kind !== "ok") return { title: "astrophoto · my world" };
-  const name = result.astrophoto.object_name || "astrophoto";
-  return {
-    title: `${name} · my world`,
-    description: result.astrophoto.caption || `astrophoto of ${name}`,
-  };
+  const { object_name, caption, taken_at } = result.astrophoto;
+  const date = photoDateLabel(taken_at);
+  return linkPreview(
+    object_name || "an astrophoto",
+    (caption !== object_name && caption) || (date ? `captured ${date}` : "from a slow album of the night sky"),
+    finishedOf(result.astrophoto)
+  );
 }
 
 const TECH_FIELDS: { key: keyof Astrophoto; label: string }[] = [
@@ -38,12 +52,7 @@ const TECH_FIELDS: { key: keyof Astrophoto; label: string }[] = [
 export default async function AstrophotoDetailPage(
   props: PageProps<"/astronomy/photo/[id]">
 ) {
-  const { id } = await props.params;
-  const admin = await getCurrentAdmin();
-  const [result, albums] = await Promise.all([
-    getAstrophoto(id, Boolean(admin)),
-    listAlbums("astrophotos", Boolean(admin)),
-  ]);
+  const { admin, result, albums } = await load((await props.params).id);
 
   if (result.kind === "not-found") notFound();
   if (result.kind === "schema-missing" || result.kind === "unconfigured") {

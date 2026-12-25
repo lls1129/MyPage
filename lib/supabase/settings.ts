@@ -71,6 +71,14 @@ export async function getGridSort(library: SortableLibrary): Promise<GridSortMod
   return isGridSortMode(value) ? value : "uploaded";
 }
 
+/** When the admin last made a backup (/admin/backup). */
+export const LAST_BACKUP = "last_backup";
+export async function getLastBackup(): Promise<Date | null> {
+  const value = await getSetting<string>(LAST_BACKUP);
+  const date = new Date(typeof value === "string" ? value : NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 /** What the bio page and its tile on the home page say. */
 export const getBio = cache(async (): Promise<Bio> => readBio(await getSetting(BIO_KEY)));
 

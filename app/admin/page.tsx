@@ -3,7 +3,8 @@ import { PageShell } from "../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { signOut } from "./actions";
-import { getShellSettings } from "@/lib/supabase/settings";
+import { BackupAge } from "./backup/BackupAge";
+import { getLastBackup, getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
 
 export const dynamic = "force-dynamic";
@@ -39,11 +40,17 @@ const TOOLS = [
     desc: "photos, astrophotos, posts and pets you deleted. bring them back, or delete them for good.",
     glyph: "↺",
   },
+  {
+    href: "/admin/backup",
+    label: "backup",
+    desc: "everything on the site in one file: photos, posts, albums, pins, meals.",
+    glyph: "⤓",
+  },
 ];
 
 export default async function AdminHome() {
   await requireAdminPage();
-  const [user, settings] = await Promise.all([getCurrentAdmin(), getShellSettings()]);
+  const [user, settings, lastBackup] = await Promise.all([getCurrentAdmin(), getShellSettings(), getLastBackup()]);
 
   return (
     <PageShell>
@@ -76,6 +83,7 @@ export default async function AdminHome() {
                     <p className="text-xs text-ink/75 mt-1 leading-relaxed">
                       {tool.desc}
                     </p>
+                    {tool.href === "/admin/backup" ? <BackupAge last={lastBackup} /> : null}
                   </div>
                 </div>
               </Link>

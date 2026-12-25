@@ -264,7 +264,7 @@ export function createBackend(db) {
     const service = req.headers.authorization === `Bearer ${SERVICE_KEY}`;
     if (p.startsWith("object/public/")) {
       const f = files.get(p.slice("object/public/".length));
-      if (!f) throw new Fail(404, "not_found", "Object not found");
+      if (!f) throw new Fail(400, "NoSuchKey", "Object not found"); // (400 is what the real one says)
       const headers = { "content-type": f.type, "cache-control": "max-age=3600" };
       if (url.searchParams.has("download")) {
         headers["content-disposition"] = `attachment; filename="${url.searchParams.get("download")}"`;
@@ -387,6 +387,8 @@ export function createBackend(db) {
     },
     /** Tables changed shape (a migration ran) — forget the cached columns. */
     reloadSchema: () => (schema = null),
+    /** What a signed-in browser sends to the database directly. */
+    token: (who) => people[who].token,
     /** Cookie value for a signed-in browser. */
     sessionCookie: (who) => "base64-" + Buffer.from(JSON.stringify(session(people[who]))).toString("base64url"),
     listen: (port) => new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok)),

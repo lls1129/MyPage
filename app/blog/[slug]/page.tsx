@@ -5,6 +5,9 @@ import { Markdown } from "../../components/Markdown";
 import { PageShell } from "../../components/PageShell";
 import { ReadingProgress } from "../../components/ui/ReadingProgress";
 import { formatDate } from "@/content/blog/posts";
+import { picturesIn } from "@/lib/blog";
+import { finishedOf } from "@/lib/compose/finished";
+import { linkPreview } from "@/lib/preview";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getPost, listPosts } from "@/lib/supabase/posts";
 
@@ -24,10 +27,9 @@ export async function generateMetadata(
 ): Promise<Metadata> {
   const { post } = await load(props);
   if (!post) return { title: "blog · my world" };
-  return {
-    title: `${post.title || "untitled"} · my world`,
-    description: post.excerpt,
-  };
+  // (Without a picture in the post: opengraph-image.tsx.)
+  const picture = finishedOf({ image_url: picturesIn(post.body ?? "")[0] });
+  return linkPreview(post.title || "untitled", post.excerpt || `${post.readMinutes} min read`, picture);
 }
 
 export default async function BlogPost(props: PageProps<"/blog/[slug]">) {

@@ -110,7 +110,7 @@ export async function addContent(db, backend, origin) {
   await insert("astrophotos", [
     astro(1, { object_name: "Orion Nebula", telescope: "askar 71f", exposure_stack: "120 × 180s", taken_at: "2026-01-15T00:00:00Z" }),
     astro(2, { object_name: "Andromeda", caption: "first light" }),
-    astro(3, { object_name: "Full Moon", album_id: ids.albums.moon }),
+    astro(3, { object_name: "Full Moon", caption: "Full Moon", album_id: ids.albums.moon }),
     astro(4, { object_name: "Blurry test", hidden: true }),
     astro(5, { object_name: "Rosette", album_id: ids.albums.nebulae, telescope: "askar 71f", taken_at: "2026-02-10T00:00:00Z" }),
     astro(6, { object_name: "Horsehead", album_id: ids.albums.nebulae }),

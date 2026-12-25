@@ -5,6 +5,7 @@ import { getShellSettings } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
 import { PageFade } from "./components/PageFade";
+import { OPEN_GRAPH } from "@/lib/preview";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -48,12 +49,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: "my world ✿",
   description: "a personal corner of the internet",
-  openGraph: {
-    title: "my world ✿",
-    description: "a personal corner of the internet",
-    type: "website",
-    siteName: "my world",
-  },
+  // Link previews take the title and description of each page.
+  openGraph: OPEN_GRAPH,
   twitter: { card: "summary_large_image" },
   alternates: { types: { "application/rss+xml": "/blog/rss.xml" } },
 };

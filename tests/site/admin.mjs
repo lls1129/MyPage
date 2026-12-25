@@ -11,7 +11,7 @@ import { picture } from "../support/pictures.mjs";
 import { OUTPUT } from "../support/site.mjs";
 
 async function gate({ site, check, headers, tab }) {
-  for (const page of ["/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio", "/admin/deleted"]) {
+  for (const page of ["/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio", "/admin/deleted", "/admin/backup"]) {
     for (const [who, as, want] of [["signed out", null, 307], ["somebody else", "visitor", 307], ["the admin", "admin", 200]]) {
       const r = await fetch(site + page, { headers: headers(as), redirect: "manual" });
       check(`${page} for ${who}: ${want === 200 ? "opens" : "sent to the login page"}`,

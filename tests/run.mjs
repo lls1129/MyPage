@@ -123,7 +123,8 @@ async function runGroup(folder, { upTo } = {}) {
   const suites = [];
   for (const f of fs.readdirSync(here(folder))) {
     if (!f.endsWith(".mjs") || (only && !only.some((part) => f.includes(part)))) continue;
-    suites.push({ name: f.replace(".mjs", ""), run: (await import(here(folder, f))).default, size: fs.statSync(here(folder, f)).size });
+    const { default: run, alone = false } = await import(here(folder, f));
+    suites.push({ name: f.replace(".mjs", ""), run, alone, size: fs.statSync(here(folder, f)).size });
   }
   if (!suites.length) return;
   suitesRun += suites.length;
@@ -136,12 +137,16 @@ async function runGroup(folder, { upTo } = {}) {
 
   // All at once would overload the computer, and then things take so long
   // that tests fail for no reason. The biggest suites go first.
-  const queue = suites.sort((a, b) => b.size - a.size);
+  const world = { site, backend, db, chrome };
+  const queue = suites.filter((s) => !s.alone).sort((a, b) => b.size - a.size);
   await Promise.all(
     Array.from({ length: atATime }, async () => {
-      for (let next; (next = queue.shift()); ) await runSuite(next, { site, backend, db, chrome });
+      for (let next; (next = queue.shift()); ) await runSuite(next, world);
     })
   );
+  // `export const alone = true`: a suite that looks at everything there is,
+  // so nothing may change meanwhile.
+  for (const s of suites.filter((s) => s.alone)) await runSuite(s, world);
 
   const outside = fs.readFileSync(site.logFile, "utf8").match(/\[tests\].*/g) ?? [];
   const unanswered = backend.problems.map((p) => `the stand-in backend couldn't answer: ${p}`);
