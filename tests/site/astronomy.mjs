@@ -18,7 +18,7 @@ const SKY = "document.querySelector('[data-testid=sky-map]')";
 const text = (html) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'");
 
 export default async function (ctx) {
-  await ctx.together(forecast, brightness, picker, map, mapByDay);
+  await ctx.together(forecast, brightness, picker, map, mapByDay, moving, months);
 }
 
 /** The stand-in forecast's humidity is 40 + the hour on the clock there. */
@@ -128,6 +128,50 @@ async function map({ site, check, tab, shot }) {
   check("tapping a star names it on a phone", tapped, await phone.evaluate("document.querySelector('p[role=status]')?.textContent"));
   check("the astronomy page fits on a phone", (await phone.evaluate("document.documentElement.scrollWidth")) <= 360, await phone.evaluate("document.documentElement.scrollWidth"));
   await shot(phone, "phone");
+}
+
+/** Another place without loading the page anew: everything is about that place then. */
+async function moving({ site, check, tab }) {
+  const DEEP = "document.querySelector('[aria-label=\"time of night for deep sky\"]')";
+  const state = `JSON.stringify([${slider}.value,${slider}.max,${DEEP}?.value,${DEEP}?.max].map(v=>v===undefined?null:+v))`;
+  const near = (a, b) => a.every((v, i) => v === b[i] || Math.abs(v - b[i]) <= 1); // (a minute may have passed)
+  const p = await tab();
+  await p.goto(link(site, "Santa Clara"));
+  for (const el of [slider, DEEP]) await p.choose(el, "3");
+  await p.until(`${slider}.value==='3'`);
+  await p.standAt(35.6895, 139.6917);
+  await p.click("[...document.querySelectorAll('button')].find(b=>b.textContent==='use my location')");
+  await p.until("location.search.includes('lat=35.6895')&&document.querySelector('#deep-sky').innerText.toLowerCase().includes('my location')");
+  const [here, url] = [JSON.parse(await p.evaluate(state)), await p.evaluate("location.href")];
+  const fresh = await tab();
+  await fresh.goto(url);
+  const there = JSON.parse(await fresh.evaluate(state));
+  check("after going to another place, the sliders are about its night", near(here, there), [here, there]);
+
+  // Whoever comes for one part of the page stays there.
+  const top = "Math.round(document.querySelector('#moon').getBoundingClientRect().top)";
+  await p.goto(`${site}/astronomy#moon`);
+  check("a link to the moon stays with the moon", (await p.until("location.search.includes('lat=35.6895')")) && (await p.until(`location.hash==='#moon'&&Math.abs(${top})<60`)), [await p.evaluate("location.href"), await p.evaluate(top)]);
+}
+
+/** The Moon's panel: a month, and what comes later. */
+async function months({ site, check, tab }) {
+  const p = await tab();
+  await p.goto(link(site, "Santa Clara"));
+  const events = await p.evaluate("[...document.querySelectorAll('#moon li button')].map(b=>b.innerText)");
+  const eclipses = events.filter((e) => /eclipse/.test(e));
+  check("the next eclipses are listed", eclipses.length === 2, events);
+  const wrong = [];
+  for (const [i, text] of events.entries()) {
+    await p.click(`document.querySelectorAll('#moon li button')[${i}]`);
+    const [, when] = text.match(/ · (\w+ \d+, [\d:]+ [ap]m)/) ?? [];
+    const phase = /lunar eclipse|full/.test(text) ? /full/ : /solar eclipse|new/.test(text) ? /new/ : /quarter/;
+    const said = await p.evaluate("document.querySelector('#moon header').innerText");
+    if (!when || !said.includes(when) || !phase.test(said) || (await p.evaluate("document.querySelectorAll('#moon [aria-pressed=true]').length")) !== 1) wrong.push([text, said]);
+  }
+  check("each shows the Moon of its own day", !wrong.length, wrong);
+  await p.click("[...document.querySelectorAll('#moon button')].find(b=>b.textContent==='↺ now')");
+  check("and back to now", await p.until("document.querySelector('#moon header').innerText.includes('right now')"));
 }
 
 async function mapByDay({ site, check, tab }) {

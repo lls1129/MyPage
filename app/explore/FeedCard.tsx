@@ -81,19 +81,19 @@ export function FeedCard({
       <CardShell tint="astronomy" title="✦ sky tonight">
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-ink/85 mt-1">
           <li>
-            <span className="text-amber-600 font-semibold">sunset</span>{" "}
+            <span className="text-amber-800 font-semibold">sunset</span>{" "}
             <span className="tabular-nums">{feed.sunset}</span>
           </li>
           <li>
-            <span className="text-amber-600 font-semibold">sunrise</span>{" "}
+            <span className="text-amber-800 font-semibold">sunrise</span>{" "}
             <span className="tabular-nums">{feed.sunrise}</span>
           </li>
           <li>
-            <span className="text-amber-600 font-semibold">moon</span>{" "}
+            <span className="text-amber-800 font-semibold">moon</span>{" "}
             {feed.moonPhase} · {Math.round(feed.moonIllumination * 100)}%
           </li>
           <li>
-            <span className="text-amber-600 font-semibold">cloud</span>{" "}
+            <span className="text-amber-800 font-semibold">cloud</span>{" "}
             {cloudLabel}
           </li>
         </ul>
@@ -239,7 +239,7 @@ function LunarList({
 }) {
   if (hits.length === 0) return null;
   const nameCls = accent === "pink" ? "text-pink-800" : "text-amber-800";
-  const metaCls = accent === "pink" ? "text-pink-600" : "text-amber-600";
+  const metaCls = accent === "pink" ? "text-pink-600" : "text-amber-800";
   return (
     <ul className="flex flex-col gap-2">
       {hits.map((h) => (

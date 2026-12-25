@@ -4,7 +4,7 @@ import { positionOf, type PinPosition } from "@/lib/pin-position";
 import type { PinType } from "@/lib/supabase/pins";
 import type { PinDisplayMode } from "@/lib/supabase/settings";
 import type { GlobePin } from "../GlobeScene";
-import { TYPE_COLORS, TYPE_GLYPHS } from "../pin-style";
+import { TYPE_COLORS, TYPE_GLYPHS, TYPE_INKS } from "../pin-style";
 import { TOO_CLOSE, type Stage } from "./stage";
 import { distanceToPart, groupPins, middleOf, unit } from "./view";
 
@@ -61,7 +61,7 @@ export function Pins({
       ))}
       {chosen && onSelectPin ? (
         <Beside stage={stage} id="group" at={middleOf(chosen.map((p) => p.at))} className="w-[230px] z-[105]">
-          <div data-testid="pin-group" className="max-h-[230px] overflow-y-auto rounded-lg border border-pink-100 bg-white p-2 shadow-soft">
+          <div data-testid="pin-group" className="max-h-[230px] overflow-y-auto overscroll-contain rounded-lg border border-pink-100 bg-white p-2 shadow-soft">
             <p className="label px-2 pb-1 pt-0.5 text-lavender-600">{chosen.length} pins here</p>
             <ul>
               {chosen.map((p) => (
@@ -102,7 +102,7 @@ function Face({ pin: { pin, thumbUrl } }: { pin: GlobePin }) {
   ) : (
     <span
       className="flex h-full w-full items-center justify-center text-[17px] font-bold leading-none"
-      style={{ background: SOFT[pin.type], color: TYPE_COLORS[pin.type] }}
+      style={{ background: SOFT[pin.type], color: TYPE_INKS[pin.type] }}
     >
       {TYPE_GLYPHS[pin.type]}
     </span>
@@ -137,9 +137,10 @@ function Marker({
   const name = many ? `${group.length} pins: ${group.map(pinName).join(", ")}` : pinName(first);
   const { selected, isDraft } = first;
   return (
-    <div ref={place} className={"absolute left-0 top-0 h-0 w-0 will-change-transform " + (selected ? "z-[101]! " : "")} data-pins={group.length}>
+    // `data-behind`: out of sight until the picture has put it in its place.
+    <div ref={place} className={"absolute left-0 top-0 h-0 w-0 will-change-transform " + (selected ? "z-[101]! " : "")} data-pins={group.length} data-behind="">
       {display === "dot" ? null : (
-        <span className="absolute -left-1 -top-1 h-2 w-2 rounded-full border border-white/90" style={{ background: colour }} />
+        <span className="theme-keep absolute -left-1 -top-1 h-2 w-2 rounded-full border border-white/90" style={{ background: colour }} />
       )}
       <button
         type="button"
@@ -158,7 +159,7 @@ function Marker({
         {display === "dot" ? (
           <span
             className={
-              "flex items-center justify-center rounded-full border-2 border-white text-[10px] font-bold leading-none text-white shadow-[0_2px_8px_rgba(15,13,46,0.6)] transition-transform group-hover/pin:scale-125 group-focus-visible/pin:scale-125 " +
+              "theme-keep flex items-center justify-center rounded-full border-2 border-white text-[10px] font-bold leading-none text-white shadow-[0_2px_8px_rgba(15,13,46,0.6)] transition-transform group-hover/pin:scale-125 group-focus-visible/pin:scale-125 " +
               (many ? "h-5 min-w-5 px-1 " : "h-3.5 w-3.5 ") +
               (selected ? "scale-150 " : "") +
               (isDraft ? "opacity-70" : "")
@@ -170,7 +171,8 @@ function Marker({
         ) : (
           <span
             className={
-              "relative block h-full w-full origin-bottom transition-transform duration-200 group-hover/pin:scale-110 group-focus-visible/pin:scale-110 " +
+              // (A pin has a white rim in every style of the site.)
+              "theme-keep relative block h-full w-full origin-bottom transition-transform duration-200 group-hover/pin:scale-110 group-focus-visible/pin:scale-110 " +
               (selected ? "scale-[1.18] " : "") +
               (isDraft ? "pin-drop " : "")
             }

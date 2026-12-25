@@ -10,6 +10,7 @@ export default async function ({ site, check, db, headers, backend }) {
   // A hidden album of astrophotos, and one of photos that gets hidden later.
   // (Old dates, so that nothing else shows these as the newest.)
   const [sky, comet, bay, cloud] = Array.from({ length: 4 }, () => randomUUID());
+  for (const [like, name] of [["astrophotos/astro-1", "astrophotos/astro-comet"], ["photos/photo-1", "photos/photo-cloud"]]) backend.files.set(`${name}.png`, backend.files.get(`${like}.png`));
   await db.query(
     `insert into albums (id, name, slug, kind, hidden) values ($1, 'Hidden sky', 'hidden-sky', 'astrophotos', true), ($2, 'Bay', 'bay', 'photos', false)`,
     [sky, bay]

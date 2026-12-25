@@ -39,8 +39,8 @@ function Tube({ number, drawn }: { number: number; drawn: number }) {
         ))}
       </svg>
       <div key={drawn} className="stick-out absolute left-1/2 top-3 -ml-[21px] flex h-[170px] w-[42px] flex-col items-center rounded-full border border-[#D9BC8C] bg-[linear-gradient(90deg,#F3DDB8,#FFF6E4_45%,#F0D8AE)] pt-4 shadow-[0_4px_12px_rgba(60,52,137,0.25)]" title={`第 ${name} 籤`}>
-        <span className="mb-2 h-1.5 w-1.5 rounded-full bg-pink-400" />
-        <span className="flex flex-col items-center gap-1 text-[22px] font-bold leading-none text-pink-800" style={{ fontFamily: `${stickFont.style.fontFamily}, "Songti TC", "STSongti-TC-Regular", "STKaiti", serif` }}>
+        <span className="mb-2 h-1.5 w-1.5 rounded-full bg-[#D4537E]" />
+        <span className="flex flex-col items-center gap-1 text-[22px] font-bold leading-none text-[#72243E]" style={{ fontFamily: `${stickFont.style.fontFamily}, "Songti TC", "STSongti-TC-Regular", "STKaiti", serif` }}>
           {[...name].map((c, i) => (
             <span key={i}>{c}</span>
           ))}

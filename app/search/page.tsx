@@ -219,7 +219,7 @@ function Group({ title, count, children }: { title: string; count: number; child
     <section className="flex flex-col gap-3">
       <h2 className="label text-lavender-600">
         {title} <span className="text-pink-600">· {count}</span>
-        {count > MAX_PER_GROUP ? <span className="text-ink/50 normal-case"> (first {MAX_PER_GROUP})</span> : null}
+        {count > MAX_PER_GROUP ? <span className="text-ink/65 normal-case"> (first {MAX_PER_GROUP})</span> : null}
       </h2>
       {children}
     </section>

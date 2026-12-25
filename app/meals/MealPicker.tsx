@@ -1246,7 +1246,7 @@ function MealRestaurant({
             ) : null}
           </>
         ) : (
-          <span className="text-ink/55">not set</span>
+          <span className="text-ink/65">not set</span>
         )}
         <button
           type="button"

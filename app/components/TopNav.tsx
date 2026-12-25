@@ -30,7 +30,7 @@ const NEW_SEEN_VALUE = "2026-12-25";
 
 const newTabTone = (active: boolean) =>
   active
-    ? "bg-lavender-400 text-white border-lavender-400 shadow-soft"
+    ? "bg-lavender-400 text-[var(--mw-page,#fff)] border-lavender-400 shadow-soft"
     : "bg-lavender-50 text-lavender-800 border-lavender-200 hover:border-lavender-400";
 
 function UnseenDot() {

@@ -53,13 +53,15 @@ export function SkyPanel({
   const now = (new Date(nowISO).getTime() - start) / 60_000;
   const { lat, lon, timezone } = location;
   // It opens with the sky as it is right now, and by day with the first dark hour.
-  const [minutes, setMinutes] = useState(() => {
+  const opening = useMemo(() => {
     if (now >= 0 && now <= night.minutes) return now;
     const sun = night.wanderers[0];
     const heights = Array.from({ length: Math.floor(night.minutes / 10) }, (_, i) => altitudeOf(seenFrom(standingAt(start + i * 600_000, lat, lon), placeOf(sun, i * 10))));
     const dark = heights.findIndex((h) => h < -15);
     return 10 * (dark < 0 ? heights.indexOf(Math.min(...heights)) : dark);
-  });
+  }, [now, night, start, lat, lon]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const minutes = Math.min(night.minutes, picked ?? opening);
   const [playing, setPlaying] = useState(false);
   const [chosen, setChosen] = useState<Spot | null>(null);
 
@@ -107,16 +109,16 @@ export function SkyPanel({
     let frame = requestAnimationFrame(function step(t) {
       const passed = Math.max(0, Math.min(100, t - last)); // (the first frame may be from before the click)
       last = t;
-      setMinutes((m) => Math.min(night.minutes, m + (passed / 20_000) * night.minutes));
+      setPicked((m) => Math.min(night.minutes, (m ?? opening) + (passed / 20_000) * night.minutes));
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, night.minutes]);
+  }, [playing, night.minutes, opening]);
   if (playing && minutes >= night.minutes) setPlaying(false);
 
-  function walk(to: number) {
+  function walk(to: number | null) {
     setPlaying(false);
-    setMinutes(to);
+    setPicked(to);
   }
 
   const up = seen.filter(isUp);
@@ -138,7 +140,7 @@ export function SkyPanel({
             <button
               type="button"
               onClick={() => {
-                if (!playing && minutes >= night.minutes) setMinutes(0);
+                if (!playing && minutes >= night.minutes) setPicked(0);
                 setPlaying(!playing);
               }}
               className="lift rounded-pill border border-pink-200/50 bg-pink-200/20 px-3 py-1.5 text-xs font-semibold text-cream hover:bg-pink-200/35"
@@ -148,7 +150,7 @@ export function SkyPanel({
             {nowInside ? (
               <button
                 type="button"
-                onClick={() => walk(now)}
+                onClick={() => walk(null)}
                 disabled={!away}
                 className="rounded-pill border border-cream/20 bg-cream/10 px-3 py-1.5 text-xs font-semibold text-cream hover:bg-cream/20 disabled:opacity-40"
               >

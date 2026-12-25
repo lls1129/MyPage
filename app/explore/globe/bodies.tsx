@@ -56,8 +56,8 @@ const PIECES = [0, 1, 2, 3].flatMap((column) => [0, 1].map((row) => ({ column, r
 export function Earth({ light, wanted, sharp, close, distance }: BodyProps) {
   const [small, middle, large] = SURFACES.earth;
   const ground = useSharper(sharp ? [small, middle, large] : [small, middle], "picture", wanted);
-  const night = useSharper([sharp ? MAPS.nightLarge : MAPS.night], "values", wanted);
-  const clouds = useSharper([sharp ? MAPS.cloudsLarge : MAPS.clouds], "values", wanted);
+  const night = useSharper(sharp ? [MAPS.night, MAPS.nightLarge] : [MAPS.night], "values", wanted);
+  const clouds = useSharper(sharp ? [MAPS.clouds, MAPS.cloudsLarge] : [MAPS.clouds], "values", wanted);
 
   const shared = useMemo(() => {
     const fading = new Fading();

@@ -197,14 +197,14 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
               }
             }}
             placeholder="jump to a page, pick a theme, or search…"
-            className="flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink/40 focus:outline-none"
+            className="flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink/55 focus:outline-none"
             aria-label="command"
           />
-          <kbd className="text-[10px] font-semibold text-ink/40 border border-pink-100 rounded px-1.5 py-0.5">esc</kbd>
+          <kbd className="text-[10px] font-semibold text-ink/60 border border-pink-100 rounded px-1.5 py-0.5">esc</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto py-1.5" role="listbox">
           {list.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-ink/50">nothing matches</li>
+            <li className="px-4 py-3 text-sm text-ink/65">nothing matches</li>
           ) : (
             list.map((c, i) => (
               <li key={c.id} role="option" aria-selected={i === sel}>
@@ -225,7 +225,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
             ))
           )}
         </ul>
-        <p className="px-4 py-2 border-t border-pink-100 text-[10px] text-ink/45 flex gap-3">
+        <p className="px-4 py-2 border-t border-pink-100 text-[10px] text-ink/65 flex gap-3">
           <span>↑↓ move</span>
           <span>↵ open</span>
           <span className="ml-auto">⌘K or / anywhere</span>

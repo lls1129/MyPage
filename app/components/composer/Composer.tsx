@@ -501,7 +501,7 @@ export function Composer({
                 onClick={() => setAdder(adder === a ? null : a)}
               />
             ))}
-            <span className="text-[10px] text-ink/55 ml-auto">
+            <span className="text-[10px] text-ink/65 ml-auto">
               {draft.overlays.length} of {OVERLAY_LIMIT}
             </span>
             <ToolPill
@@ -593,7 +593,7 @@ export function Composer({
               onToFront={() => setOverlays([...draft.overlays.filter((o) => o.id !== selected.id), selected])}
             />
           ) : draft.overlays.length > 0 ? (
-            <p className="text-[10px] text-ink/55">
+            <p className="text-[10px] text-ink/65">
               tap an overlay to select it · drag to move · top handle rotates · corner handle resizes
             </p>
           ) : null}
@@ -804,13 +804,13 @@ function HistoryPanel({
       off = true;
     };
   }, [kind, id, refreshKey]);
-  if (!versions) return <p className="text-[11px] text-ink/55">loading history…</p>;
+  if (!versions) return <p className="text-[11px] text-ink/65">loading history…</p>;
   if (versions.length === 0) {
-    return <p className="text-[11px] text-ink/55">no saved versions yet — every save from here on is kept.</p>;
+    return <p className="text-[11px] text-ink/65">no saved versions yet — every save from here on is kept.</p>;
   }
   return (
     <div className="flex flex-col gap-1.5" data-testid="composer-history">
-      <p className="text-[10px] text-ink/55">
+      <p className="text-[10px] text-ink/65">
         every save is kept (newest {versions.length}). restoring never deletes newer versions, so you can always go back.
       </p>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -863,7 +863,7 @@ function StatusText({ status, dirty }: { status: { kind: string; msg?: string };
   if (status.kind === "saved") return <span className="text-[11px] text-lavender-600">✓ saved</span>;
   if (status.kind === "copied")
     return <span className="text-[11px] text-lavender-600">✓ saved as a new photo — this one didn’t change</span>;
-  return <span className="text-[11px] text-ink/50">no changes</span>;
+  return <span className="text-[11px] text-ink/65">no changes</span>;
 }
 
 function Panel({ children }: { children: React.ReactNode }) {

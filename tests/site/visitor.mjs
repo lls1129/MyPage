@@ -14,6 +14,8 @@ export default async function ({ site, tab, check }) {
   check("photos show", (await p.evaluate(`${TILE}.length`)) >= 8);
   check("pictures load", await p.until(`${TILE}.slice(0,3).every(e=>e.querySelector('img').naturalWidth>0)`));
   check("hidden photos and albums stay out of sight", await p.evaluate("!/Only for me|Secret/.test(document.documentElement.outerHTML)"));
+  // (In an album: on /photos other parts of the tests upload videos meanwhile.)
+  await p.goto(`${site}/photos/album/cats`);
   await p.click(`${TILE}[0]`);
   check("a photo opens large", await p.until(`!!${BOX}`));
   const first = await p.evaluate(PICTURES);

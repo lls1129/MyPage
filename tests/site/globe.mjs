@@ -3,7 +3,7 @@
 // no other test has pins. It runs alone: it changes the settings for all pins,
 // and drawing globes is a lot of work for a computer without a graphics chip.
 
-import { byText } from "../support/browser.mjs";
+import { byText, contrast } from "../support/browser.mjs";
 import { brightness, inDaylight, pinCalled, spotNow, spotOf } from "../support/globe.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 
@@ -67,6 +67,21 @@ async function gathering(ctx) {
   const LIST = "document.querySelector('[data-testid=pin-group]')";
   check("what is on the very same spot gets a list", await p.until(`${LIST}?.querySelectorAll('li').length===2`));
   await shot(p, "list");
+  const list = await p.evaluate(`(()=>{const r=${LIST}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  const gapNow = async () => apart(p, "Whales", await p.evaluate(`${group(2)}.querySelector('button').title`));
+  const gapBefore = await gapNow();
+  await p.cdp("Input.dispatchMouseEvent", { type: "mouseWheel", ...list, deltaX: 0, deltaY: -300 });
+  await sleep(300);
+  check("the wheel is for the list then, not for the globe", (await gapNow()) === gapBefore, [gapBefore, await gapNow()]);
+  const readable = [];
+  for (const theme of ["", "midnight"]) {
+    await p.evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
+    await sleep(300);
+    readable.push(await contrast(p, `${LIST}.querySelector('li .line-clamp-2')`));
+  }
+  await shot(p, "list-midnight");
+  check("it can be read in the midnight style, too", readable.every((c) => c > 6), readable);
+  await p.evaluate("delete document.documentElement.dataset.theme");
   await p.key("Escape");
   check("escape closes the list", await p.until(`!${LIST}`));
   await p.click(`${group(2)}.querySelector('button')`);
@@ -119,8 +134,11 @@ async function byHand(ctx) {
   const back = await spotOf(p, "Gull");
 
   const wide = await apart(p, "Gull", "Tern");
+  const scrolled = await p.evaluate("scrollY");
   await p.cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x: back.x, y: back.y - 26, deltaX: 0, deltaY: -400 });
   check("the wheel comes closer, also above a pin", await eventually(async () => (await apart(p, "Gull", "Tern")) > wide * 1.1), [wide, await apart(p, "Gull", "Tern")]);
+
+  check("and the page doesn't scroll along", scrolled > 0 && (await p.evaluate("scrollY")) === scrolled, [scrolled, await p.evaluate("scrollY")]);
 
   // Nobody has to use a mouse.
   await p.evaluate(`${pinCalled("Gull")}.focus()`);
@@ -132,6 +150,69 @@ async function byHand(ctx) {
   await p.key("Escape");
   check("and then closes the pin", await p.until("!document.querySelector('textarea')"));
   check("no errors by hand", !p.problems.length, p.problems.slice(0, 3));
+}
+
+/** Pins on the side one doesn't see. */
+async function farSide(ctx) {
+  const { site, tab, check, db } = ctx;
+  const [lost] = await add(ctx, 42, -140, ["Lost"]); // opposite the one below
+  await add(ctx, -42, 40, ["Found"]);
+  const p = await tab({ as: "admin" });
+  await calm(p);
+  await p.goto(`${site}/explore?pin=${lost}`);
+  await p.until(label("move pin"), 20000);
+  const seen = (name) => `(m=>!!m&&!m.hasAttribute('data-behind')&&+getComputedStyle(m).opacity>0.5)(${pinCalled(name)}?.closest('[data-pins]'))`;
+  check("the far side of the globe is out of sight", (await p.until(seen("Lost"))) && !(await p.evaluate(seen("Found"))));
+  await p.click(label("move pin"));
+  await p.evaluate("document.querySelector('[data-globe]').focus()");
+  for (let i = 0; i < 13; i++) await p.key("ArrowRight"); // half around
+  await p.until(`!${seen("Lost")}`);
+  const middle = await p.evaluate("(()=>{const r=document.querySelector('[data-globe]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2+60}})()");
+  await p.mouse("mousePressed", middle.x, middle.y);
+  await p.mouse("mouseReleased", middle.x, middle.y);
+  const moved = await eventually(async () => {
+    const { position_x: x, position_z: z } = (await db.query("select position_x, position_z from pins where id = $1", [lost])).rows[0];
+    const lon = (Math.atan2(-z, x) * 180) / Math.PI;
+    return lon > 0 && lon < 90 && Math.round(lon);
+  });
+  check("a pin can be moved to the other side", moved);
+  check("where one sees it at once", await p.until(seen("Lost")));
+  await p.click(label("close"));
+
+  // The keyboard goes through all of them.
+  await p.evaluate("document.querySelector('[data-globe]').focus()");
+  for (let i = 0; i < 13; i++) await p.key("ArrowRight");
+  check("they are behind now", await p.until(`!${seen("Found")}`));
+  await p.evaluate(`${pinCalled("Found")}.focus()`);
+  check("with the keyboard one gets there, and the globe turns", await p.until(seen("Found")));
+  check("no errors on the far side", !p.problems.length, p.problems.slice(0, 3));
+}
+
+/** Big and small screens, fast and slow computers. */
+async function sizes({ site, tab, check }) {
+  const maps = (p) => p.requests.map((r) => r.url.match(/earth-(night|clouds)-\dk/)?.[0]).filter(Boolean);
+  const big = await tab({ width: 1900, height: 1750 });
+  await calm(big);
+  await big.goto(`${site}/explore`);
+  await big.until("!!document.querySelector('[data-pins]')", 20000);
+  check("a globe of this size does with the small maps", (await eventually(() => maps(big).length === 2)) && maps(big).every((m) => m.endsWith("2k")), maps(big));
+  await big.click(label("fullscreen"));
+  check("a bigger one gets sharper city lights and clouds", await eventually(() => ["earth-night-4k", "earth-clouds-4k"].every((m) => maps(big).includes(m)), 20000), maps(big));
+
+  const slow = await tab();
+  await calm(slow);
+  // As in a browser without a graphics chip.
+  await slow.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: "{const o=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(n){return n===37446?'SwiftShader':o.call(this,n)}}",
+  });
+  await slow.goto(`${site}/explore`);
+  const dots = "(c=>c&&Math.round(c.width/c.clientWidth*100)/100)(document.querySelector('[data-globe] canvas'))";
+  check("a slow computer draws fewer points", await slow.until(`${dots}===0.6`, 20000), await slow.evaluate(dots));
+  for (const step of ["closer", "closer", "the whole globe"]) {
+    await slow.click(label(step));
+    await sleep(200);
+  }
+  check("and it stays at that", (await slow.evaluate(dots)) === 0.6, await slow.evaluate(dots));
 }
 
 async function dayAndNight({ site, tab, check, shot }) {
@@ -206,6 +287,7 @@ export default async function (ctx) {
   await settings(ctx, "popup", "card");
   await ctx.together(gathering, withFingers);
   await ctx.together(byHand, dayAndNight);
+  await ctx.together(farSide, sizes);
   await settings(ctx, "panel", "dot");
   await ctx.together(asDots);
 }

@@ -30,8 +30,10 @@ export function MoonPanel({
 }) {
   const [start, end, now] = [startISO, endISO, nowISO].map((iso) => new Date(iso).getTime());
   const { timezone } = location;
-  // The moment that's shown. Tapping an event gives its exact minute.
-  const [at, setAt] = useState(now);
+  // Now, until somebody picks another moment. Tapping an event gives its exact
+  // minute: an eclipse may be months away, far beyond the end of the slider.
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = picked ?? now;
   const moon = useMemo(() => (at === now ? initialSnapshot : moonAt(new Date(at), location)), [at, now, initialSnapshot, location]);
 
   // The rail is as bright as the Moon on that day.
@@ -81,7 +83,7 @@ export function MoonPanel({
           max={Math.round((end - start) / STEP)}
           step={1}
           value={Math.round((at - start) / STEP)}
-          onChange={(e) => setAt(start + Number(e.target.value) * STEP)}
+          onChange={(e) => setPicked(start + Number(e.target.value) * STEP)}
           aria-label="day of the moon"
           aria-valuetext={`${monthDay(at, timezone)}, ${moon.phaseName}`}
           className="slider-sky w-full"
@@ -91,7 +93,7 @@ export function MoonPanel({
           <span>{monthDay(start, timezone)}</span>
           <button
             type="button"
-            onClick={() => setAt(now)}
+            onClick={() => setPicked(null)}
             disabled={at === now}
             className="rounded-pill border border-cream/20 bg-cream/10 px-3 py-1 text-[11px] text-cream hover:bg-cream/20 disabled:opacity-40"
           >
@@ -111,7 +113,7 @@ export function MoonPanel({
               <li key={ev.iso + ev.kind}>
                 <button
                   type="button"
-                  onClick={() => setAt(Math.min(end, time))}
+                  onClick={() => setPicked(time)}
                   aria-pressed={at === time}
                   className={
                     "lift flex h-full w-full items-center gap-3 rounded-md border px-3.5 py-2.5 text-left text-[13px] font-semibold " +

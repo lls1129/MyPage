@@ -14,11 +14,23 @@ function drawsByItself(gl: THREE.WebGLRenderer): boolean {
 }
 
 /** Moves the camera: by hand, in flight, and slowly by itself. */
-export function Rig({ stage, start, turning, speed }: { stage: Stage; start: PinPosition; turning: boolean; speed: number }) {
+export function Rig({
+  stage,
+  start,
+  turning,
+  speed,
+  onCoarser,
+}: {
+  stage: Stage;
+  start: PinPosition;
+  turning: boolean;
+  speed: number;
+  /** How many pixels per point this device can manage. */
+  onCoarser: (dpr: number) => void;
+}) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
-  const setDpr = useThree((s) => s.setDpr);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -55,7 +67,7 @@ export function Rig({ stage, start, turning, speed }: { stage: Stage; start: Pin
     let dpr = gl.getPixelRatio();
     if (drawsByItself(gl)) {
       FILTER.finest = 1;
-      setDpr((dpr = 0.6));
+      onCoarser((dpr = 0.6));
     }
     const timer = setInterval(() => {
       const now = performance.now();
@@ -66,10 +78,10 @@ export function Rig({ stage, start, turning, speed }: { stage: Stage; start: Pin
       if (busy < 2 || dpr <= 0.75) return;
       busy = 0;
       dpr = Math.max(0.75, dpr * 0.7);
-      setDpr(dpr);
+      onCoarser(dpr);
     }, 1200);
     return () => clearInterval(timer);
-  }, [gl, setDpr]);
+  }, [gl, onCoarser]);
 
   useFrame((_, seconds) => {
     const controls = stage.controls;

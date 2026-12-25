@@ -80,7 +80,7 @@ export function RenderWorker() {
       ) : (
         <>
           <span className="text-pink-600">couldn’t update {q.failed} picture{q.failed === 1 ? "" : "s"}</span>
-          {q.lastError ? <span className="text-ink/50 font-normal max-w-[220px] truncate">{q.lastError}</span> : null}
+          {q.lastError ? <span className="text-ink/65 font-normal max-w-[220px] truncate">{q.lastError}</span> : null}
         </>
       )}
     </div>,

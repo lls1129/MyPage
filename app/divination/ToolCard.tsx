@@ -15,7 +15,7 @@ const TINTS = {
   amber: {
     border: "border-amber-100",
     stage: "bg-[radial-gradient(circle_at_50%_35%,color-mix(in_oklab,var(--color-amber-100)_16%,var(--mw-surface,#fff)),color-mix(in_oklab,var(--color-amber-100)_60%,var(--mw-surface,#fff)))]",
-    label: "text-amber-600",
+    label: "text-amber-800",
     title: "text-amber-800",
     button: "bg-amber-100 text-amber-800 border-amber-100 hover:border-amber-400",
     chip: "text-amber-800 border-amber-100",

@@ -516,7 +516,7 @@ export function AlbumPageAdmin({
                   ⤢ view
                 </button>
               </div>
-              <p className="text-[10px] text-ink/55 tabular-nums truncate">
+              <p className="text-[10px] text-ink/70 tabular-nums truncate">
                 {album.cover_image_url}
               </p>
               {/* The cover editor: crop (square), filter, frame and

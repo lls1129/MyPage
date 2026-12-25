@@ -190,7 +190,7 @@ function AlbumRow({
             <span
               className={
                 "text-sm font-semibold " +
-                (album.hidden ? "text-pink-800/55" : "text-pink-800")
+                (album.hidden ? "text-pink-800/70" : "text-pink-800")
               }
             >
               {album.name}

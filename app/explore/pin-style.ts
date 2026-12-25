@@ -6,6 +6,13 @@ export const TYPE_COLORS: Record<PinType, string> = {
   astronomy: "#EF9F27",
 };
 
+/** Dark enough to be read on a light tint of the same colour. */
+export const TYPE_INKS: Record<PinType, string> = {
+  travel: "#993556",
+  diary: "#534AB7",
+  astronomy: "#854F0B",
+};
+
 export const TYPE_LABELS: Record<PinType, string> = {
   travel: "✈ travel",
   diary: "✿ diary",

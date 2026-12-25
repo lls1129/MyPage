@@ -66,7 +66,8 @@ function Targets({ nowISO, topTargets, photographicCount, magCutoff = 10, locati
   const { lat, lon, timezone } = location;
   const now = new Date(nowISO).getTime();
   const nowInside = now >= start && now <= end;
-  const [at, setAt] = useState(Math.max(start, Math.min(end, now)));
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = Math.max(start, Math.min(end, picked ?? now));
   const along = (at - start) / (end - start);
 
   const curves = useMemo(
@@ -94,7 +95,7 @@ function Targets({ nowISO, topTargets, photographicCount, magCutoff = 10, locati
           max={Math.round((end - start) / STEP)}
           step={1}
           value={Math.round((at - start) / STEP)}
-          onChange={(e) => setAt(start + Number(e.target.value) * STEP)}
+          onChange={(e) => setPicked(start + Number(e.target.value) * STEP)}
           aria-label="time of night for deep sky"
           aria-valuetext={clockTime(at, timezone)}
           className="w-full"
@@ -104,7 +105,7 @@ function Targets({ nowISO, topTargets, photographicCount, magCutoff = 10, locati
           {nowInside ? (
             <button
               type="button"
-              onClick={() => setAt(now)}
+              onClick={() => setPicked(null)}
               disabled={at === now}
               className="rounded-pill border border-cream/20 bg-cream/10 px-3 py-1 text-[11px] text-cream hover:bg-cream/20 disabled:opacity-40"
             >

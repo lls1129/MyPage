@@ -120,24 +120,28 @@ export default async function AstronomyPage(
   const maxMag = bortle?.dsoMaxMag ?? atlasSky?.faintest ?? 10;
   const dark = darkNear(now, location);
   const lit = moonInitialSnapshot.illumination;
-  const moonUp = dark ? moonUpShare(dark, location) : 1;
+  const span = dark ?? { start, end };
+  const moonUp = moonUpShare(span, location);
   const ranked = dark ? computeTonightDSOs(location, dark, { minPeakAlt: 25, maxMag, moonIllumination: lit, moonAboveHorizonFraction: moonUp }) : [];
   const topTargets = ranked.slice(0, 8).map((t) => ({ ...t, constellation: constellationName(t.dso.con) }));
   const photographicCount = ranked.filter((r) => r.peakAltDeg >= 35 && r.dso.mag !== null && r.dso.mag < maxMag).length;
   const moonNote = moonWords(lit, moonUp);
 
-  const nightHours = hourly.filter((h) => dark && h.cloudCoverPct !== null && new Date(h.iso) >= dark.start && new Date(h.iso) <= dark.end);
+  const nightHours = hourly.filter((h) => h.cloudCoverPct !== null && new Date(h.iso) >= span.start && new Date(h.iso) <= span.end);
   const rec = pickRecommendation({
     cloudPct: nightHours.length ? nightHours.reduce((sum, h) => sum + h.cloudCoverPct!, 0) / nightHours.length : weather.cloudCoverPct,
     moonLit: lit,
     moonUp,
     planets: planetsOf(night, location),
+    light: dark ? "dark" : sun || SunCalc.getPosition(now, location.lat, location.lon).altitude < 0 ? "twilight" : "day",
   });
 
   const allAstrophotos =
     astrophotosResult.kind === "ok" ? astrophotosResult.astrophotos : [];
   const astrophotos = allAstrophotos.filter((a) => !a.album_id);
   const astrophotoAlbumsWithCovers = withCovers(astrophotoAlbums, allAstrophotos);
+  // Another place has another night: what was picked for the old one is forgotten.
+  const place = `${location.lat},${location.lon}`;
   return (
     <PageShell>
       <PageHeader
@@ -187,7 +191,7 @@ export default async function AstronomyPage(
           />
         </dl>
 
-        <SkyPanel night={night} nowISO={now.toISOString()} location={location} faintest={bortle?.nelm ?? atlasSky?.nakedEye ?? null} />
+        <SkyPanel key={place} night={night} nowISO={now.toISOString()} location={location} faintest={bortle?.nelm ?? atlasSky?.nakedEye ?? null} />
 
         <WeatherGrid
           hours={hourly}
@@ -213,6 +217,7 @@ export default async function AstronomyPage(
       />
 
       <DeepSkyPanel
+        key={place}
         darkStartISO={dark ? dark.start.toISOString() : null}
         darkEndISO={dark ? dark.end.toISOString() : null}
         nowISO={now.toISOString()}

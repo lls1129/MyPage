@@ -12,7 +12,7 @@ export const pinCalled = (name) => `[...document.querySelectorAll('[data-pins] b
 
 /** Where the spot of a pin is in the window, now; undefined if it's on the far side. */
 export const spotNow = (p, name) =>
-  p.evaluate(`(()=>{const m=${pinCalled(name)}?.closest('[data-pins]');if(!m||m.style.visibility==='hidden')return;const r=m.getBoundingClientRect();return {x:r.x,y:r.y}})()`);
+  p.evaluate(`(()=>{const m=${pinCalled(name)}?.closest('[data-pins]');if(!m||m.hasAttribute('data-behind'))return;const r=m.getBoundingClientRect();return {x:r.x,y:r.y}})()`);
 
 /** The same, once the globe has come to rest. */
 export async function spotOf(p, name) {

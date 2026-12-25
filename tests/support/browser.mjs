@@ -301,6 +301,16 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   };
 }
 
+/** How well a text can be read on what is behind it. (4.5 is good, below 3 is bad.) */
+export const contrast = (p, el) =>
+  p.evaluate(`(()=>{
+    const g=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});
+    const paint=(layers)=>{g.clearRect(0,0,1,1);for(const c of layers){g.fillStyle=c;g.fillRect(0,0,1,1)}return [...g.getImageData(0,0,1,1).data].slice(0,3)};
+    const light=(c)=>c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+    const el=${el},layers=[];for(let e=el;e;e=e.parentElement)layers.unshift(getComputedStyle(e).backgroundColor);
+    const [a,b]=[light(paint(layers)),light(paint([...layers,getComputedStyle(el).color]))].sort((x,y)=>y-x);
+    return Math.round((a+.05)/(b+.05)*10)/10})()`);
+
 /** Finder for a visible element by its text. */
 export const byText = (text, selector = "button,a") =>
   `[...document.querySelectorAll(${JSON.stringify(selector)})].filter(e=>e.getClientRects().length&&e.textContent.trim().toLowerCase().includes(${JSON.stringify(text.toLowerCase())}))[0]`;

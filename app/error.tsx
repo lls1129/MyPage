@@ -42,7 +42,7 @@ export default function ErrorPage({
           ✿ home
         </Link>
       </div>
-      {error.digest ? <p className="text-[11px] text-ink/40">ref {error.digest}</p> : null}
+      {error.digest ? <p className="text-[11px] text-ink/60">ref {error.digest}</p> : null}
     </div>
   );
 }

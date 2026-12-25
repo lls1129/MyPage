@@ -94,7 +94,8 @@ export function LocationPicker({
     if (params?.get("lat") || params?.get("sky")) return;
     const loc = readSavedLocation();
     const savedSky = readSavedSky();
-    if (loc || savedSky) router.replace(`/astronomy?${locationToParams(loc ?? current, savedSky).toString()}`);
+    // (Whoever came for one part of the page, like #moon, stays there.)
+    if (loc || savedSky) router.replace(`/astronomy?${locationToParams(loc ?? current, savedSky).toString()}${window.location.hash}`, { scroll: false });
     // Run only once on mount; the searchParams check above guards against loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

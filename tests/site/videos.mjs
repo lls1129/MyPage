@@ -100,7 +100,6 @@ export default async function ({ site, tab, check, db, backend, shot }) {
     await p.click(SEND);
   };
   const alert = "[...document.querySelectorAll('form p,[role=alert]')].map(e=>e.textContent).join(' ')";
-  const stored = () => [...backend.files.keys()].filter((k) => !k.includes("rendered/")).sort().join();
   await again(CLIP, "(()=>{const o=AudioEncoder.isConfigSupported;AudioEncoder.isConfigSupported=async c=>/^mp4a/.test(c.codec)?{supported:false,config:c}:o.call(AudioEncoder,c);return 0})()");
   const plain = await eventually(async () => (await videos())[0], 40000);
   check("where the sound can't be made, it's taken over as it is", fileOf(plain?.video_url)?.body.includes("mp4a") && !fileOf(plain.video_url).body.includes("Opus"));
@@ -108,15 +107,17 @@ export default async function ({ site, tab, check, db, backend, shot }) {
   const bytes = fs.readFileSync(CLIP);
   for (const box of ["mp4a", "esds"]) bytes.write("zzzz", bytes.indexOf(box), "latin1");
   fs.writeFileSync(strange, bytes);
-  const full = stored();
   await again(strange);
   check("a video never loses its sound without a word", await p.until(`${alert}.includes('can’t read the sound')`, 20000), await p.evaluate(alert));
   p.problems.length = 0;
   for (const [bucket, what] of [["videos", "film"], ["photos", "still"]]) {
     await p.block(`*/upload/sign/${bucket}/*`);
+    const before = p.requests.length;
     await again(CLIP);
     check(`when the ${what} doesn't arrive, that is said`, await p.until(`/${bucket === "videos" ? "connection broke off" : "clip.mp4: "}/.test(${alert})`, 40000), await p.evaluate(alert));
-    check("and nothing stays behind", (await eventually(() => stored() === full)) && (await videos()).length === 1, stored());
+    // (Only its own files: other parts of the tests upload things meanwhile.)
+    const sent = p.requests.slice(before).map((r) => r.url.match(/\/upload\/sign\/([^?]+)/)?.[1]).filter(Boolean);
+    check("and nothing stays behind", sent.length > 0 && (await eventually(() => !sent.some((k) => backend.files.has(k)))) && (await videos()).length === 1, sent);
     await p.block();
   }
   await p.goto(`${site}/admin/photos/upload`);

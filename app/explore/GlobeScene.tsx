@@ -60,6 +60,9 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
   const onScreen = useOnScreen(box);
   const [daylight, setDaylight] = useDaylight();
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [dpr, setDpr] = useState<number | [number, number]>([1, 2]);
+  const above = useRef<HTMLDivElement>(null);
+  useEffect(() => zoomThrough(above.current!, stage), [stage, body]);
   useEffect(() => {
     stage.calm = calm;
     stage.onGap = setGap;
@@ -108,17 +111,16 @@ export default function GlobeScene({ body, onBodyClick, pins, display, onSelectP
         <Canvas
           flat
           camera={{ position: [0, 0, 2.8], fov: VIEW_ANGLE, near: 0.05, far: 100 }}
-          dpr={[1, 2]}
+          dpr={dpr}
           gl={{ antialias: true, alpha: false }}
           frameloop={onScreen ? "always" : "never"}
         >
-          <Rig stage={stage} start={start} turning={autoRotate} speed={dragSpeed} />
+          <Rig stage={stage} start={start} turning={autoRotate} speed={dragSpeed} onCoarser={setDpr} />
           <Scene body={body} stage={stage} daylight={daylight} calm={calm} onTap={(at) => (openGroup ? setOpenGroup(null) : onBodyClick(at))} />
         </Canvas>
       </div>
       <PlaceNames key={`names-${body}`} stage={stage} body={body} close={body === "moon" || gap < 34 / 600} />
-      {/* `theme-keep`: the picture is dark in every style of the site. */}
-      <div key={body} className="globe-pins pointer-events-none absolute inset-0 overflow-hidden theme-keep" onWheel={(e) => passWheel(e, stage)}>
+      <div key={body} ref={above} className="globe-pins pointer-events-none absolute inset-0 overflow-hidden">
         <Pins stage={stage} pins={pins} display={display} gap={gap} openGroup={openGroup} setOpenGroup={setOpenGroup} onSelectPin={onSelectPin} />
       </div>
       {popup ? (
@@ -217,9 +219,10 @@ function Scene({ body, stage, daylight, calm, onTap }: { body: PinBody; stage: S
   const [size, setSize] = useState({ sharp: false, close: 2.2 });
   useFrame(({ gl, size: { width, height } }) => {
     const dpr = gl.getPixelRatio();
-    const sharp = Math.min(width, height) * dpr > 1000 && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    // (Once it has the sharp ones, it keeps them.)
+    const sharp = size.sharp || (Math.min(width, height) * dpr > 1000 && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData);
     const close = Math.round((1 + (focal(height) * dpr) / ((sharp ? 652 : 326) * 2.2)) * 10) / 10;
-    if (sharp !== size.sharp || close !== size.close) setSize({ sharp: sharp || size.sharp, close });
+    if (sharp !== size.sharp || close !== size.close) setSize({ sharp, close });
   });
   const props = { sharp: size.sharp, close: size.close, distance: stage.distance };
   return (
@@ -246,7 +249,7 @@ function Buttons({ aside, whole, zoom, daylight, onDaylight }: { aside: boolean;
     "flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-skynavy-900/55 text-[17px] leading-none text-cream backdrop-blur-sm transition-colors hover:bg-skynavy-500 pointer-coarse:h-10 pointer-coarse:w-10";
   return (
     // On a phone an open window needs their place.
-    <div className={"absolute bottom-3 right-3 z-[90] flex flex-col gap-1.5 transition-opacity " + (aside ? "max-sm:pointer-events-none max-sm:opacity-0" : "")}>
+    <div className={"theme-keep absolute bottom-3 right-3 z-[90] flex flex-col gap-1.5 transition-opacity " + (aside ? "max-sm:pointer-events-none max-sm:opacity-0" : "")}>
       <button type="button" className={look} onClick={onDaylight} aria-pressed={daylight} title={daylight ? "daylight everywhere · tap for day and night as they are now" : "day and night as they are now · tap for daylight everywhere"} aria-label="daylight everywhere">
         <Icon name={daylight ? "sun" : "moon"} />
       </button>
@@ -263,10 +266,18 @@ function Buttons({ aside, whole, zoom, daylight, onDaylight }: { aside: boolean;
   );
 }
 
-/** Pins lie above the picture, and yet one can zoom over them. */
-function passWheel(e: React.WheelEvent, stage: Stage) {
-  const { clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey } = e;
-  stage.canvas?.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey }));
+/** Pins lie above the picture, and yet one can zoom over them. (Not over an
+ *  open list, which scrolls.) React's own `onWheel` couldn't keep the page
+ *  from scrolling along. */
+function zoomThrough(pins: HTMLElement, stage: Stage) {
+  const pass = (e: WheelEvent) => {
+    if ((e.target as Element).closest("[data-testid=pin-group]")) return;
+    e.preventDefault();
+    const { clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey } = e;
+    stage.canvas?.dispatchEvent(new WheelEvent("wheel", { cancelable: true, clientX, clientY, deltaX, deltaY, deltaMode, ctrlKey }));
+  };
+  pins.addEventListener("wheel", pass, { passive: false });
+  return () => pins.removeEventListener("wheel", pass);
 }
 
 /** Somebody who asked their device for less motion. */

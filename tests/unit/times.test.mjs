@@ -77,15 +77,24 @@ test("a day begins at midnight there", () => {
 });
 
 test("what tonight is good for", () => {
-  const night = (more) => pickRecommendation({ cloudPct: 10, moonLit: 0.5, moonUp: 0.6, planets: ["jupiter"], ...more }).headline;
+  const words = (more) => pickRecommendation({ cloudPct: 10, moonLit: 0.5, moonUp: 0.6, planets: ["jupiter"], light: "dark", ...more });
+  const night = (more) => words(more).headline;
   assert.match(night({ cloudPct: 92 }), /stay in/);
   assert.match(night({ moonLit: 0.99, moonUp: 1 }), /moonlight/);
   assert.match(night({}), /moon-watching/);
   assert.match(night({ moonLit: 0.05 }), /dark-sky/);
   assert.match(night({ moonLit: 0.2, moonUp: 0.5 }), /planet hunt/);
   assert.match(night({ moonLit: 0.2, moonUp: 0.5, planets: [] }), /fair/);
+  // Nobody is sent out for the milky way under clouds, or where it stays light.
+  const best = { moonLit: 0.05, moonUp: 0 };
+  assert.match(words({ ...best, cloudPct: 35 }).body, /milky way/);
+  for (const more of [{ cloudPct: 45 }, { cloudPct: 75 }, { light: "twilight" }, { light: "day" }]) assert.doesNotMatch(words({ ...best, ...more }).body, /milky way/, JSON.stringify(more));
+  assert.match(words({ ...best, cloudPct: 60 }).body, /60% of the sky.*jupiter may show/);
+  assert.match(words({ cloudPct: 60 }).body, /jupiter and the moon may show/);
+  assert.match(words({ ...best, light: "twilight" }).body, /never gets really dark. jupiter and the brightest stars will show/);
+  assert.match(night({ light: "day" }), /sun stays up/);
   // Without a forecast nothing is said about clouds.
-  assert.doesNotMatch(pickRecommendation({ cloudPct: null, moonLit: 0.05, moonUp: 0, planets: [] }).body, /cloud|clear/);
+  assert.doesNotMatch(words({ ...best, cloudPct: null, planets: [] }).body, /cloud|clear/);
 });
 
 test("names of deep-sky things and of their constellations", () => {

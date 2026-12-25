@@ -83,7 +83,7 @@ export class Stage {
   }
 
   place(key: string, marker: Omit<Marker, "front"> | null) {
-    if (marker) this.markers.set(key, { ...marker, front: true });
+    if (marker) this.markers.set(key, { ...marker, front: !marker.node.hasAttribute("data-behind") });
     else this.markers.delete(key);
   }
   open(key: string, window: Omit<Window_, "width" | "height"> | null) {
@@ -217,7 +217,8 @@ export class Stage {
       const seen = front > 0;
       if (seen !== marker.front) {
         marker.front = seen;
-        style.visibility = seen ? "" : "hidden";
+        // (See globals.css. The keyboard still reaches it there.)
+        marker.node.toggleAttribute("data-behind", !seen);
       }
       if (!seen) continue;
       const scale = 0.78 + 0.22 * Math.min(1, front * 3);

@@ -36,7 +36,7 @@ export function IssPanel({ result, timezone, nowISO }: { result: IssPassesResult
                 <p className="font-script text-pink-800 text-[24px] leading-tight">{clockTime(p.start, timezone)}</p>
                 <p className="text-xs text-ink/75 mt-0.5">
                   up to {p.maxElevationDeg}°, {p.durationMin} min
-                  {p.maxElevationDeg >= 40 ? <span className="block font-semibold text-amber-600">high and bright ✦</span> : null}
+                  {p.maxElevationDeg >= 40 ? <span className="block font-semibold text-amber-800">high and bright ✦</span> : null}
                 </p>
               </div>
             </li>

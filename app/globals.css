@@ -479,6 +479,9 @@ html {
 /* Pins wait until the globe they are on has arrived. */
 @keyframes globe-pins-in { from { opacity: 0; } }
 .globe-pins { animation: globe-pins-in 0.45s ease 0.5s backwards; }
+/* On the far side: out of sight, but there for the keyboard, which turns the globe. */
+.globe-pins [data-behind] { opacity: 0 !important; }
+.globe-pins [data-behind] button { pointer-events: none; }
 /* A new pin drops onto its spot. */
 @keyframes pin-drop {
   0% { transform: translateY(-26px) scale(0.9); opacity: 0; }

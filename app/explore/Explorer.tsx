@@ -575,7 +575,7 @@ export function Explorer({
         onPointerCancel={handlePointerLeave}
         data-testid="globe"
         className={
-          "bg-[radial-gradient(ellipse_at_center,#1a1530_0%,#0a0818_100%)] overflow-hidden theme-keep " +
+          "bg-[radial-gradient(ellipse_at_center,#1a1530_0%,#0a0818_100%)] overflow-hidden " +
           (fullscreen
             ? "fixed inset-0 z-[120]"
             : "relative aspect-[4/5] sm:aspect-[4/3] max-h-[84svh] rounded-lg border-2 border-[var(--mw-surface,#fff)] shadow-soft")
@@ -587,7 +587,7 @@ export function Explorer({
             onClick={() => setFullscreen(false)}
             aria-label="exit fullscreen"
             title="exit fullscreen"
-            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-[115] h-9 rounded-pill px-3.5 text-xs font-semibold bg-skynavy-900/55 text-cream border border-white/25 backdrop-blur-sm hover:bg-skynavy-500"
+            className="theme-keep absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-[115] h-9 rounded-pill px-3.5 text-xs font-semibold bg-skynavy-900/55 text-cream border border-white/25 backdrop-blur-sm hover:bg-skynavy-500"
           >
             ✕ exit
           </button>
