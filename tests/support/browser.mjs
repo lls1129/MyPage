@@ -210,7 +210,11 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     let last = null;
     let still = 0;
     while (Date.now() - began < 8000 * patience()) {
-      const now = await look(!last?.free);
+      // What it is in may not be there yet either: "null" has no querySelector.
+      const now = await look(!last?.free).catch((e) => {
+        if (!e.message.startsWith("TypeError")) throw e;
+        return null;
+      });
       const same = now && last && Math.abs(now.x - last.x) < 1 && Math.abs(now.y - last.y) < 1 && now.w === last.w;
       still = same && now.free ? still + 1 : 0;
       if (still >= 2) return now;
