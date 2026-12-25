@@ -7,7 +7,9 @@ import { ADMIN_EMAIL, ANON_KEY, SERVICE_KEY } from "./backend.mjs";
 
 export const ROOT = path.resolve(import.meta.dirname, "../..");
 export const OUTPUT = path.join(ROOT, "tests/output");
-export const BACKEND_PORT = 54990;
+/** TEST_PORT=55990 npm test: when something else is using these. */
+export const BACKEND_PORT = Number(process.env.TEST_PORT) || 54990;
+export const SITE_PORT = BACKEND_PORT + 1;
 export const BACKEND = `http://127.0.0.1:${BACKEND_PORT}`;
 const NEXT = path.join(ROOT, "node_modules/next/dist/bin/next");
 

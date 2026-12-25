@@ -16,7 +16,7 @@ import { launch, openTab } from "./support/browser.mjs";
 import { addContent } from "./support/content.mjs";
 import { createDatabase, migrationFiles } from "./support/database.mjs";
 import { patience, suitesAtATime } from "./support/patience.mjs";
-import { BACKEND, BACKEND_PORT, OUTPUT, ROOT, build, start } from "./support/site.mjs";
+import { BACKEND, BACKEND_PORT, OUTPUT, ROOT, SITE_PORT, build, start } from "./support/site.mjs";
 
 const flag = (name) => process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
 const only = flag("only") && (flag("only").split("=")[1] ?? "").split(",").filter(Boolean);
@@ -133,7 +133,7 @@ async function runGroup(folder, { upTo } = {}) {
   const backend = createBackend(db);
   await backend.listen(BACKEND_PORT);
   await addContent(db, backend, BACKEND);
-  const [site, chrome] = await Promise.all([start(54991), launch()]);
+  const [site, chrome] = await Promise.all([start(SITE_PORT), launch()]);
 
   // All at once would overload the computer, and then things take so long
   // that tests fail for no reason. The biggest suites go first.
