@@ -7,6 +7,7 @@ import { ids } from "../support/content.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 
 const OSM = "https://nominatim.openstreetmap.org/search";
+const NEXT_DOOR = { name: "Kyoto Tower", display_name: "Kyoto Tower, Japan", lat: "35.0155", lon: "135.7690", importance: 0.3, address: { city: "Kyoto", country: "Japan" } };
 const KYOTO = { name: "Kyoto", display_name: "Kyoto, Japan", lat: "35.0115754", lon: "135.7681441", importance: 0.7, address: { city: "Kyoto", country: "Japan" } };
 const page = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`;
 const GLOBE = "document.querySelector('canvas')";
@@ -207,13 +208,14 @@ async function placing(ctx) {
   const pier = await add("earth", "travel", 50, 1, "Old pier", [three]);
   const at = async (note) => (await db.query("select * from pins where note = $1", [note])).rows;
   let answers = true;
-  const p = await open("/photos/album/placing", { places: (url) => (!answers ? null : url.searchParams.get("q") === "kyoto" ? [KYOTO] : []) });
+  const p = await open("/photos/album/placing", { places: (url) => (!answers ? null : url.searchParams.get("q") === "kyoto" ? [KYOTO, NEXT_DOOR] : []) });
   const tap = (id) => p.click(`document.querySelector('[data-photo-id="${id}"] button')`);
   const NOW = "document.querySelector('[data-testid=on-the-globe]')?.innerText??''";
 
   await p.click(byText("☐ select"));
   await tap(one);
   await tap(two);
+  await p.evaluate(`(window.tops=new Set(),(function look(){const f=${FIELD};if(f)tops.add(Math.round(f.getBoundingClientRect().top));requestAnimationFrame(look)})(),0)`);
   await p.click(byText("globe…", ".fixed button"));
   check("the admin's pins are offered", await p.until(`!!${found("Old pier")}`));
   await p.fill(FIELD, "nowhere at all");
@@ -228,14 +230,16 @@ async function placing(ctx) {
 
   await p.fill(FIELD, "kyoto");
   await p.click(byText("find", "[data-testid=place-search] button"));
-  await p.until(`!!${found("Japan")}`);
+  await p.until(`!!${found("Kyoto Tower")}`);
   await shot(p, "place-found");
-  await p.click(found("Japan"));
+  await p.click(found("Kyoto Japan"));
   check("photos get a pin at the place that was typed", await eventually(async () => (await at("Kyoto"))[0]?.photo_ids.join() === [one, two].join()), await at("Kyoto"));
   const [made] = await at("Kyoto");
   check("a diary pin on the right spot", made.body === "earth" && made.type === "diary" && spotOf(made).join() === "35.01,135.77", made);
   check("the window says where they are now", await p.until(`${NOW}.includes('Kyoto')`), await p.evaluate(NOW));
   check("and the photos stay chosen, for more", await p.evaluate(`!!${byText("2 selected", ".fixed span")}`));
+  const tops = await p.evaluate("[...tops]");
+  check("the field never moves, whatever arrives below it", tops.length === 1, tops);
 
   // The same place again, with another photo. By now the pin has another note.
   await db.query("update pins set note = 'Where we met' where id = $1", [made.id]);
@@ -309,6 +313,7 @@ async function onAPhone(ctx) {
   await g.fill(FIELD, "kyoto");
   await g.key("Enter");
   await g.until(`!!${found("Japan")}`);
+  check("phone: the keyboard makes room for what was found", await g.evaluate("document.activeElement?.tagName!=='INPUT'"));
   check("phone: the search for moving a pin fits the screen", ...(await inside(g, "document.querySelector('[data-testid=place-search]')")));
   check("phone: nothing sticks out sideways", await g.evaluate("document.documentElement.scrollWidth<=390"));
   await shot(g, "phone-move");

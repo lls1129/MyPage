@@ -227,9 +227,11 @@ export function SelectionBar({
             <span className="max-sm:hidden">🌍 </span>globe…
           </BarBtn>
           {open === "globe" ? (
+            // It hangs above the bar, so if it grew, everything in it would
+            // move up under the finger.
             <div
               data-testid="selection-globe"
-              className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[280px] max-h-[60vh] overflow-y-auto rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2"
+              className="absolute bottom-full mb-2 left-3 sm:left-auto sm:right-0 w-[280px] h-[360px] max-h-[60vh] rounded-md bg-white text-pink-800 border border-pink-200 shadow-soft p-3 flex flex-col gap-2"
             >
               <GlobeTool ids={selected} />
             </div>

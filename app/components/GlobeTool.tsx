@@ -14,7 +14,7 @@ const NO_SERVER = { ok: false as const, error: "couldn’t reach the server." };
 
 /** Puts the selected pictures on the globe: on a pin, or on a new one. */
 export function GlobeTool({ ids }: { ids: string[] }) {
-  const [pins, setPins] = useState<PinChoice[]>([]);
+  const [pins, setPins] = useState<PinChoice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0); // empties the search field
@@ -22,7 +22,10 @@ export function GlobeTool({ ids }: { ids: string[] }) {
   useEffect(() => {
     pinsToChoose()
       .catch(() => NO_SERVER)
-      .then((r) => (r.ok ? setPins(r.pins) : setError(r.error)));
+      .then((r) => {
+        setPins(r.ok ? r.pins : []);
+        if (!r.ok) setError(r.error);
+      });
   }, []);
 
   async function put(at: PinChoice | Spot) {
@@ -33,7 +36,7 @@ export function GlobeTool({ ids }: { ids: string[] }) {
     setBusy(false);
     if (!r.ok) return setError(r.error);
     if (!isPin) madeHere.set(r.pin.id, at.name);
-    setPins((now) => [r.pin, ...now.filter((p) => p.id !== r.pin.id)]);
+    setPins((now) => [r.pin, ...(now ?? []).filter((p) => p.id !== r.pin.id)]);
     setRound((n) => n + 1);
   }
 
@@ -43,10 +46,10 @@ export function GlobeTool({ ids }: { ids: string[] }) {
     const r = await takeOffGlobe(ids, pin.id, madeHere.get(pin.id) ?? null).catch(() => NO_SERVER);
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    setPins((now) => now.flatMap((p) => (p.id !== pin.id ? [p] : r.gone ? [] : [{ ...p, photo_ids: r.left }])));
+    setPins((now) => (now ?? []).flatMap((p) => (p.id !== pin.id ? [p] : r.gone ? [] : [{ ...p, photo_ids: r.left }])));
   }
 
-  const holding = pins.flatMap((pin) => {
+  const holding = (pins ?? []).flatMap((pin) => {
     const count = pin.photo_ids.filter((id) => ids.includes(id)).length;
     return count ? [{ pin, count }] : [];
   });
@@ -58,7 +61,8 @@ export function GlobeTool({ ids }: { ids: string[] }) {
         key={round}
         pins={pins}
         isDone={(pin) => ids.every((id) => pin.photo_ids.includes(id))}
-        busy={busy}
+        // (Without knowing them, a spot could get a second one.)
+        busy={busy || !pins}
         onChoose={put}
       />
       {error ? (
@@ -67,7 +71,7 @@ export function GlobeTool({ ids }: { ids: string[] }) {
         </p>
       ) : null}
       {holding.length ? (
-        <div className="border-t border-pink-100 pt-2 mt-1" data-testid="on-the-globe">
+        <div className="shrink-0 max-h-[112px] overflow-y-auto border-t border-pink-100 pt-2" data-testid="on-the-globe">
           <p className="text-[11px] font-semibold">on the globe now</p>
           <ul className="flex flex-col gap-1.5 mt-1.5">
             {holding.map(({ pin, count }) => (
