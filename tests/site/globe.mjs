@@ -228,12 +228,13 @@ async function dayAndNight({ site, tab, check, shot }) {
   const p = await tab();
   // Writes down where the pins are, each time they move.
   await p.cdp("Page.addScriptToEvaluateOnNewDocument", {
-    source: "window.places=new Set();(function look(){const m=[...document.querySelectorAll('[data-pins]')].map(m=>m.style.transform).join();if(m)places.add(m);requestAnimationFrame(look)})()",
+    source: "window.places=new Set();window.frames_=0;(function look(){frames_++;const m=[...document.querySelectorAll('[data-pins]')].map(m=>m.style.transform).join();if(m)places.add(m);requestAnimationFrame(look)})()",
   });
   await p.goto(`${site}/explore`);
   check("the globe turns slowly by itself", await p.until("places.size>8", 20000), await p.evaluate("places.size"));
   await calm(p);
-  const rests = () => eventually(async () => { await p.evaluate("places.clear()"); await sleep(400); return (await p.evaluate("places.size")) === 1; });
+  // (A slow computer may draw only one picture in that time, which says nothing.)
+  const rests = () => eventually(async () => { await p.evaluate("(places.clear(),frames_=0)"); await p.until("frames_>5"); return (await p.evaluate("places.size")) === 1; });
   check("but not for somebody who prefers less motion", await rests());
   await p.evaluate("document.querySelector('[data-globe]').focus()");
   await p.key("ArrowRight");

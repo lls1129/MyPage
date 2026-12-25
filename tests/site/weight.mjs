@@ -1,6 +1,7 @@
 // What a visitor's phone has to download for each page. The limits sit a
 // little above today's sizes: if one is passed, something that only the
-// admin or another page needs has probably slipped in.
+// admin or another page needs has probably slipped in. (They need a few KB of
+// room: GitHub's computer packs the same files a little less tightly.)
 
 import { gzipSync } from "node:zlib";
 
@@ -8,8 +9,8 @@ import { gzipSync } from "node:zlib";
 const LIMITS = {
   "/": [180, 25],
   "/photos": [195, 25],
-  "/astronomy": [212, 25],
-  "/explore": [436, 25],
+  "/astronomy": [216, 25],
+  "/explore": [440, 25],
   "/blog": [170, 25],
   "/bio": [170, 25],
   "/meals": [185, 25],

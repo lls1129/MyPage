@@ -95,6 +95,9 @@ export function Rig({
       controls.maxDistance = stage.farthest;
       // As fast over the ground up close as from far away.
       controls.rotateSpeed = speed * Math.max(0.05, Math.min(1, above / (stage.fit - 1)));
+      // No gliding on for somebody who prefers less motion. It lasts a number
+      // of frames, which takes many seconds on a slow device.
+      controls.enableDamping = !stage.calm;
       controls.autoRotate = turning && !stage.calm && now - stage.touched > 2500 && above > (stage.fit - 1) * 0.6;
       controls.update(Math.min(seconds, 0.1));
     }
