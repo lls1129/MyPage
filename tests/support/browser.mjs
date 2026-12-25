@@ -181,7 +181,14 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   };
   /** Wait until an expression is truthy; false when time runs out. */
   const until = async (expression, ms) =>
-    (await eventually(() => evaluate(expression).catch(() => false /* the page is changing */), ms)) || false;
+    (await eventually(
+      () =>
+        evaluate(expression).catch((e) => {
+          if (e.message.startsWith("SyntaxError")) throw new Error(`${e.message}\n        in ${expression}`); // never true
+          return false; // the page is changing
+        }),
+      ms
+    )) || false;
   const READY =
     "document.readyState==='complete' && [...document.querySelectorAll('button,a')].some(b=>Object.keys(b).some(k=>k.startsWith('__reactProps')))";
   const goto = async (url) => {

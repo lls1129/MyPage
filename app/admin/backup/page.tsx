@@ -6,6 +6,7 @@ import { isAdminConfigured } from "@/lib/supabase/admin";
 import { getLastBackup } from "@/lib/supabase/settings";
 import { BackupAge } from "./BackupAge";
 import { BackupButton } from "./BackupButton";
+import { Restore } from "./Restore";
 
 export const metadata: Metadata = {
   title: "backup · my world",
@@ -26,9 +27,9 @@ export default async function BackupPage() {
           <p className="label text-lavender-600">admin ✦</p>
           <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none mt-1">backup</h1>
           <p className="text-sm text-ink/80 mt-3 max-w-prose">
-            everything on your site in one zip file to keep: every photo as you uploaded it and how it
-            looks on the site, your posts, albums, pins, pets, meals and settings. nothing on the site
-            changes.
+            everything on your site in one zip file to keep: every photo and video as you uploaded it and
+            how it looks on the site, your posts, albums, pins, pets, meals and settings. nothing on the
+            site changes.
           </p>
           <p className="text-sm text-ink/80 mt-2 max-w-prose">
             hidden and deleted things are in it too, so keep the file to yourself.
@@ -38,6 +39,7 @@ export default async function BackupPage() {
           </div>
         </header>
         <BackupButton ready={isAdminConfigured()} />
+        <Restore ready={isAdminConfigured()} />
       </section>
     </PageShell>
   );

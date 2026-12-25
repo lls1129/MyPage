@@ -181,7 +181,8 @@ export function readmeText(data: BackupData, day: string, pictures: number, miss
 
 WHAT IS IN IT
 photos, astrophotos   your pictures as you uploaded them, by album.
-                      "... - as shown" is how an edited one looks on the site.
+                      "... - as shown" is how an edited one looks on the site,
+                      "... - still" the picture shown for a video.
 covers, pets, meals,
 blog, bio             the pictures used there, and your posts as text (.md)
 recently deleted      what you deleted and could still bring back
@@ -193,6 +194,14 @@ ${live("photos", "photo")}, ${live("astrophotos", "astrophoto")}, ${live("albums
 ${many(deleted, "deleted thing")}. ${many(pictures, "picture file")}.
 
 Hidden and deleted things are in it too, so keep this file to yourself.
+
+HOW TO BRING SOMETHING BACK
+Open the backup page of your site (admin, then backup), press "choose a
+backup" and choose this file. You'll see what it has that the site no longer
+does, and pick what comes back. What's on the site stays as it is.
+Should everything be gone, even the Supabase project: make a new one, run all
+the SQL files from the folder supabase/migrations, connect the site to it and
+do the same.
 
 WHAT IS NOT IN IT
 The website itself (its code is on GitHub), the finished pictures of older

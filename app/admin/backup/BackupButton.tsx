@@ -10,9 +10,9 @@ import {
   sizeLabel,
   type BackupData,
   type BackupFile,
-  type BackupTable,
 } from "@/lib/backup";
-import { backupData, noteBackup, type BackupPart, type BackupPlace } from "./actions";
+import { noteBackup } from "./actions";
+import { loadData } from "./load-data";
 
 type State =
   | { step: "ready" }
@@ -24,9 +24,9 @@ type State =
 /** Pictures on their way at the same time. */
 const AT_ONCE = 4;
 
-const btn =
+export const btn =
   "lift rounded-pill px-5 py-2.5 text-sm font-semibold border shadow-soft disabled:opacity-60 bg-pink-200 text-white border-pink-200 hover:bg-pink-400";
-const quiet =
+export const quiet =
   "rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold";
 
 export function BackupButton({ ready }: { ready: boolean }) {
@@ -152,22 +152,6 @@ function save(href: string, file: string) {
   document.body.append(a);
   a.click();
   a.remove();
-}
-
-async function loadData(signal: AbortSignal): Promise<BackupData> {
-  const data: BackupData = {};
-  let next: BackupPlace | null = null;
-  do {
-    const r: BackupPart | null = await backupData(next).catch(() => null);
-    signal.throwIfAborted();
-    if (!r) throw new Error("couldn’t reach the server.");
-    if (!r.ok) throw new Error(r.error);
-    for (const [table, rows] of Object.entries(r.data) as [BackupTable, never[]][]) {
-      data[table] = [...(data[table] ?? []), ...rows];
-    }
-    next = r.next;
-  } while (next);
-  return data;
 }
 
 /** A picture, or why there is none. When this site's own pictures can't be

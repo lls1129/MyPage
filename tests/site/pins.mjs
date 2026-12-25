@@ -202,7 +202,7 @@ async function placing(ctx) {
   let answers = true;
   const p = await open("/photos/album/placing", { places: (url) => (!answers ? null : url.searchParams.get("q") === "kyoto" ? [KYOTO, NEXT_DOOR] : []) });
   const tap = (id) => p.click(`document.querySelector('[data-photo-id="${id}"] button')`);
-  const NOW = "document.querySelector('[data-testid=on-the-globe]')?.innerText??''";
+  const NOW = "(document.querySelector('[data-testid=on-the-globe]')?.innerText??'')";
 
   await p.click(byText("☐ select"));
   await tap(one);

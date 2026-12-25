@@ -202,6 +202,10 @@ export function createBackend(db) {
       const cols = [...new Set(list.flatMap((r) => Object.keys(r)))];
       const names = cols.map(ident).join(", ");
       let conflict = "";
+      if (prefer.includes("missing=default") && list.some((r) => Object.keys(r).length !== cols.length)) {
+        throw new Fail(400, "PGRST100", "the stand-in backend doesn't know defaults for rows with different columns");
+      }
+      if (prefer.includes("resolution=ignore-duplicates")) conflict = `on conflict (${q.get("on_conflict").split(",").map(ident).join(", ")}) do nothing`;
       if (prefer.includes("resolution=merge-duplicates")) {
         const { rows: pk } = await db.query(
           `select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
@@ -283,11 +287,13 @@ export function createBackend(db) {
         if (!service) throw new Fail(403, "Unauthorized", "only the server may sign uploads");
         const { rows } = await db.query("select 1 from storage.buckets where id = $1", [ref.split("/")[0]]);
         if (!rows.length) throw new Fail(404, "Bucket not found", "Bucket not found");
+        if (files.has(ref)) throw new Fail(409, "Duplicate", "The resource already exists");
         const token = randomUUID();
         uploadTokens.set(token, ref);
         return { json: { url: `/object/upload/sign/${ref}?token=${token}`, token } };
       }
       if (uploadTokens.get(url.searchParams.get("token")) !== ref) throw new Fail(400, "InvalidSignature", "bad upload token");
+      if (files.has(ref)) throw new Fail(409, "Duplicate", "The resource already exists");
       let body = raw;
       let type = req.headers["content-type"] ?? "application/octet-stream";
       if (type.startsWith("multipart/")) {
