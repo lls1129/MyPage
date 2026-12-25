@@ -44,6 +44,7 @@ export function PhotoPicker({
   const [selected, setSelected] = useState<Set<string>>(new Set(initialSelected));
   const [question, setQuestion] = useState("");
   const [saving, setSaving] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => setMounted(true), []);
@@ -51,8 +52,9 @@ export function PhotoPicker({
   useEffect(() => {
     if (!mounted) return;
     const before = document.activeElement as HTMLElement | null;
-    // Not with a finger: the keyboard would cover half of the photos.
-    if (window.matchMedia("(hover: hover)").matches) search.current?.focus();
+    // With a finger only to the window itself: a phone's keyboard would cover
+    // half of the photos. But never leave it in the text behind the window.
+    (window.matchMedia("(hover: hover)").matches ? search : box).current?.focus();
     return () => before?.focus({ preventScroll: true });
   }, [mounted]);
 
@@ -113,11 +115,13 @@ export function PhotoPicker({
       onClick={onClose}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         data-testid="photo-picker"
-        className="w-full max-w-[760px] max-h-[85vh] flex flex-col rounded-lg bg-white border border-pink-100 shadow-soft"
+        className="outline-none! w-full max-w-[760px] max-h-[85vh] flex flex-col rounded-lg bg-white border border-pink-100 shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="px-5 py-4 border-b border-pink-100">

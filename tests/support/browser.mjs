@@ -37,6 +37,9 @@ export async function launch() {
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
       "--enable-unsafe-swiftshader", // WebGL without a graphics card
+      // A mouse that can hover, also on a server that has none. (Tabs that
+      // are phones don't get one.)
+      "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
       ...(process.env.CI ? ["--no-sandbox"] : []),
       "about:blank",
     ],

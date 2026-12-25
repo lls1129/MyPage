@@ -241,8 +241,9 @@ async function fromTheSite({ site, check, tab, db, backend, shot }) {
   check("hidden ones aren't offered, and it says so", !(await p.evaluate(names)).some((n) => /Only for me|secret|Blurry/.test(n)) && (await p.evaluate(`/not in this list: \\d+ hidden/.test(${BOX}.textContent)`)), await p.evaluate(names));
   const tile = `${BOX}.querySelector('[data-pick="${cropped.id}"] img')`;
   check("nor is what has just been cropped away", !(await p.evaluate(`${tile}&&decodeURIComponent(${tile}.src).includes(${JSON.stringify(cropped.image_url)})`)));
+  check("the cursor is in the search field", await p.evaluate(`document.activeElement===${BOX}.querySelector('input')`));
   await p.type("SEASIDE");
-  check("the search field is ready, and finds tags", await p.until(`${names}.join()==='Pier [at] dawn'`), await p.evaluate(names));
+  check("they can be found by their tags", await p.until(`${names}.join()==='Pier [at] dawn'`), await p.evaluate(names));
   await p.click(`${BOX}.querySelector('[data-pick]')`);
   await p.fill(`${BOX}.querySelector('input')`, "cats sun");
   check("and albums", await p.until(`${names}.join()==='Cat in the sun'`), await p.evaluate(names));
@@ -323,6 +324,14 @@ async function phone({ site, check, tab, shot }) {
   await p.goto(`${site}/admin/blog/edit`);
   await p.fill(TITLE, "From the phone, with a rather long title");
   await p.fill(TEXT, "Short text.");
+  // Out of the text: a phone then puts its keyboard away, and nothing typed
+  // ends up in the post behind the window.
+  const BOX = "document.querySelector('[data-testid=photo-picker]')";
+  check("(this tab has no mouse)", await p.evaluate("matchMedia('(hover: none) and (pointer: coarse)').matches"));
+  await p.click(tool("my photos"));
+  check("on a phone, choosing photos takes the cursor out of the text", await p.until(`document.activeElement===${BOX}`));
+  await p.key("Escape");
+  check("and brings it back afterwards", await p.until(`!${BOX}&&document.activeElement===${TEXT}`));
   check("on a phone the preview has its own tab", !(await p.evaluate(`!!${PREVIEW}.getClientRects().length`)));
   await shot(p, "phone");
   await p.click(button("preview"));
