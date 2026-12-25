@@ -34,11 +34,8 @@ export default async function BackupPage() {
           <p className="text-sm text-ink/80 mt-2 max-w-prose">
             hidden and deleted things are in it too, so keep the file to yourself.
           </p>
-          <div className="mt-3">
-            <BackupAge last={last} />
-          </div>
         </header>
-        <BackupButton ready={isAdminConfigured()} />
+        <BackupButton ready={isAdminConfigured()} last={<BackupAge last={last} />} />
         <Restore ready={isAdminConfigured()} />
       </section>
     </PageShell>

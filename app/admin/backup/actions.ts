@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { BACKUP_TABLES, type BackupData, type BackupRow, type BackupTable } from "@/lib/backup";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -56,13 +55,14 @@ export async function backupData(from: BackupPlace | null): Promise<BackupPart> 
   return { ok: true, data, next: null };
 }
 
-/** Remember when the last backup was made, for the note on /admin. */
+/** Remember when the last backup was made, for the note on /admin. (Without
+ *  `revalidatePath`: the page that calls this must not be loading anything
+ *  when it saves the file.) */
 export async function noteBackup(): Promise<{ ok: boolean }> {
   await requireAdmin();
   const now = new Date().toISOString();
   const { error } = await createAdminClient()
     .from("app_settings")
     .upsert({ key: LAST_BACKUP, value: now, updated_at: now });
-  if (!error) revalidatePath("/admin", "layout");
   return { ok: !error };
 }

@@ -96,7 +96,12 @@ export function ArrangeBoard({ library, albums, onClose }: { library: SortableLi
         {ids.map((id, i) => {
           const album = byId.get(id)!;
           return (
-            <li key={id} ref={(el) => void (el ? tiles.current.set(id, el) : tiles.current.delete(id))} className={held === id ? "relative z-10" : ""}>
+            <li
+              key={id}
+              ref={(el) => void (el ? tiles.current.set(id, el) : tiles.current.delete(id))}
+              // (Without a layer of its own, a tile that was held leaves lines behind in Safari.)
+              className={"will-change-transform " + (held === id ? "relative z-10" : "")}
+            >
               <button
                 type="button"
                 aria-label={`${album.name}, number ${i + 1} of ${ids.length}`}

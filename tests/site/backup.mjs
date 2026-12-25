@@ -6,7 +6,7 @@ import path from "node:path";
 import { byText } from "../support/browser.mjs";
 import { ids } from "../support/content.mjs";
 import { createDatabase } from "../support/database.mjs";
-import { eventually } from "../support/patience.mjs";
+import { eventually, sleep } from "../support/patience.mjs";
 import { OUTPUT } from "../support/site.mjs";
 
 /** It compares the file with the whole database. */
@@ -57,7 +57,8 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await p.downloadTo(FOLDER);
   await p.goto(`${site}/admin`);
   check("the admin page says that there is no backup yet", await p.until("document.body.textContent.includes('you haven’t made one yet')"));
-  await p.goto(`${site}/admin/backup`);
+  await p.click("[...document.querySelectorAll('main a')].find(a=>a.href.endsWith('/admin/backup'))");
+  await p.until(`location.pathname==='/admin/backup'&&!!${START}`);
 
   // stopped halfway
   await p.cdp("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: -1, uploadThroughput: -1 });
@@ -76,8 +77,15 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await p.block();
 
   // the real thing
+  await p.evaluate(`(()=>{const {click}=HTMLAnchorElement.prototype,ask=window.fetch;window.__late=null;
+    HTMLAnchorElement.prototype.click=function(){if(this.download)window.__late=[];click.call(this)};
+    window.fetch=(what,...more)=>{window.__late?.push(String(what?.url??what));return ask(what,...more)}})()`);
   await p.click(START);
   check("it finishes", await p.until(says("done ✿"), 40000), await p.evaluate(`${BOX}.textContent`));
+  await sleep(600);
+  // (While an iPhone asks whether to download, a page can't reach its site, and Next.js starts it over.)
+  check("saving the file comes last, and nothing needs the connection after that", await p.evaluate("window.__late?.length===0"), await p.evaluate("window.__late"));
+  check("the site knows by then that there is one", backend.writes.some((w) => w.body?.key === "last_backup"));
   await shot(p, "done");
   const today = await p.evaluate("(d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-'))(new Date())");
   await eventually(() => downloads().length);
@@ -123,7 +131,12 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   check("no file is in it that nothing leads to", [...files.keys()].every((n) => /^(data\/|README\.txt$)|\.md$/.test(n) || [...where.values()].includes(n)));
   check("posts are there as text", [...files.keys()].some((n) => /^blog\/.+\.md$/.test(n)));
 
-  check("the admin page remembers the day", await p.goto(`${site}/admin`).then(() => p.until("/last one: \\w+ \\d+, \\d{4}/.test(document.body.textContent)")));
+  const remembers = "location.pathname==='/admin'&&/last one: \\w+ \\d+, \\d{4}/.test(document.body.textContent)";
+  await p.evaluate("history.back()");
+  check("the admin page remembers the day", await p.until(remembers), await p.evaluate("[location.pathname,document.querySelector('main').textContent.match(/you haven’t made one yet/)?.[0]]"));
+  await p.goto(`${site}/admin/backup`);
+  await p.click(byText("← admin home", "main a"));
+  check("also when one goes there by the link", await p.until(remembers));
   await p.evaluate("[...document.querySelectorAll('a')].find(a=>a.href.endsWith('/admin/backup')).scrollIntoView({block:'center'})");
   await shot(p, "admin-home");
 

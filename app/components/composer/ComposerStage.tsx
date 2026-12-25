@@ -42,7 +42,8 @@ type Gesture =
   | { kind: "scale"; id: string; startDist: number; startScale: number }
   | { kind: "draw"; id: string }
   | { kind: "crop-move"; start: { x: number; y: number }; orig: Rect }
-  | { kind: "crop-corner"; anchor: { x: number; y: number } };
+  /** `off`: from where it was grabbed to the corner itself. */
+  | { kind: "crop-corner"; anchor: { x: number; y: number }; off: { x: number; y: number } };
 
 const HANDLE_R = 9; // css px
 const ROTATE_OFFSET = 26; // css px above the selection box
@@ -219,10 +220,14 @@ export function ComposerStage({
 
     if (t === "crop") {
       const corners = cropCornersOut(L);
-      const near = corners.findIndex((c) => Math.hypot(c.x - p.x, c.y - p.y) < 18 * dpr);
-      if (near >= 0) {
-        const opp = cropCornersCanon(L)[(near + 2) % 4];
-        gestureRef.current = { kind: "crop-corner", anchor: opp };
+      const away = corners.map((c) => Math.min(...[c, gripOf(c, L, dpr)].map((q) => Math.hypot(q.x - p.x, q.y - p.y))));
+      const near = away.indexOf(Math.min(...away));
+      // A finger is wider than the mouse. (In a small window there must be room to move it, too.)
+      const small = Math.min(dist(corners[0], corners[1]), dist(corners[1], corners[2])) / 3;
+      const reach = Math.max(10 * dpr, Math.min((e.pointerType === "touch" ? 26 : 18) * dpr, small));
+      if (away[near] < reach) {
+        const c = corners[near];
+        gestureRef.current = { kind: "crop-corner", anchor: cropCornersCanon(L)[(near + 2) % 4], off: { x: c.x - p.x, y: c.y - p.y } };
       } else if (pointInQuad(p, corners)) {
         gestureRef.current = { kind: "crop-move", start: outputToCanonical(L, p.x, p.y), orig: { ...L.crop } };
       } else return;
@@ -363,7 +368,7 @@ export function ComposerStage({
         break;
       }
       case "crop-corner": {
-        const c = outputToCanonical(L, p.x, p.y);
+        const c = outputToCanonical(L, p.x + g.off.x, p.y + g.off.y);
         const a = g.anchor;
         const min = 0.05 * Math.min(L.W, L.H);
         let cx = Math.max(0, Math.min(L.W, c.x));
@@ -507,8 +512,17 @@ function drawCropHandles(ctx: CanvasRenderingContext2D, L: Layout, dpr: number) 
     ctx.lineTo(lerp(q[1], q[2], t).x, lerp(q[1], q[2], t).y);
     ctx.stroke();
   }
-  for (const p of q) dot(ctx, p, 8 * dpr, "#ffffff", "#D4537E", dpr);
+  for (const p of q) dot(ctx, gripOf(p, L, dpr), 8 * dpr, "#ffffff", "#D4537E", dpr);
 }
+
+/** The dot to pull a corner by: at the edge of the picture a little further
+ *  in, or the picture's round corner would cut it off. */
+function gripOf(corner: { x: number; y: number }, L: Layout, dpr: number) {
+  const inside = (n: number, size: number) => Math.max(13 * dpr, Math.min(size - 13 * dpr, n));
+  return { x: inside(corner.x, L.outW), y: inside(corner.y, L.outH) };
+}
+
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function lerp(a: { x: number; y: number }, b: { x: number; y: number }, t: number) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };

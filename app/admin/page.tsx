@@ -82,7 +82,11 @@ export default async function AdminHome() {
                     <p className="text-xs text-ink/75 mt-1 leading-relaxed">
                       {tool.desc}
                     </p>
-                    {tool.href === "/admin/backup" ? <BackupAge last={lastBackup} /> : null}
+                    {tool.href === "/admin/backup" ? (
+                      <div className="mt-1.5">
+                        <BackupAge last={lastBackup} />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </Link>

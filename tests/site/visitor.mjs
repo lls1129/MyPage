@@ -1,7 +1,7 @@
 // What a visitor can do, on a computer, and in the photos with a finger.
 
 import { byText } from "../support/browser.mjs";
-import { sleep } from "../support/patience.mjs";
+import { ours, sleep } from "../support/patience.mjs";
 
 const TILE = "[...document.querySelectorAll('button[aria-label]')].filter(e=>e.querySelector('img')&&e.getClientRects().length)";
 const BOX = "document.querySelector('[role=dialog][aria-modal=true]')";
@@ -78,8 +78,7 @@ const onAComputer = async ({ site, tab, check }) => {
   await p.evaluate("history.back()");
   check("back returns to the list", await p.until("location.pathname==='/blog'"));
 
-  // (Another part of the tests gives an album a new cover meanwhile, and the old picture goes.)
-  const problems = p.problems.filter((t) => !t.includes("/photos/rendered/album/"));
+  const problems = ours(p.problems);
   check("no errors in the browser console", !problems.length, problems.slice(0, 4));
 };
 

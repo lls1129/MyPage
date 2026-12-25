@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   extensionOf,
   filesIn,
@@ -29,7 +29,8 @@ export const btn =
 export const quiet =
   "rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-3 py-1.5 text-xs font-semibold";
 
-export function BackupButton({ ready }: { ready: boolean }) {
+/** `last`: a note about the last one. */
+export function BackupButton({ ready, last }: { ready: boolean; last: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ step: "ready" });
   const stop = useRef<AbortController | null>(null);
@@ -37,7 +38,15 @@ export function BackupButton({ ready }: { ready: boolean }) {
   const href = state.step === "done" ? state.href : null;
 
   useEffect(() => () => stop.current?.abort(), []);
-  useEffect(() => () => void (href && URL.revokeObjectURL(href)), [href]);
+  useEffect(() => {
+    if (!href) return;
+    return () => {
+      URL.revokeObjectURL(href);
+      // The admin page says when the last one was made, and "back" would
+      // bring up what it said before.
+      router.refresh();
+    };
+  }, [href, router]);
   useEffect(() => {
     if (!busy) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -61,13 +70,15 @@ export function BackupButton({ ready }: { ready: boolean }) {
         show({ step: "pictures", done, of: files.length, bytes });
       });
       signal.throwIfAborted();
-      const file = `my-world-${today()}.zip`;
-      const address = URL.createObjectURL(zip);
-      save(address, file);
-      show({ step: "done", file, href: address, pictures, bytes: zip.size, missing });
       // The backup is made, whether or not this note about it arrives.
       await noteBackup().catch(() => null);
-      router.refresh();
+      const file = `my-world-${today()}.zip`;
+      const address = URL.createObjectURL(zip);
+      show({ step: "done", file, href: address, pictures, bytes: zip.size, missing });
+      // This comes last. While an iPhone asks whether to download, a page
+      // can't reach its site. Next.js then starts the page over, and the file
+      // is lost.
+      save(address, file);
     } catch (e) {
       show({ step: "failed", error: e instanceof Error && e.message ? e.message : "something went wrong." });
     }
@@ -81,9 +92,12 @@ export function BackupButton({ ready }: { ready: boolean }) {
   return (
     <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-6 flex flex-col items-start gap-3" data-testid="backup">
       {state.step === "ready" || state.step === "failed" ? (
-        <button type="button" onClick={start} disabled={!ready} className={btn}>
-          ⤓ download everything
-        </button>
+        <>
+          <button type="button" onClick={start} disabled={!ready} className={btn}>
+            ⤓ download everything
+          </button>
+          {last}
+        </>
       ) : null}
       {busy ? (
         <>
@@ -116,7 +130,8 @@ export function BackupButton({ ready }: { ready: boolean }) {
           </p>
           <p className="text-sm text-ink/80">
             <strong className="text-pink-800">{state.file}</strong> is on its way to your downloads:{" "}
-            {state.pictures} pictures, {sizeLabel(state.bytes)}. keep a copy in a second place, too.
+            {state.pictures} pictures, {sizeLabel(state.bytes)}. if you’re asked, choose “download”; an iPhone puts
+            it into its files app. keep a copy in a second place, too.
           </p>
           {state.missing.length ? (
             <div className="rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-[12px] text-amber-900">

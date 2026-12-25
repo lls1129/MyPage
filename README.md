@@ -166,6 +166,9 @@ Conventions worth keeping:
   every picture into one ZIP. A new table has to be added to
   `BACKUP_TABLES` in `lib/backup.ts` (a test reminds you), and pictures it
   uses to `filesIn`, which gives them a folder and a readable name.
+  Saving the file is the last thing the page does: while an iPhone asks
+  whether to download, a page can't reach its site, and Next.js starts it
+  over if it is loading something just then.
 - **Bringing things back** (same page, `lib/restore.ts`) compares such a ZIP
   with the site and offers what the site no longer has. It only ever adds:
   what is there stays as it is. A new table also goes into `ORDER`, after

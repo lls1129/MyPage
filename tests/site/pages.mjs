@@ -2,7 +2,7 @@
 
 import sharp from "sharp";
 import { ids } from "../support/content.mjs";
-import { sleep } from "../support/patience.mjs";
+import { ours, sleep } from "../support/patience.mjs";
 
 export const PAGES = [
   "/", "/photos", "/photos/album/cats", "/photos/favorites", "/astronomy", "/astronomy/album/moon",
@@ -15,16 +15,13 @@ const FOR_THE_ADMIN = [
   "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore",
 ];
 
-// Another part of the tests changes the picture on the bio page meanwhile.
-const notTheBioPicture = (problem) => !problem.includes("/photos/bio/");
-
 async function open({ site, tab, check }) {
   const p = await tab();
   for (const page of PAGES) {
     p.problems.length = 0;
     const ready = await p.goto(site + page);
     await sleep(250);
-    const problems = p.problems.filter(notTheBioPicture);
+    const problems = ours(p.problems);
     check(`no errors on ${page}`, ready && !problems.length, ready ? problems.slice(0, 3) : "never became usable");
   }
 }
@@ -38,7 +35,7 @@ async function phone({ site, tab, check }) {
   check("phone: a menu link goes there and closes the menu", await p.until("location.pathname==='/photos'&&!document.querySelector('aside button[aria-label=\"close menu\"]')"));
   check("phone: the page scrolls again after that", await p.until("getComputedStyle(document.body).overflow!=='hidden'"));
   await fits(p, site, check, "phone", [...PAGES, "/explore"]);
-  const problems = p.problems.filter(notTheBioPicture);
+  const problems = ours(p.problems);
   check("phone: no errors", !problems.length, problems.slice(0, 4));
 }
 
@@ -51,7 +48,8 @@ async function adminsPhone({ site, tab, check }) {
   await sleep(500);
   const bar = await p.evaluate(`[...document.querySelectorAll("[data-bar] :is(a,button)")].map(e=>{const r=e.getBoundingClientRect();return [e.textContent,scrollY>700&&[4,r.width/2,r.width-4].every(x=>e.contains(document.elementFromPoint(r.left+x,r.top+r.height/2)))]})`);
   check("admin's phone: nothing covers the bar with “save changes”", bar.length === 2 && bar.every(([, free]) => free), bar);
-  check("admin's phone: no errors", p.problems.length === 0, p.problems.slice(0, 4));
+  const problems = ours(p.problems);
+  check("admin's phone: no errors", !problems.length, problems.slice(0, 4));
 }
 
 const FIELDS = `[...document.querySelectorAll("input,textarea,select")].filter(e=>e.offsetWidth&&!/^(checkbox|radio|range|file|color)$/.test(e.type))`;

@@ -13,7 +13,7 @@ export function BackupAge({ last }: { last: Date | null }) {
     year: "numeric",
   });
   return (
-    <p className={"text-xs mt-1.5 font-semibold " + (late ? "text-amber-900" : "text-lavender-600")}>
+    <p className={"text-xs font-semibold " + (late ? "text-amber-900" : "text-lavender-600")}>
       {when ? `last one: ${when}${late ? " — time for a new one" : ""}` : "you haven’t made one yet"}
     </p>
   );

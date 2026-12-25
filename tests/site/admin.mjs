@@ -136,6 +136,20 @@ async function editor({ site, check, tab, shot }) {
   await p.click(byText("redo", `${C} button`));
   check("redo works", await p.until(`${count}===${n + 2}`, 3000));
 
+  // Cropping: the four grips lie wholly on the picture, and a corner stays where the mouse holds it.
+  await p.click(byText("crop", `${C} button`));
+  const whole = await p.box(canvas);
+  const grip = (x, y) => p.until(`(()=>{const c=${canvas},k=c.width/c.clientWidth;return [...c.getContext('2d').getImageData(Math.round(${x}*k),Math.round(${y}*k),1,1).data].every(v=>v>250)})()`, 3000);
+  const corners = [[13, 13], [whole.w - 13, 13], [whole.w - 13, whole.h - 13], [13, whole.h - 13]];
+  check("the grips for cropping can be seen", (await Promise.all(corners.map(([x, y]) => grip(x, y)))).every(Boolean));
+  await p.mouse("mousePressed", whole.left + whole.w - 8, whole.top + whole.h - 8);
+  for (const share of [0.9, 0.7, 0.6, 0.5]) await p.mouse("mouseMoved", whole.left + whole.w * share - 8, whole.top + whole.h * share - 8);
+  await p.mouse("mouseReleased", whole.left + whole.w * 0.5 - 8, whole.top + whole.h * 0.5 - 8);
+  check("a corner can be pulled, and doesn't jump", await grip(whole.w / 2, whole.h / 2));
+  await shot(p, "crop");
+  await p.click(byText("reset", `${C} button`));
+  await p.click(byText("done", `${C} button`));
+
   // Filters and frames are shown on the picture itself.
   const look = (name) => `[...document.querySelectorAll('${C} fieldset button')].find(b=>b.innerText.trim()===${JSON.stringify(name)})`;
   /** The average colour of a small picture. */

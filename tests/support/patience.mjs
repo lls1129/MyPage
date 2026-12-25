@@ -23,3 +23,7 @@ export async function eventually(test, ms = 15000) {
     await sleep(80);
   }
 }
+
+/** Without the pictures that another part of the tests replaces meanwhile:
+ *  the one on the bio page, and covers of albums. */
+export const ours = (problems) => problems.filter((p) => !/\/photos\/(bio|rendered\/album)\//.test(p));
