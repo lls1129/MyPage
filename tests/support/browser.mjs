@@ -45,6 +45,8 @@ export async function launch() {
     ],
     { stdio: ["ignore", "ignore", "pipe"] }
   );
+  // (Also when the tests are stopped halfway. It would go on painting for hours.)
+  process.once("exit", () => proc.kill());
   const url = await new Promise((ok, no) => {
     let text = "";
     proc.stderr.on("data", (d) => {
