@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { setLike } from "./actions";
 
@@ -24,7 +23,6 @@ function remember(post: string, on: boolean) {
 }
 
 export function LikeButton({ post, likes }: { post: string; likes: number }) {
-  const router = useRouter();
   const [on, setOn] = useState(false);
   const [count, setCount] = useState(likes);
   const [error, setError] = useState("");
@@ -64,8 +62,6 @@ export function LikeButton({ post, likes }: { post: string; likes: number }) {
       }
     } while (told !== wanted.current);
     busy.current = false;
-    // (Otherwise the old number is back when somebody comes back to the page.)
-    if (known.current !== likes) router.refresh();
   }
 
   return (

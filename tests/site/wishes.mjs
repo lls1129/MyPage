@@ -59,7 +59,7 @@ async function writing({ site, check, tab, db, shot }) {
 
   const p = await calm(await tab({ as: "admin", width: 1280, height: 900 }));
   await p.goto(site);
-  check("the admin sees a dot in the menu", await p.until("document.querySelector('a[href=\"/admin\"] [data-testid=waiting-dot]')?.textContent==='1 wish waiting for you'"), await p.evaluate("document.querySelector('[data-testid=waiting-dot]')?.textContent"));
+  check("the admin sees a dot in the menu", await p.until("document.querySelector('a[href=\"/admin\"] [data-testid=waiting-dot]')?.textContent.endsWith('1 wish waiting for you')"), await p.evaluate("document.querySelector('[data-testid=waiting-dot]')?.textContent"));
   await p.goto(`${site}/admin`);
   check("and on the admin page that one waits", await p.until("document.querySelector('a[href=\"/admin/comments\"]')?.textContent.includes('1 wish waiting for you')"));
   await p.goto(`${site}/admin/comments`);

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { cleanComment, cleanName, commentProblem } from "@/lib/comments";
 import { readerId, senderSign } from "@/lib/reader";
@@ -86,6 +86,10 @@ export async function setLike(postId: string, on: boolean): Promise<{ ok: true; 
       if (error) return failed("a heart", error.message);
     }
     const { data, error } = await admin.from("blog_posts").select("likes").eq("id", id).single();
+    // The answer brings the page with the new number along, or the old one is
+    // back when somebody comes back to it. (Asking for it with a request of
+    // its own is risky: should that get lost, the whole page is loaded anew.)
+    refresh();
     return error ? failed("a heart", error.message) : { ok: true, likes: data.likes as number };
   } catch (e) {
     return failed("a heart", e);

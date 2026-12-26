@@ -339,6 +339,14 @@ async function hearts({ site, check, tab, db }) {
   check("quick presses end up right", (await b.until(`${HEART}.getAttribute('aria-pressed')==='false'`)) && (await eventually(async () => (await likes()) === 1)), [await likes(), await b.evaluate(`${HEART}.outerHTML`)]);
   await a.click(HEART);
   check("it can be taken back", (await a.until(`${HEART}.getAttribute('aria-pressed')==='false'`)) && (await eventually(async () => (await likes()) === 0)), await likes());
+  // The connection goes right after the answer has come.
+  await b.goto(`${site}/blog/hearts`);
+  await b.until(HEART);
+  await b.evaluate("(()=>{const send=window.fetch;window.stayed=1;window.fetch=(url,o)=>new Headers(o?.headers).has('next-action')?send(url,o):Promise.reject(new Error('offline'))})()");
+  await b.click(HEART);
+  await b.until(`${HEART}.getAttribute('aria-pressed')==='true'&&JSON.parse(localStorage.getItem('mw_liked_posts')).length===1`);
+  await sleep(700);
+  check("a connection that's lost right after a heart doesn't throw anybody out of the page", await b.evaluate(`window.stayed===1&&${HEART}.getAttribute('aria-pressed')==='true'`), await b.evaluate("window.stayed??'loaded again'"));
   check("the reader's number can't be read by the page", !(await a.evaluate("document.cookie")).includes("mw_reader"));
   await a.evaluate("(window.fetch=()=>Promise.reject(new Error('offline')),0)");
   await a.click(HEART);
