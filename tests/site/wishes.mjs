@@ -23,6 +23,7 @@ const calm = async (p) => (await p.cdp("Emulation.setEmulatedMedia", { features:
 export const alone = true;
 
 export default async function (ctx) {
+  await ctx.db.query("delete from wishes"); // (other suites leave some)
   await writing(ctx);
   await rules(ctx);
   await manyOfThem(ctx);
