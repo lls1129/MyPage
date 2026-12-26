@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CommentCard } from "../../blog/CommentCard";
+import { DeleteWaiting } from "../../blog/CommentTools";
 import { PageShell } from "../../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
 import type { Comment } from "@/lib/comments";
@@ -16,14 +17,16 @@ export const dynamic = "force-dynamic";
 export default async function CommentsPage() {
   await requireAdminPage();
   const [ready, comments, posts] = await Promise.all([hasBlogExtras(), listAllComments(), listPosts(true)]);
-  const waiting = comments?.filter((c) => !c.shown) ?? [];
-  const shown = comments?.filter((c) => c.shown) ?? [];
+  const { waiting, shown } = comments ?? { waiting: [], shown: [] };
   const byId = new Map((posts ?? []).map((p) => [p.id, p]));
 
-  const list = (title: string, of: Comment[]) =>
+  const list = (title: string, of: Comment[], button?: React.ReactNode) =>
     of.length ? (
       <section className="mt-8">
-        <h2 className="label text-lavender-600">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="label text-lavender-600">{title}</h2>
+          {button}
+        </div>
         <ul className="mt-3 flex flex-col gap-3">
           {of.map((c) => {
             const post = byId.get(c.postId);
@@ -73,10 +76,10 @@ export default async function CommentsPage() {
           </p>
         ) : comments === null ? (
           <p className="mt-6 text-sm text-ink/75">the comments couldn’t be loaded just now. reload the page to try again.</p>
-        ) : comments.length === 0 ? (
+        ) : waiting.length + shown.length === 0 ? (
           <p className="mt-6 text-sm text-ink/75">nobody has written anything yet ✿</p>
         ) : null}
-        {list("waiting for you", waiting)}
+        {list("waiting for you", waiting, waiting.length > 4 ? <DeleteWaiting count={waiting.length} until={waiting[0].createdAt} /> : null)}
         {list("everybody can read these", shown)}
       </section>
     </PageShell>

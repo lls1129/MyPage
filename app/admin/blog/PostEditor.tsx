@@ -241,16 +241,7 @@ function Editor({ post, extras, onCreated }: { post: PostWithBody | null; extras
           <>
             {live ? null : (
               <Field label="goes online" hint={here ? `empty = when you publish it. the time where you are now (${placeOfZone()})` : "empty = when you publish it"}>
-                <input
-                  type="datetime-local"
-                  max="2099-12-31T23:59"
-                  value={here && fields.publishAt ? localValue(fields.publishAt) : ""}
-                  onChange={(e) => {
-                    const at = new Date(e.target.value);
-                    set({ publishAt: Number.isNaN(at.getTime()) ? "" : at.toISOString() });
-                  }}
-                  className={input}
-                />
+                <When value={here ? fields.publishAt : ""} onChange={(publishAt) => set({ publishAt })} />
               </Field>
             )}
             <Field label="comments" hint="each one waits until you’ve said yes to it">
@@ -341,6 +332,26 @@ function Editor({ post, extras, onCreated }: { post: PostWithBody | null; extras
 function localValue(iso: string): string {
   const at = new Date(iso);
   return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function When({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
+  // What's being typed stays as it is until one is done. (While a year is
+  // typed it's the year 2 or 20 for a moment, when clocks were a bit off.)
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="datetime-local"
+      max="2099-12-31T23:59"
+      value={typed ?? (value ? localValue(value) : "")}
+      onChange={(e) => {
+        const at = new Date(e.target.value);
+        setTyped(e.target.value);
+        onChange(Number.isNaN(at.getTime()) ? "" : at.toISOString());
+      }}
+      onBlur={() => setTyped(null)}
+      className={input}
+    />
+  );
 }
 
 /** "America/Los_Angeles" → "los angeles" */

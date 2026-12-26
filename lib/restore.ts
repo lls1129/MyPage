@@ -3,8 +3,9 @@
 // missing (app/admin/backup/Restore.tsx). What's on the site is never changed,
 // with one exception: photos in no album go back into theirs along with it.
 
-import { stillOf } from "./blog";
+import { missedItsTime, stillOf } from "./blog";
 import { BACKUP_TABLES, type BackupData, type BackupRow, type BackupTable } from "./backup";
+import { MUSIC_KEY, readMusic } from "./music";
 import { photoDateLabel } from "./photo-date";
 import type { ZipFile } from "./unzip";
 
@@ -141,7 +142,8 @@ export function missingFrom({ data, files }: Backup, now: BackupData): Group[] {
       .map((row) => {
         const id = String(row[BACKUP_TABLES[table]]);
         // (Whoever brings back a deleted thing wants to see it.)
-        const rows: Thing["rows"] = [{ table, row: fresh(late ? { ...row, removed_at: null } : row) }];
+        const back = { ...row, removed_at: null, ...(table === "blog_posts" && missedItsTime(row) ? { published: false } : {}) };
+        const rows: Thing["rows"] = [{ table, row: fresh(late ? back : row) }];
         // Its earlier edits come along. (Their finished pictures are never in
         // the backup.)
         for (const v of versions) {
@@ -174,12 +176,30 @@ export function missingFrom({ data, files }: Backup, now: BackupData): Group[] {
     return rows.length ? [{ key, name, picture: null, seconds: null, rows, files: filesOf(rows, files), joins: [], album: null }] : [];
   };
 
+  // The songs are a list in one setting. When that's still there, each one it
+  // no longer has is offered on its own (`putBack` adds it to the list).
+  const songs = (): Thing[] => {
+    const music = (d: BackupData) => (d.app_settings ?? []).find((r) => r[BACKUP_TABLES.app_settings] === MUSIC_KEY);
+    const here = music(now);
+    if (!here) return []; // (they come with "other settings")
+    const known = new Set(readMusic(here.value).songs.map((s) => s.url));
+    return readMusic(music(data)?.value)
+      .songs.filter((s) => !known.has(s.url))
+      .map((s) => {
+        const rows: Thing["rows"] = [{ table: "app_settings", row: { key: MUSIC_KEY, value: { songs: [s] } } }];
+        return { key: `songs/${s.id}`, name: [s.by, s.title].filter(Boolean).join(" - "), picture: null, seconds: null, rows, files: filesOf(rows, files), joins: [], album: null };
+      })
+      // (Without its file there's nothing to hear.)
+      .filter((t) => t.files.length);
+  };
+
   const groups: Group[] = KINDS.map((k) => ({ title: k.title, things: things(k, false) }));
+  groups.push({ title: "songs", things: songs() });
   groups.push({
     title: "everything else",
     things: [
       ...together("marks", "your hearts, ratings and notes on recipes", ["external_meal_snapshots", "meal_status"]),
-      ...together("settings", "the bio page, the look of the site and other settings", ["app_settings"], (r) => r.key !== "last_backup"),
+      ...together("settings", "the bio page, the look of the site, the music and other settings", ["app_settings"], (r) => r.key !== "last_backup"),
     ],
   });
   groups.push({

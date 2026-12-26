@@ -117,3 +117,11 @@ export function picturesIn(body: string): string[] {
   const urls = shownIn(body).map((url) => (isFilm(url) ? stillOf(url) : url));
   return Array.from(new Set(urls.filter((url): url is string => !!url)));
 }
+
+/** A post that was to go online by itself, but was deleted before that, and by
+ *  now its time has passed: brought back, it would be public at once, without
+ *  anybody having said so. It comes back as a draft. */
+export function missedItsTime(post: Record<string, unknown>, now = Date.now()): boolean {
+  const [at, removed] = [post.publish_at, post.removed_at].map((v) => (typeof v === "string" ? Date.parse(v) : NaN));
+  return post.published === true && at > removed && at <= now;
+}

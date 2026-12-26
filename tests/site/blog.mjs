@@ -38,7 +38,7 @@ async function moved({ site, check }) {
   const missing = file.split(/\n\s*\n/).map((b) => words(b).trim()).filter((b) => b && !seen.includes(b));
   check("the old post reads the same", !missing.length, missing);
   check("with its headings, list and quote", (page.match(/<h2/g) ?? []).length >= 3 && page.includes("<blockquote") && (page.match(/<li class="mb-1"/g) ?? []).length === 4);
-  check("and its date and tags", page.includes("May 4, 2026") && page.includes("tag=soft") && page.includes("tag=thoughts"));
+  check("and its date and tags", page.includes("may 4, 2026") && page.includes("tag=soft") && page.includes("tag=thoughts"));
   check("an unknown post isn't found", (await fetch(`${site}/blog/nothing-here`)).status === 404);
 }
 

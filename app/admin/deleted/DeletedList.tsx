@@ -21,16 +21,19 @@ export function DeletedList({ items }: { items: DeletedItem[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
-  function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+  function run(fn: () => Promise<{ ok: true; note?: string } | { ok: false; error: string }>) {
     start(async () => {
       setError(null);
+      setNote(null);
       try {
         const r = await fn();
         if (!r.ok) {
           setError(r.error);
           return;
         }
+        setNote(r.note ?? null);
         requestRenderRepair();
         router.refresh();
       } catch {
@@ -39,18 +42,27 @@ export function DeletedList({ items }: { items: DeletedItem[] }) {
     });
   }
 
+  const told = note ? (
+    <p role="status" className="rounded-md border border-lavender-200 bg-lavender-50 px-3 py-2 text-sm text-lavender-800">
+      {note}
+    </p>
+  ) : null;
   if (items.length === 0) {
     return (
-      <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">
-        <p className="font-script text-pink-600 text-3xl">nothing here ✿</p>
-        <p className="text-sm text-ink/80 mt-3">nothing has been deleted lately.</p>
-      </div>
+      <>
+        {told ? <div className="mt-6">{told}</div> : null}
+        <div className="mt-6 rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center">
+          <p className="font-script text-pink-600 text-3xl">nothing here ✿</p>
+          <p className="text-sm text-ink/80 mt-3">nothing has been deleted lately.</p>
+        </div>
+      </>
     );
   }
 
   return (
     <div className="mt-6 flex flex-col gap-8">
       {error ? <p className="text-xs text-pink-600 font-semibold">{error}</p> : null}
+      {told}
       {GROUPS.map((g) => {
         const group = items.filter((i) => i.kind === g.kind);
         if (group.length === 0) return null;

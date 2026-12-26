@@ -147,19 +147,20 @@ export async function getPostById(id: string): Promise<PostWithBody | null> {
   return data ? withBody(data as Row) : null;
 }
 
-/** Is migration 0033 in place, so that posts can be written on the site? */
-export async function canWritePosts(): Promise<boolean> {
+/** Does the table of posts have this? If the database doesn't answer, nobody
+ *  knows: that mustn't look like SQL that hasn't been run. */
+async function postsHave(column: string): Promise<boolean> {
   if (!isAdminConfigured()) return false;
-  const { error } = await createAdminClient().from("blog_posts").select("id").limit(1);
+  const { error } = await createAdminClient().from("blog_posts").select(column).limit(1);
+  if (error && !isMissingColumn(error) && !isMissingTable(error)) throw new Error(error.message);
   return !error;
 }
 
+/** Is migration 0033 in place, so that posts can be written on the site? */
+export const canWritePosts = () => postsHave("id");
+
 /** And 0037: comments, likes, and publishing at a set time? */
-export async function hasBlogExtras(): Promise<boolean> {
-  if (!isAdminConfigured()) return false;
-  const { error } = await createAdminClient().from("blog_posts").select("publish_at").limit(1);
-  return !error;
-}
+export const hasBlogExtras = () => postsHave("publish_at");
 
 /** `wanted`, or with a number behind it when another post has that address. */
 export async function freeSlug(

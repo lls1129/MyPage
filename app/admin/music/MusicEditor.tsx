@@ -18,32 +18,31 @@ export function MusicEditor({ music: first, updatedAt }: { music: Music; updated
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  /** What the server has, and what is on its way there, one after the other. */
-  const latest = useRef(first);
+  /** What the server has for sure, and the changes on their way there, one
+   *  after the other. Each is made to what the one before has left. */
+  const sure = useRef(first);
   const base = useRef(updatedAt);
+  const waiting = useRef<((m: Music) => Music)[]>([]);
+  const now = () => waiting.current.reduce((m, make) => make(m), sure.current);
   const line = useRef<Promise<unknown>>(Promise.resolve());
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
 
   function change(make: (m: Music) => Music): Promise<boolean> {
-    const next = make(latest.current);
-    latest.current = next;
-    setMusic(next);
+    waiting.current.push(make);
+    setMusic(now());
     const job = line.current.then(async () => {
-      try {
-        const r = await saveMusic(next, base.current);
-        if (!r.ok) {
-          setNote({ text: r.error, error: true });
-          return false;
-        }
+      const r = await saveMusic(make(sure.current), base.current).catch(() => ({ ok: false as const, error: "couldn’t reach the server. try again in a moment." }));
+      waiting.current.shift();
+      if (r.ok) {
+        sure.current = r.music;
         base.current = r.updatedAt;
         setNote({ text: "saved ✿" });
         router.refresh();
-        return true;
-      } catch {
-        setNote({ text: "couldn’t reach the server. try again in a moment.", error: true });
-        return false;
-      }
+      } else setNote({ text: r.error, error: true });
+      // (What couldn't be saved goes back to how it was.)
+      setMusic(now());
+      return r.ok;
     });
     line.current = job;
     return job;
@@ -65,7 +64,7 @@ export function MusicEditor({ music: first, updatedAt }: { music: Music; updated
     if (good.length < files.length) setNote({ text: "that isn’t a song.", error: true });
     const { signal } = (stop.current = new AbortController());
     for (const [i, file] of good.entries()) {
-      if (latest.current.songs.length >= MAX_SONGS) {
+      if (now().songs.length >= MAX_SONGS) {
         setNote({ text: `there’s room for ${MAX_SONGS} songs.`, error: true });
         break;
       }
@@ -80,11 +79,7 @@ export function MusicEditor({ music: first, updatedAt }: { music: Music; updated
         await sendBigFile("videos", place, song.file, (done) => say(`uploading… ${Math.round(done * 100)}%`), signal);
         const id = place.path.split("/").pop()!.replace(".mp4", "");
         const saved = await change((m) => ({ ...m, songs: [...m.songs, { id, title: song.title, by: song.by, url: place.url, seconds: song.seconds }] }));
-        if (!saved) {
-          latest.current = { ...latest.current, songs: latest.current.songs.filter((s) => s.id !== id) };
-          setMusic(latest.current);
-          throw null; // (what went wrong has been said)
-        }
+        if (!saved) throw null; // (what went wrong has been said)
       } catch (e) {
         if (url) await forgetSong(url).catch(() => {});
         if (signal.aborted) break;
@@ -99,7 +94,7 @@ export function MusicEditor({ music: first, updatedAt }: { music: Music; updated
     <div className="mt-6 flex flex-col gap-6">
       <div className="flex flex-col gap-2.5 rounded-lg border border-pink-100 bg-white p-5 shadow-soft">
         <Switch on={music.shown} onChange={(shown) => void change((m) => ({ ...m, shown }))} title="visitors can listen">
-          switched off, only you see the button.
+          switched off, only you see the button. (to take a song off the internet for good, delete it.)
         </Switch>
         <Switch on={music.tunes} onChange={(tunes) => void change((m) => ({ ...m, tunes }))} title="with the six tunes">
           {TUNES.map((t) => t.title).join(", ")}: made for this site, so nobody else has rights to them.

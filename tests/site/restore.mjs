@@ -14,6 +14,7 @@ import { OUTPUT } from "../support/site.mjs";
 export const alone = true;
 
 const FOLDER = path.join(OUTPUT, "restore");
+const CLIP = fs.readFileSync(path.resolve(import.meta.dirname, "../support/files/clip.mp4"));
 const BOX = "document.querySelector('[data-testid=restore]')";
 const INPUT = "[data-testid=restore] input[accept*=zip]";
 const says = (text) => `${BOX}.textContent.includes(${JSON.stringify(text)})`;
@@ -49,6 +50,13 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await db.query("update photos set removed_at = '2026-12-01' where id = $1", [ids.photo(6)]);
   await db.query("insert into app_settings (key, value) values ('photos_album_order', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify([ids.albums.travels, ids.albums.cats])]);
   await db.query("update blog_posts set body = body || ' (and something added later)', updated_at = now() where slug = 'staying-soft'");
+  const home = (await one("photos", ids.photo(10))).image_url.split("/photos/")[0];
+  // (Two songs of one's own, of which the second gets lost.)
+  const [kept, gone] = ["a", "b"].map((x) => `music/00000000-0000-4000-8000-00000000000${x}.mp4`);
+  const songs = [kept, gone].map((path, i) => ({ id: path.slice(6, -4), title: ["Paper boats", "Tin rain"][i], by: "me", url: `${home}/videos/${path}`, seconds: 3 }));
+  for (const path of [kept, gone]) backend.files.set(`videos/${path}`, { body: Buffer.concat([CLIP, Buffer.from(path)]), type: "video/mp4" });
+  const music = (list) => db.query("insert into app_settings (key, value) values ('music', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ shown: true, tunes: true, songs: list })]);
+  await music(songs);
   const p = await tab({ as: "admin", width: 1000, height: 1100 });
   await p.goto(`${site}/admin/deleted`);
   await p.until("!document.body.textContent.includes('updating pictures')&&document.readyState==='complete'");
@@ -86,6 +94,8 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await db.query("delete from pets where id = $1", [ids.pets.miso]);
   await db.query("delete from pins where id = $1", [ids.pin(2)]);
   await db.query("delete from app_settings where key = 'photos_album_order'");
+  await music(songs.slice(0, 1));
+  backend.files.delete(`videos/${gone}`);
   const [post] = (await db.query("delete from blog_posts where id = (select id from blog_posts where published and removed_at is null order by posted_on desc limit 1) returning *")).rows;
   // Meanwhile life goes on: another album of that name, another caption.
   const newer = (await db.query("insert into albums (name, slug, kind) values ('Cats', 'cats', 'photos') returning id")).rows[0].id;
@@ -95,8 +105,8 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await p.attach(INPUT, [backup]);
   await p.until(button("bring back"), 20000);
   const list = await groups(p);
-  check("it lists what is missing, and nothing else", JSON.stringify(Object.keys(list)) === JSON.stringify(["lost files", "albums", "photos", "posts", "pins", "pets", "everything else", LATE])
-    && list.albums.join() === "Cats" && list.photos.length === 2 && list.photos.includes("Harbour") && list.posts.join() === post.title && list.pins.join() === "Home" && list.pets.join() === "Miso" && list[LATE].length === 1, list);
+  check("it lists what is missing, and nothing else", JSON.stringify(Object.keys(list)) === JSON.stringify(["lost files", "albums", "photos", "posts", "pins", "pets", "songs", "everything else", LATE])
+    && list.albums.join() === "Cats" && list.photos.length === 2 && list.photos.includes("Harbour") && list.posts.join() === post.title && list.pins.join() === "Home" && list.pets.join() === "Miso" && list.songs.join() === "me - Tin rain" && list[LATE].length === 1, list);
   check("only the lost file is ticked", await p.evaluate(`${BOX}.querySelectorAll('input:checked').length===1&&${tick("lost files", "file")}.checked`));
   check("an album says what goes back into it", await p.evaluate(`document.querySelector('[data-group=albums]').textContent.includes('3 photos go back into it')`), await p.evaluate("document.querySelector('[data-group=albums]').textContent"));
   check("photos can be recognised by their picture", await p.until("[...document.querySelectorAll('[data-group=photos] img')].filter(i=>i.naturalWidth>1).length===2"));
@@ -149,6 +159,8 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   swap("photos", ids.photo(6), null);
   swap("albums", ids.albums.cats, { slug: "cats-2" });
   after.albums = after.albums.filter((r) => JSON.parse(r).id !== newer);
+  // (The list of songs was saved again when one was put back.)
+  for (const all of [wanted, after]) all.app_settings = all.app_settings.map((r) => JSON.stringify(((s) => (s.key === "music" ? { ...s, updated_at: 0 } : s))(JSON.parse(r))));
   for (const t of tables) (wanted[t].sort(), after[t].sort());
   check("the site is what it was, and what was changed since is still there", !same(wanted, after).length, differ(wanted, after));
   const different = () => [...files].filter(([name, f]) => !backend.files.get(name)?.body.equals(f.body) || backend.files.get(name).type !== f.type).map(([name]) => name).filter((name) => !name.includes(ids.photo(6)) && !name.includes("rendered/album/"));

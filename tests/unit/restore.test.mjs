@@ -153,3 +153,22 @@ test("a post brings back its comments and hearts, and a lone comment only what p
   assert.deepEqual(post.rows.map((r) => r.row.id), ["p1", "c1", "c2", "l1"]);
   assert.deepEqual(post.files, [film, at("photos/blog/7.jpg")], "with the still that the text doesn't mention");
 });
+
+test("songs the list no longer has are offered one by one", async () => {
+  const song = (n) => ({ id: `0000000${n}`, title: `Song ${n}`, by: n === 2 ? "me" : "", url: at(`videos/music/0000000${n}.mp4`), seconds: 9 });
+  const music = (...songs) => ({ key: "music", value: { shown: false, tunes: true, songs } });
+  const backup = await readBackup(pack({ app_settings: [music(song(1), song(2), song(3))] }, ["videos/music/00000001.mp4", "videos/music/00000002.mp4"]), SITE);
+  const groups = missingFrom(backup, { app_settings: [music(song(1))] });
+  assert.deepEqual(names(groups), { songs: ["me - Song 2"] }, "not the one whose file the backup doesn't have");
+  assert.deepEqual(groups[0].things[0].rows, [{ table: "app_settings", row: { key: "music", value: { songs: [song(2)] } } }]);
+  assert.deepEqual(groups[0].things[0].files, [song(2).url]);
+  assert.deepEqual(missingFrom(backup, { app_settings: [music(song(1), song(2), song(3))] }), []);
+  assert.deepEqual(names(missingFrom(backup, {})), { "everything else": ["the bio page, the look of the site, the music and other settings"] }, "an empty site gets the whole list");
+});
+
+test("a post that was deleted before its time doesn't appear out of nowhere", async () => {
+  const post = (id, publish_at) => ({ id, title: id, body: "", published: true, publish_at, removed_at: "2026-03-01T09:00:00Z" });
+  const data = { blog_posts: [post("missed", "2026-03-02T09:00:00Z"), post("had been online", "2026-02-02T09:00:00Z"), post("still to come", "2999-01-01T00:00:00Z"), post("no set time", null)] };
+  const [{ things }] = missingFrom(await readBackup(pack(data, []), SITE), {});
+  assert.deepEqual(things.map((t) => t.rows[0].row.published), [false, true, true, true]);
+});

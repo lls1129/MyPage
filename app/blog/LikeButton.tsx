@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { setLike } from "./actions";
 
@@ -23,12 +24,14 @@ function remember(post: string, on: boolean) {
 }
 
 export function LikeButton({ post, likes }: { post: string; likes: number }) {
+  const router = useRouter();
   const [on, setOn] = useState(false);
   const [count, setCount] = useState(likes);
   const [error, setError] = useState("");
   /** What the server has been told, and what it still has to hear. */
   const wanted = useRef(false);
   const busy = useRef(false);
+  const known = useRef(likes);
 
   useEffect(() => {
     wanted.current = liked().includes(post);
@@ -49,17 +52,20 @@ export function LikeButton({ post, likes }: { post: string; likes: number }) {
       const r = await setLike(post, told).catch(() => ({ ok: false as const, error: "that didn’t arrive. are you online?" }));
       if (r.ok) {
         remember(post, told);
+        known.current = r.likes;
         if (told === wanted.current) setCount(r.likes);
       } else {
         // Back to how it was before.
         wanted.current = !told;
         setOn(!told);
-        setCount((n) => Math.max(0, n + (told ? -1 : 1)));
+        setCount(known.current);
         setError(r.error);
         break;
       }
     } while (told !== wanted.current);
     busy.current = false;
+    // (Otherwise the old number is back when somebody comes back to the page.)
+    if (known.current !== likes) router.refresh();
   }
 
   return (

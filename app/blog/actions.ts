@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { cleanComment, cleanName, commentProblem } from "@/lib/comments";
 import { readerId, senderSign } from "@/lib/reader";
@@ -19,12 +20,27 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const LATER = "that didn’t work just now. please try again in a moment.";
 const HOUR = 3_600_000;
 
-/** One person writes at most this much in an hour… */
-const COMMENTS_AN_HOUR = 5;
+/** From one connection come at most this many in an hour (a family or a school
+ *  shares one)… */
+const COMMENTS_AN_HOUR = 15;
 /** …and when this many wait, somebody is playing tricks. */
 const MOST_WAITING = 300;
 /** Hearts for one post from one connection in a day: a whole school class. */
 const HEARTS_A_DAY = 30;
+
+/** The signs of who sent something are good for a day. Then they're wiped. */
+const forgetSenders = (table: "blog_comments" | "blog_likes") =>
+  after(async () => {
+    const { error } = await createAdminClient().from(table).update({ sender: null }).not("sender", "is", null).lt("created_at", new Date(Date.now() - 24 * HOUR).toISOString());
+    if (error) console.error(`${table}: the old signs stay:`, error.message);
+  });
+
+const failed = (what: string, error: unknown): Failed => {
+  console.error(`${what}:`, error instanceof Error ? error.message : error);
+  return { ok: false, error: LATER };
+};
+const TOO_MANY = "that’s a lot at once. come back in an hour?";
+const TOO_MANY_HEARTS = "so many hearts from here today. thank you ♥";
 
 /** Is it a post this visitor can read? Asked as the visitor, so the
  *  database's own rules decide. */
@@ -49,23 +65,34 @@ export async function leaveComment(input: { post: string; name: string; body: st
     if (!post.comments_open && !me) return { ok: false, error: "comments are closed here." };
 
     const comments = () => createAdminClient().from("blog_comments");
-    const sender = me ? null : await senderSign();
+    const sender = me ? null : await senderSign("comment");
+    const since = new Date(Date.now() - HOUR).toISOString();
     if (sender) {
       const [recent, waiting] = await Promise.all([
-        comments().select("post_id,body").eq("sender", sender).gte("created_at", new Date(Date.now() - HOUR).toISOString()),
+        comments().select("post_id,body").eq("sender", sender).gte("created_at", since),
         comments().select("id", { count: "exact", head: true }).eq("shown", false),
       ]);
-      if (recent.error || waiting.error) return { ok: false, error: LATER };
+      if (recent.error || waiting.error) return failed("a comment", (recent.error ?? waiting.error)!.message);
       // Pressed twice, or sent again because the answer got lost.
       if (recent.data.some((c) => c.post_id === input.post && c.body === body)) return { ok: true, shown: false };
-      if (recent.data.length >= COMMENTS_AN_HOUR) return { ok: false, error: "that’s a lot at once. come back in an hour?" };
+      if (recent.data.length >= COMMENTS_AN_HOUR) return { ok: false, error: TOO_MANY };
       if ((waiting.count ?? 0) >= MOST_WAITING) return { ok: false, error: "too many words are waiting to be read. try again another day?" };
     }
-    const { error } = await comments().insert({ post_id: input.post, name, body, shown: !!me, by_admin: !!me, sender });
-    if (error) return { ok: false, error: LATER };
+    const { data: mine, error } = await comments().insert({ post_id: input.post, name, body, shown: !!me, by_admin: !!me, sender }).select("id").single();
+    if (error) return failed("a comment", error.message);
+    if (sender) {
+      // A hundred at the same moment all find nothing above. So each looks
+      // again once it's in, and goes if there were enough before it.
+      const first = await comments().select("id").eq("sender", sender).gte("created_at", since).order("created_at").order("id").limit(COMMENTS_AN_HOUR);
+      if (first.data && !first.data.some((c) => c.id === mine.id)) {
+        await comments().delete().eq("id", mine.id);
+        return { ok: false, error: TOO_MANY };
+      }
+      forgetSenders("blog_comments");
+    }
     return { ok: true, shown: !!me };
-  } catch {
-    return { ok: false, error: LATER };
+  } catch (e) {
+    return failed("a comment", e);
   }
 }
 
@@ -78,20 +105,31 @@ export async function setLike(postId: string, on: boolean): Promise<{ ok: true; 
     const reader = await readerId();
     const admin = createAdminClient();
     if (on === true) {
-      const sender = await senderSign();
-      const { count, error } = await admin.from("blog_likes").select("id", { count: "exact", head: true }).eq("post_id", id).eq("sender", sender);
-      if (error) return { ok: false, error: LATER };
-      if ((count ?? 0) >= HEARTS_A_DAY) return { ok: false, error: "so many hearts from here today. thank you ♥" };
-      const added = await admin.from("blog_likes").upsert({ post_id: id, reader, sender }, { onConflict: "post_id,reader", ignoreDuplicates: true });
-      if (added.error) return { ok: false, error: LATER };
+      const sender = await senderSign("heart");
+      const hearts = () => admin.from("blog_likes");
+      const { count, error } = await hearts().select("id", { count: "exact", head: true }).eq("post_id", id).eq("sender", sender);
+      if (error) return failed("a heart", error.message);
+      if ((count ?? 0) >= HEARTS_A_DAY) return { ok: false, error: TOO_MANY_HEARTS };
+      const added = await hearts().upsert({ post_id: id, reader, sender }, { onConflict: "post_id,reader", ignoreDuplicates: true }).select("id");
+      if (added.error) return failed("a heart", added.error.message);
+      const mine = added.data[0]?.id; // (none: this browser had given one already)
+      if (mine) {
+        // (Many at the same moment: see above.)
+        const first = await hearts().select("id").eq("post_id", id).eq("sender", sender).order("created_at").order("id").limit(HEARTS_A_DAY);
+        if (first.data && !first.data.some((h) => h.id === mine)) {
+          await hearts().delete().eq("id", mine);
+          return { ok: false, error: TOO_MANY_HEARTS };
+        }
+        forgetSenders("blog_likes");
+      }
     } else {
       const { error } = await admin.from("blog_likes").delete().eq("post_id", id).eq("reader", reader);
-      if (error) return { ok: false, error: LATER };
+      if (error) return failed("a heart", error.message);
     }
     const { data, error } = await admin.from("blog_posts").select("likes").eq("id", id).single();
-    return error ? { ok: false, error: LATER } : { ok: true, likes: data.likes as number };
-  } catch {
-    return { ok: false, error: LATER };
+    return error ? failed("a heart", error.message) : { ok: true, likes: data.likes as number };
+  } catch (e) {
+    return failed("a heart", e);
   }
 }
 
@@ -117,6 +155,17 @@ export async function deleteComments(rawIds: string[]): Promise<{ ok: true } | F
     const { error } = await admin.from("blog_comments").delete().in("id", part);
     if (error && !isMissingTable(error)) return { ok: false, error: error.message };
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Admin: delete everything that waits. `until`: the newest one that was on
+ *  the page, so that none goes unread. */
+export async function deleteWaiting(until: string): Promise<{ ok: true } | Failed> {
+  await requireAdmin();
+  if (Number.isNaN(Date.parse(str(until)))) return { ok: false, error: "until when?" };
+  const { error } = await createAdminClient().from("blog_comments").delete().eq("shown", false).lte("created_at", until);
+  if (error) return { ok: false, error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
 }

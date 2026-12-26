@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { filmsIn, picturesIn } from "@/lib/blog";
+import { filmsIn, missedItsTime, picturesIn } from "@/lib/blog";
 import type { DeletedKind } from "@/lib/deleted";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chunks } from "@/lib/supabase/chunks";
@@ -15,7 +15,8 @@ import {
 } from "@/lib/supabase/pictures";
 import { freeSlug } from "@/lib/supabase/posts";
 
-type Result = { ok: true } | { ok: false; error: string };
+/** `note`: something one should know about it. */
+type Result = { ok: true; note?: string } | { ok: false; error: string };
 type Admin = ReturnType<typeof createAdminClient>;
 
 function readIds(ids: unknown): string[] {
@@ -76,15 +77,20 @@ export async function deleteForever(kind: DeletedKind, rawIds: string[]): Promis
 }
 
 async function restorePosts(admin: Admin, ids: string[]): Promise<Result> {
-  const { data, error } = await admin.from("blog_posts").select("id,slug").in("id", ids);
+  // (Everything: `publish_at` only exists since migration 0037.)
+  const { data, error } = await admin.from("blog_posts").select("*").in("id", ids);
   if (error) return { ok: false, error: error.message };
+  const drafts: string[] = [];
   for (const post of data ?? []) {
+    const late = missedItsTime(post);
+    if (late) drafts.push(post.title as string);
     // Its address may have gone to another post in the meantime.
     const slug = await freeSlug(admin, post.slug as string, post.id as string);
-    const { error: e } = await admin.from("blog_posts").update({ removed_at: null, slug }).eq("id", post.id as string);
+    const { error: e } = await admin.from("blog_posts").update({ removed_at: null, slug, ...(late ? { published: false } : {}) }).eq("id", post.id as string);
     if (e) return { ok: false, error: e.message };
   }
-  return { ok: true };
+  if (!drafts.length) return { ok: true };
+  return { ok: true, note: `${drafts.map((t) => `“${t}”`).join(", ")} should have gone online while it was here. it’s back as a draft, so publish it when you like.` };
 }
 
 async function destroyDeletedPosts(admin: Admin, ids: string[]): Promise<Result> {

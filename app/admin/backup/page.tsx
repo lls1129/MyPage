@@ -28,7 +28,7 @@ export default async function BackupPage() {
           <h1 className="font-script text-pink-600 text-[40px] md:text-[48px] leading-none mt-1">backup</h1>
           <p className="text-sm text-ink/80 mt-3 max-w-prose">
             everything on your site in one zip file to keep: every photo and video as you uploaded it and
-            how it looks on the site, your posts, albums, pins, pets, meals and settings. nothing on the
+            how it looks on the site, your posts, songs, albums, pins, pets, meals and settings. nothing on the
             site changes.
           </p>
           <p className="text-sm text-ink/80 mt-2 max-w-prose">

@@ -430,8 +430,9 @@ Vercel builds every push to `main`.
 3. At your registrar (Namecheap, Porkbun, Cloudflare, Google/Squarespace
    Domains, GoDaddy…): open the domain's **DNS settings**, delete any
    default parking `A`/`CNAME` records for `@` and `www`, and add the two
-   records above. On Cloudflare set them to **DNS only** (grey cloud) at
-   first.
+   records above. On Cloudflare set them to **DNS only** (grey cloud), and
+   leave them so: behind its proxy all visitors seem to come from the same
+   few places, and the limits for comments and hearts would hit everybody.
 4. Wait for Vercel's Domains page to show "Valid Configuration"
    (minutes, sometimes a few hours). HTTPS certificates are automatic.
 5. Supabase → Authentication → **URL Configuration**: set **Site URL** to

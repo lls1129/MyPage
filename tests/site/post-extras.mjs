@@ -33,6 +33,32 @@ export const alone = true;
 
 export default async function (ctx) {
   await ctx.together(newVideo, videoFromAlbum, writingComments, commentRules, hearts, setTime);
+  await ctx.together(flood, tooLate);
+}
+
+/** Somebody has sent a lot of nonsense. */
+async function flood({ site, check, tab, db }) {
+  const { id } = await add(db, { slug: "flood", title: "Flood" });
+  await db.query("insert into blog_comments (post_id, name, body, shown) select $1::uuid, 'Kind', 'a good one', true union all select $1::uuid, 'Spam', 'buy ' || n, false from generate_series(1, 6) n", [id]);
+  const p = await tab({ as: "admin" });
+  await p.goto(`${site}/admin/comments`);
+  await p.until(byText("✕ delete all"));
+  // This one comes while the admin is looking.
+  await db.query("insert into blog_comments (post_id, name, body, created_at) values ($1, 'Late', 'and me?', now() + interval '1 second')", [id]);
+  await p.click(byText("✕ delete all"));
+  check("all that wait can be deleted at once, after a question", await eventually(async () => (await comments(db, id)).map((c) => c.name).join() === "Kind,Late"), await comments(db, id));
+  check("it says how many", /delete all \d+ that are waiting/.test(p.dialogs.at(-1)), p.dialogs);
+}
+
+/** A post that was deleted before its time came. */
+async function tooLate({ site, check, tab, db }) {
+  const { id } = await add(db, { slug: "too-late", title: "Too late", publish_at: "2026-03-02T09:00:00Z", removed_at: "2026-03-01T09:00:00Z" });
+  const p = await tab({ as: "admin" });
+  await p.goto(`${site}/admin/deleted`);
+  await p.click(`[...document.querySelector('[data-deleted-id="${id}"]').querySelectorAll('button')].find(b=>b.textContent.includes('bring back'))`);
+  check("brought back after its time, a post is a draft, and one is told", await p.until("document.querySelector('main [role=status]')?.textContent.includes('“Too late”')&&document.querySelector('main [role=status]').textContent.includes('as a draft')"), await p.evaluate("document.querySelector('main').innerText.slice(0,400)"));
+  const row = await post(db, "too-late");
+  check("so nobody else can read it", row.removed_at === null && !row.published && (await status(`${site}/blog/too-late`)) === 404, row);
 }
 
 async function newVideo({ site, check, tab, backend, shot }) {
@@ -256,8 +282,13 @@ async function commentRules({ site, check, tab, db, headers }) {
   await write({ body: "another person" }, "10.0.0.5", headers("visitor"));
   check("nor somebody who's signed in as another person", (await comments(db, open.id)).find((c) => c.body === "another person")?.shown === false);
   const start = await count(open);
-  for (let i = 0; i < 8; i++) await write({}, "10.0.0.6");
-  check("after five in an hour it's enough", (await count(open)) - start === 5, (await count(open)) - start);
+  // (Two at the same moment may count each other wrongly by one.)
+  const enough = (n, most) => n >= most && n <= most + 1;
+  await Promise.all(Array.from({ length: 40 }, () => write({}, "10.0.0.6")));
+  check("fifteen in an hour are enough, even all at once", enough((await count(open)) - start, 15), (await count(open)) - start);
+  const some = await count(open);
+  await write({}, "10.0.0.6");
+  check("and no more after that", (await count(open)) === some);
 
   // Hearts without the button.
   const likes = async (slug) => (await post(db, slug)).likes;
@@ -265,9 +296,16 @@ async function commentRules({ site, check, tab, db, headers }) {
   await call(like, [later.id, true], "10.0.0.7");
   check("a post nobody can read gets no hearts", (await likes("rules-draft")) + (await likes("rules-later")) === 0);
   const had = await likes("rules");
-  for (let i = 0; i < 36; i += 6) await Promise.all(Array.from({ length: 6 }, () => call(like, [open.id, true], "10.0.0.8")));
+  await Promise.all(Array.from({ length: 45 }, () => call(like, [open.id, true], "10.0.0.8")));
   const got = (await likes("rules")) - had;
-  check("one connection can't give a post endless hearts", got >= 30 && got <= 36, got);
+  check("one connection can't give a post endless hearts", enough(got, 30), got);
+
+  // Who sent it: only for a day, and not the same for words and hearts.
+  await db.query("insert into blog_comments (post_id, name, body, sender, created_at) values ($1, 'Old', 'long ago', 'abc', now() - interval '25 hours')", [open.id]);
+  await write({ body: "from there, too" }, "10.0.0.8");
+  const { rows } = await db.query("select distinct sender from blog_likes where post_id = $1 union all select sender from blog_comments where body = 'from there, too'", [open.id]);
+  check("a comment can't be matched with hearts from the same place", rows.length >= 2 && rows.at(-1).sender && !rows.slice(0, -1).some((r) => r.sender === rows.at(-1).sender), rows);
+  check("after a day the sign of who sent it is wiped", await eventually(async () => (await comments(db, open.id)).find((c) => c.name === "Old")?.sender === null));
 
   // Straight to the database, with the key every browser has.
   const { BACKEND } = await import("../support/site.mjs");
@@ -291,6 +329,11 @@ async function hearts({ site, check, tab, db }) {
   check("one from somebody else as well", (await b.until(`${HEART}.textContent.includes('2')`)) && (await eventually(async () => (await likes()) === 2)), await b.evaluate(`${HEART}.textContent`));
   await a.goto(`${site}/blog/hearts`);
   check("it's still there after a reload, with the new number", await a.until(`${HEART}.getAttribute('aria-pressed')==='true'&&${HEART}.textContent.includes('2')`));
+  // Away and back again, without a reload.
+  await b.click("document.querySelector('nav a[href=\"/blog\"]')");
+  await b.until("location.pathname==='/blog'");
+  await b.evaluate("(history.back(),0)");
+  check("and when one comes back to the page", await b.until(`location.pathname==='/blog/hearts'&&${HEART}?.getAttribute('aria-pressed')==='true'&&${HEART}.textContent.includes('2')`), await b.evaluate(`${HEART}?.textContent`));
   // Three quick presses: on, off, on. What the last one says is what counts.
   await b.evaluate(`(${HEART}.click(),${HEART}.click(),${HEART}.click(),0)`);
   check("quick presses end up right", (await b.until(`${HEART}.getAttribute('aria-pressed')==='false'`)) && (await eventually(async () => (await likes()) === 1)), [await likes(), await b.evaluate(`${HEART}.outerHTML`)]);

@@ -50,15 +50,14 @@ export async function countComments(): Promise<Map<string, number>> {
   return counts;
 }
 
-/** For /admin/comments: all of them, newest first. */
-export async function listAllComments(): Promise<Comment[] | null> {
+/** For /admin/comments, newest first. */
+export async function listAllComments(): Promise<{ waiting: Comment[]; shown: Comment[] } | null> {
   if (!isAdminConfigured()) return null;
-  const { data, error } = await createAdminClient()
-    .from("blog_comments")
-    .select(COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  return error ? null : (data as Row[]).map(fromRow);
+  // (Asked for one by one, so that a flood of one kind can't hide the other.)
+  const [waiting, shown] = await Promise.all(
+    [false, true].map((s) => createAdminClient().from("blog_comments").select(COLUMNS).eq("shown", s).order("created_at", { ascending: false }).limit(500))
+  );
+  return waiting.error || shown.error ? null : { waiting: (waiting.data as Row[]).map(fromRow), shown: (shown.data as Row[]).map(fromRow) };
 }
 
 /** How many wait for the admin; for anybody else, none do. */

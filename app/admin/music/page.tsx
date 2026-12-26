@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 
 export default async function MusicPage() {
   await requireAdminPage();
-  const { data } = isAdminConfigured()
+  const { data, error } = isAdminConfigured()
     ? await createAdminClient().from("app_settings").select("value,updated_at").eq("key", MUSIC_KEY).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
   return (
     <PageShell>
       <section className="mx-auto w-full max-w-[760px]">
@@ -30,7 +30,11 @@ export default async function MusicPage() {
             the little round button in the lower left corner of every page. it never starts by itself: whoever wants music presses it.
           </p>
         </header>
-        <MusicEditor music={readMusic(data?.value)} updatedAt={(data?.updated_at as string | undefined) ?? null} />
+        {error ? (
+          <p className="mt-6 text-sm text-ink/75">the songs couldn’t be loaded just now. reload the page to try again.</p>
+        ) : (
+          <MusicEditor music={readMusic(data?.value)} updatedAt={(data?.updated_at as string | undefined) ?? null} />
+        )}
       </section>
     </PageShell>
   );

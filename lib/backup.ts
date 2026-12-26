@@ -193,6 +193,7 @@ photos, astrophotos   your pictures as you uploaded them, by album.
                       "... - still" the picture shown for a video.
 covers, pets, meals,
 blog, bio             the pictures used there, and your posts as text (.md)
+music                 the songs you added
 recently deleted      what you deleted and could still bring back
 data                  everything else: captions, dates, tags, albums, pins,
                       meals, edits and settings, one file per kind

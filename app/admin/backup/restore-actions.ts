@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { posts as FIRST_POSTS } from "@/content/blog/posts";
 import { requireAdmin } from "@/lib/auth";
 import { BACKUP_TABLES, type BackupRow, type BackupTable } from "@/lib/backup";
+import { MAX_SONGS, MUSIC_KEY, readMusic } from "@/lib/music";
 import { IN_ALBUMS, type InAlbums } from "@/lib/restore";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chunks } from "@/lib/supabase/chunks";
@@ -54,8 +55,8 @@ export async function putBack(table: BackupTable, rows: BackupRow[]): Promise<Pu
   if (typeof fitting === "string") return { ok: false, error: fitting };
 
   const failed: { key: string; error: string }[] = [];
-  const problem = rows.length ? await insert(admin, table, fitting) : null;
-  if (problem && rows.length === 1) failed.push({ key: String(rows[0][key]), error: problem });
+  const problem = fitting.length ? await insert(admin, table, fitting) : null;
+  if (problem && fitting.length === 1 && rows.length === 1) failed.push({ key: String(rows[0][key]), error: problem });
   else if (problem) {
     // One of them doesn't fit. The others shouldn't suffer from it.
     for (const row of fitting) {
@@ -106,6 +107,27 @@ async function makeFit(admin: Admin, table: BackupTable, rows: BackupRow[]): Pro
       for (let n = 2; taken.has(`${r.kind}/${r.slug}`); n++) r.slug = `${wanted}-${n}`;
       taken.add(`${r.kind}/${r.slug}`);
     }
+  }
+  if (table === "app_settings") {
+    const music = rows.filter((r) => r.key === MUSIC_KEY);
+    if (!music.length) return rows;
+    const { data, error } = await admin.from("app_settings").select("value,updated_at").eq("key", MUSIC_KEY).maybeSingle();
+    if (error) return error.message;
+    if (!data) return [...rows.filter((r) => r.key !== MUSIC_KEY), { ...music[0], value: { ...(music[0].value as object), songs: music.flatMap((r) => readMusic(r.value).songs) } }];
+    // The list is there: what it doesn't have goes to its end.
+    const now = readMusic(data.value);
+    const known = new Set(now.songs.map((s) => s.url));
+    const songs = music.flatMap((r) => readMusic(r.value).songs).filter((s) => !known.has(s.url));
+    if (now.songs.length + songs.length > MAX_SONGS) return `there’s room for ${MAX_SONGS} songs.`;
+    const saved = await admin
+      .from("app_settings")
+      .update({ value: { ...now, songs: [...now.songs, ...songs] }, updated_at: new Date().toISOString() })
+      .eq("key", MUSIC_KEY)
+      .eq("updated_at", data.updated_at)
+      .select("key");
+    if (saved.error) return saved.error.message;
+    if (!saved.data.length) return "the music was changed at the same moment. try again.";
+    return rows.filter((r) => r.key !== MUSIC_KEY);
   }
   if (table === "blog_posts") {
     await clearFirstPosts(admin, rows);

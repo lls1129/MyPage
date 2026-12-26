@@ -33,5 +33,5 @@ export function formatDate(iso: string): string {
     month: "long",
     day: "numeric",
     year: "numeric",
-  });
+  }).toLowerCase();
 }

@@ -10,6 +10,7 @@ type Failed = { ok: false; error: string };
 /** Songs live beside the films: that bucket takes MP4 files, and there's no
  *  need for one more. */
 const BUCKET = "videos";
+const CHANGED = "the music was changed somewhere else in the meantime. reload this page.";
 
 export async function signSongUpload(): Promise<{ ok: true; path: string; token: string; url: string } | Failed> {
   await requireAdmin();
@@ -29,14 +30,16 @@ export async function saveMusic(input: Music, base: string | null): Promise<{ ok
   const admin = createAdminClient();
   const { data: old, error: readError } = await admin.from("app_settings").select("value,updated_at").eq("key", MUSIC_KEY).maybeSingle();
   if (readError) return { ok: false, error: readError.message };
-  if ((old?.updated_at ?? null) !== base) return { ok: false, error: "the music was changed somewhere else in the meantime. reload this page." };
+  if ((old?.updated_at ?? null) !== base) return { ok: false, error: CHANGED };
 
-  const { data, error } = await admin
-    .from("app_settings")
-    .upsert({ key: MUSIC_KEY, value: music, updated_at: new Date().toISOString() })
+  // (Only on top of the version that was just read, if two save at once.)
+  const settings = admin.from("app_settings");
+  const row = { value: music, updated_at: new Date().toISOString() };
+  const { data, error } = await (old ? settings.update(row).eq("key", MUSIC_KEY).eq("updated_at", old.updated_at) : settings.insert({ key: MUSIC_KEY, ...row }))
     .select("updated_at")
-    .single();
-  if (error) return { ok: false, error: error.message };
+    .maybeSingle();
+  if (error && error.code !== "23505") return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: CHANGED };
 
   const stay = new Set(music.songs.map((s) => s.url));
   for (const { url } of readMusic(old?.value).songs) if (!stay.has(url)) await removeUploadedFile(admin, url);
