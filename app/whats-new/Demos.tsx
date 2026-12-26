@@ -12,6 +12,7 @@ import { Composer } from "@/app/components/composer/LazyComposer";
 import { finishedOf } from "@/lib/compose/finished";
 import { photoEditsFromRow } from "@/lib/compose/spec";
 import { useFavorites } from "@/lib/favorites";
+import { askForMusic } from "@/lib/music";
 import { optimizedSrc } from "@/lib/image-url";
 import { Icon } from "../components/Icon";
 
@@ -80,6 +81,13 @@ export function PhotoDemo({ photos, albums }: { photos: Photo[]; albums: Album[]
     </>
   );
 }
+
+/** Opens the player in the corner. */
+export const PlayMusic = () => (
+  <button type="button" onClick={() => askForMusic()} className={SECONDARY}>
+    <Icon name="note" className="text-pink-400" /> open the player
+  </button>
+);
 
 /** Opens the ⌘K palette (it listens for this event); the chips open it
  *  with something already typed. */

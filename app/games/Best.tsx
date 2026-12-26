@@ -2,6 +2,7 @@
 
 import type { GameSlug } from "@/lib/games/list";
 import { MOONS } from "@/lib/games/moons";
+import { SIZES, TREATS } from "@/lib/games/naps";
 import { useBests } from "@/lib/games/scores";
 
 /** The best result of this visitor, if they have played. */
@@ -19,6 +20,19 @@ export function Best({ slug }: { slug: GameSlug }) {
   } else if (slug === "stars") {
     const [key, name] = first([["stars:hard", "without lines"], ["stars:medium", "all 27"], ["stars:easy", "the famous ones"]]) ?? [];
     if (key) text = `${of(key)} of 10, ${name}`;
+  } else if (slug === "yarn") {
+    const [key, name] = first([["yarn:7", "7 × 7"], ["yarn:6", "6 × 6"], ["yarn:5", "5 × 5"]]) ?? [];
+    if (key) text = `${of(key)} untangled, ${name}`;
+  } else if (slug === "tea") {
+    if (of("tea")) text = `level ${of("tea")} served`;
+  } else if (slug === "naps") {
+    const size = SIZES.findLast((s) => of(`naps:${s.slug}`));
+    if (size) text = `${size.name}, ${of(`naps:${size.slug}`)} of ${TREATS} treats left`;
+  } else if (slug === "melody") {
+    if (of("melody")) text = `${of("melody")} notes`;
+  } else if (slug === "longcat") {
+    const points = Math.max(of("longcat") ?? 0, of("longcat:fence") ?? 0);
+    if (points) text = `${points} points`;
   } else if (of(slug)) {
     const moon = slug === "moons" ? MOONS[(of("moons:level") ?? 0) - 1] : undefined;
     text = `${of(slug)} points${moon ? `, ${moon.name}` : ""}`;

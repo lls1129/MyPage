@@ -51,11 +51,15 @@ export async function start(port) {
   fs.mkdirSync(OUTPUT, { recursive: true });
   const logFile = path.join(OUTPUT, `server-${port}.log`);
   const log = fs.openSync(logFile, "w");
+  // An old one that still answers there would be tested instead of this one.
+  if (await fetch(`http://127.0.0.1:${port}/robots.txt`).then(() => true, () => false)) throw new Error(`something else is running at port ${port} already`);
   const p = spawn(process.execPath, [NEXT, "start", "-p", String(port), "-H", "127.0.0.1"], {
     cwd: ROOT,
     env: environment({ NODE_OPTIONS: `--import=${path.join(import.meta.dirname, "outside.mjs")}` }),
     stdio: ["ignore", log, log],
   });
+  // Whatever ends the tests ends the site, too.
+  process.once("exit", () => p.kill());
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
     if (p.exitCode !== null || i > 150) throw new Error(`the site didn't start:\n${fs.readFileSync(logFile, "utf8").slice(-2000)}`);

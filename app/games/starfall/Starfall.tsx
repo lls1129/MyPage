@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
 import { HEARTS, HEIGHT, startFall, step, timesFor, WIDTH, type Fall, type Wish } from "@/lib/games/starfall";
-import { Count, Ending, forTheGame, Frame, LOUD, QUIET, Told, useCalm, useReady, wayOf } from "../Frame";
+import { Count, Ending, forTheGame, Frame, LOUD, QUIET, Told, useAway, useCalm, useReady, wayOf } from "../Frame";
 import { paint, sparksOf, type Spark } from "./paint";
 
 type Stage = "before" | "playing" | "paused" | "over";
@@ -78,18 +78,7 @@ export function Starfall() {
     return () => cancelAnimationFrame(frame);
   }, [stage, calm]);
 
-  // It waits while one is somewhere else, or while something lies on top.
-  useEffect(() => {
-    if (stage !== "playing") return;
-    const away = () => (document.hidden || document.querySelector("[role=dialog]")) && setStage("paused");
-    const watch = new MutationObserver(away);
-    watch.observe(document.body, { childList: true, subtree: true });
-    document.addEventListener("visibilitychange", away);
-    return () => {
-      watch.disconnect();
-      document.removeEventListener("visibilitychange", away);
-    };
-  }, [stage]);
+  useAway(stage === "playing", () => setStage("paused"));
 
   const start = () => {
     fall.current = startFall();

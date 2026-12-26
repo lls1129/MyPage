@@ -6,12 +6,12 @@ import { ours, sleep } from "../support/patience.mjs";
 
 export const PAGES = [
   "/", "/photos", "/photos/album/cats", "/photos/favorites", "/astronomy", "/astronomy/album/moon",
-  `/astronomy/photo/${ids.astro(1)}`, "/meals", "/pets", `/pets/${ids.pets.miso}`, "/divination", "/games", "/games/puzzle", "/bio",
+  `/astronomy/photo/${ids.astro(1)}`, "/meals", "/pets", `/pets/${ids.pets.miso}`, "/divination", "/games", "/games/puzzle", "/games/naps", "/bio",
   "/blog", "/blog/staying-soft", "/whats-new", "/login", "/search?q=cat",
 ];
 
 const FOR_THE_ADMIN = [
-  "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio",
+  "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio", "/admin/music",
   "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore", "/games", "/games/pairs",
 ];
 

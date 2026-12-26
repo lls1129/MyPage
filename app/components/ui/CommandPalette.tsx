@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { GAMES } from "@/lib/games/list";
+import { askForMusic } from "@/lib/music";
 import { matcher } from "@/lib/match";
 import { EFFECTS, THEMES } from "@/lib/theme";
 import { applyStyle } from "@/lib/theme-client";
@@ -111,6 +112,21 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
         },
       },
     ];
+    // (Looked up when the menu opens: there may be no music, and on the server
+    // there is no page to look at yet.)
+    if (open && document.querySelector("[data-testid=music]")) {
+      extra.push({
+        id: "music",
+        label: "music",
+        glyph: <Icon name="note" />,
+        hint: "music",
+        keywords: "player songs tunes sound play listen",
+        run: () => {
+          setOpen(false);
+          askForMusic();
+        },
+      });
+    }
     const games: Cmd[] = GAMES.map((g) => ({
       id: "game:" + g.slug,
       label: `play: ${g.name}`,
@@ -142,7 +158,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       },
     }));
     return [...pages, ...extra, ...games, ...themes, ...effects];
-  }, [router, showNew]);
+  }, [router, showNew, open]);
 
   const query = q.trim();
   const list = useMemo(() => {

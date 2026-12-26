@@ -8,7 +8,7 @@ import { countWaiting } from "@/lib/supabase/comments";
 import { BackupAge } from "./backup/BackupAge";
 import { getLastBackup, getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
-import { Cat, HeartJar, Letters, Notebook, Prints, SleepingCat, Telescope } from "../components/drawings";
+import { Cassette, Cat, HeartJar, Letters, Notebook, Prints, SleepingCat, Telescope } from "../components/drawings";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +42,12 @@ const TOOLS = [
     label: "about you",
     desc: "the bio page: your picture, your words, your links.",
     drawing: <Cat />,
+  },
+  {
+    href: "/admin/music",
+    label: "music",
+    desc: "what the player in the corner plays: six tunes, and songs of your own.",
+    drawing: <Cassette />,
   },
   {
     href: "/admin/deleted",

@@ -9,7 +9,7 @@ import { PICTURES } from "./pictures";
 
 export const metadata: Metadata = {
   title: "games · my world",
-  description: "six small games for a quiet minute, on a phone or a laptop",
+  description: "twelve small games for a quiet minute, on a phone or a laptop",
 };
 
 export default function GamesPage() {
@@ -18,7 +18,7 @@ export default function GamesPage() {
       <PageHeader
         label="mini games ✦"
         title="stay and play"
-        intro="six small ones for a quiet minute. they fit a phone and a laptop, nobody is in a hurry, and your best results stay in this browser."
+        intro="twelve small ones for a quiet minute. they fit a phone and a laptop, nobody is in a hurry, and your best results stay in this browser."
         drawing={<Playroom />}
       />
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">

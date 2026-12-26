@@ -9,20 +9,23 @@ export const metadataFor = (slug: GameSlug): Metadata => ({
   description: gameOf(slug).line,
 });
 
-/** The page around a game, with the others below it. */
+/** The page around a game, with six others below it: the ones after it. */
 export function GamePage({ slug, children }: { slug: GameSlug; children: React.ReactNode }) {
+  const at = GAMES.findIndex((g) => g.slug === slug);
+  const others = [...GAMES.slice(at + 1), ...GAMES.slice(0, at)].slice(0, 6);
   return (
     <PageShell>
       {children}
       <nav aria-label="other games" className="mt-4">
         <h2 className="label mb-3 text-lavender-600">something else?</h2>
-        <GameRow games={GAMES.filter((g) => g.slug !== slug)} />
+        <GameRow games={others} />
       </nav>
     </PageShell>
   );
 }
 
-/** Small pictures of games beside each other. On a phone the row scrolls. */
+/** Small pictures of up to six games beside each other. On a phone the row
+ *  scrolls. */
 export function GameRow({ games }: { games: readonly (typeof GAMES)[number][] }) {
   return (
     <ul className="no-scrollbar -mx-5 flex snap-x gap-3 overflow-x-auto px-5 py-1 sm:mx-0 sm:px-0">

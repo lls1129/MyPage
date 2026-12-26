@@ -16,7 +16,7 @@ export const LAST_RUN = 36;
 
 const FOR_ADMIN = [
   "/photos", "/photos/album/workshop", "/astronomy", "/explore", "/meals", "/pets", "/blog", "/bio", "/admin",
-  "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio", "/admin/deleted", "/admin/backup",
+  "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio", "/admin/music", "/admin/deleted", "/admin/backup",
 ];
 
 async function openAll({ site, tab, check }, when, as, pages) {

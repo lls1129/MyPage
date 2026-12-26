@@ -34,9 +34,11 @@ const nextConfig: NextConfig = {
     qualities: [75],
     minimumCacheTTL: 2678400, // 31 days
   },
-  // The explorer's maps. A changed one gets a new folder (app/explore/surfaces.ts).
+  // The explorer's maps and the tunes. A changed one gets a new folder
+  // (app/explore/surfaces.ts, lib/music.ts).
   async headers() {
-    return [{ source: "/globe/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+    const headers = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
+    return ["/globe/:file*", "/music/:file*"].map((source) => ({ source, headers }));
   },
   experimental: {
     serverActions: {

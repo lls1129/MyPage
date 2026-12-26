@@ -129,3 +129,9 @@ test("a video in a post is kept together with its still", () => {
   const post = { slug: "sea", body: `![](${SITE}/photos/blog/a.jpg#1x1) ![waves](${SITE}/videos/blog/7.mp4#320x180x3)`, created_at: "2026-12-25" };
   assert.deepEqual(names({ blog_posts: [post] }), ["blog/sea - video 1", "blog/sea - video 1 - still", "blog/sea - picture 1"]);
 });
+
+test("songs are named after who made them", () => {
+  const song = (id, title, by) => ({ id, title, by, url: `https://x.test/storage/v1/object/public/videos/music/${id}.mp4`, seconds: 60 });
+  const app_settings = [{ key: "music", value: { shown: true, tunes: true, songs: [song("00000000-0000-4000-8000-00000000000a", "Paper boats", "Somebody"), song("00000000-0000-4000-8000-00000000000b", "Hum", "")] } }];
+  assert.deepEqual(names({ app_settings }), ["music/Somebody - Paper boats", "music/Hum"]);
+});

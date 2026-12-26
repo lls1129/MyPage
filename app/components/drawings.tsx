@@ -385,6 +385,32 @@ export const HeartKey = () => (
   </Art>
 );
 
+/** A cassette, humming to itself. */
+export const Cassette = () => (
+  <Art>
+    <ellipse cx="100" cy="137" rx="72" ry="5" fill={pink(100)} />
+    <g transform="rotate(-4 100 84)">
+      <rect x="30" y="40" width="140" height="90" rx="12" fill={pink(200)} stroke={pink(400)} />
+      <rect x="42" y="50" width="116" height="54" rx="7" fill={PAPER} stroke={pink(400)} />
+      <path d="M52 61h70" stroke={lavender(200)} />
+      <path d={HEART} transform="translate(140 61) scale(.6)" fill={pink(400)} />
+      <rect x="62" y="70" width="76" height="26" rx="13" fill={lavender(100)} stroke={lavender(400)} />
+      {[76, 124].map((x) => (
+        <g key={x} transform={`translate(${x} 83)`}>
+          <circle r="8.5" fill={PAPER} stroke={lavender(400)} />
+          <path d="M0-4.5v2.5M0 2v2.5M-4.5 0h2.5M2 0h2.5" stroke={lavender(400)} />
+        </g>
+      ))}
+      <path d="M62 130l7-15h62l7 15" fill={pink(100)} stroke={pink(400)} />
+      <path d="M84 123h.1M116 123h.1" stroke={pink(400)} strokeWidth="4" />
+    </g>
+    <path d="M152 34V14l16-4v19" stroke={lavender(400)} />
+    <circle cx="148" cy="34" r="4.5" fill={lavender(400)} />
+    <circle cx="164" cy="29" r="4.5" fill={lavender(400)} />
+    <Spark x={36} y={24} r={7} />
+  </Art>
+);
+
 /** Two letters, one of them open, with a heart. */
 export const Letters = () => (
   <Art>

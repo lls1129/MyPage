@@ -4,11 +4,12 @@
 // fits the screen, and how a game ends.
 
 import Link from "next/link";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
 import { gameOf, type GameSlug } from "@/lib/games/list";
 import type { Way } from "@/lib/games/moons";
 import { useSound, wake } from "@/lib/games/sound";
+import { askForMusic } from "@/lib/music";
 
 const ROUND = "lift inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-white text-pink-800 hover:border-pink-200";
 export const QUIET = "lift inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-pink-100 bg-white px-3.5 py-1.5 text-sm font-semibold text-pink-800 hover:border-pink-200 disabled:pointer-events-none disabled:opacity-45";
@@ -46,6 +47,9 @@ export function Frame({ slug, numbers, buttons, choices, help, keys, children }:
           ←
         </Link>
         <h1 className="min-w-0 flex-1 font-script text-[32px] leading-none text-pink-600 wide:text-[38px]">{game.name}</h1>
+        <button type="button" onClick={() => askForMusic()} aria-label="music" title="music" className={`${ROUND} music-here`}>
+          <Icon name="note" />
+        </button>
         <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label="sounds" title={sound ? "sounds are on" : "sounds are off"} className={ROUND}>
           <Icon name={sound ? "sound" : "quiet"} />
         </button>
@@ -65,6 +69,14 @@ export function Frame({ slug, numbers, buttons, choices, help, keys, children }:
     </section>
   );
 }
+
+/** A button that is only its sign on a phone, where there's little room. */
+export const Act = ({ sign, label, ...rest }: { sign: string; label: string; disabled?: boolean; onClick: () => void }) => (
+  <button type="button" aria-label={label} title={label} className={QUIET} {...rest}>
+    {sign}
+    <span className="hidden wide:inline">{label}</span>
+  </button>
+);
 
 export const Count = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <p className="leading-none">
@@ -143,6 +155,36 @@ export const useCalm = () =>
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     () => false
   );
+
+/** True a moment after `now` is: so that one sees how it turned out first. */
+export function useSoon(now: boolean, ms = 700) {
+  const [soon, setSoon] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSoon(now), now ? ms : 0);
+    return () => clearTimeout(t);
+  }, [now, ms]);
+  return now && soon;
+}
+
+/** Calls `onAway` when one goes somewhere else, or something lies on top of a
+ *  game that is running. */
+export function useAway(running: boolean, onAway: () => void) {
+  const latest = useRef(onAway);
+  useEffect(() => {
+    latest.current = onAway;
+  });
+  useEffect(() => {
+    if (!running) return;
+    const away = () => (document.hidden || document.querySelector("[role=dialog]")) && latest.current();
+    const watch = new MutationObserver(away);
+    watch.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      watch.disconnect();
+      document.removeEventListener("visibilitychange", away);
+    };
+  }, [running]);
+}
 
 /** Whether a key is meant for the game, and not for a field, a dialog or the browser. */
 export function forTheGame(e: KeyboardEvent) {

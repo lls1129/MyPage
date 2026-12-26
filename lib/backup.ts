@@ -3,6 +3,7 @@
 // (app/admin/backup/BackupButton.tsx).
 
 import { BIO_KEY, readBio } from "./bio";
+import { MUSIC_KEY, readMusic } from "./music";
 import { filmsIn, picturesIn, stillOf } from "./blog";
 import { dateInputValue } from "./photo-date";
 
@@ -112,6 +113,9 @@ export function filesIn(data: BackupData): BackupFile[] {
     add(["bio"], "portrait", [[picture, ""]]);
     picturesIn(about).forEach((url, i) => add(["bio"], `picture ${i + 1}`, [[url, ""]]));
   }
+
+  const music = (data.app_settings ?? []).find((s) => s.key === MUSIC_KEY);
+  for (const song of readMusic(music?.value).songs) add(["music"], [song.by, song.title].filter(Boolean).join(" - "), [[song.url, ""]]);
 
   // Whatever else mentions a file of this site, so that something added later
   // isn't forgotten. Old finished pictures are left out: there can be dozens

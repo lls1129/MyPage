@@ -1,10 +1,10 @@
-// The six games, played from the start to the end: with a mouse, a finger or
+// The games: the overview, whether they fit, and the first six of them, played from the start to the end: with a mouse, a finger or
 // the keyboard.
 
 import { eventually, sleep } from "../support/patience.mjs";
 import { byText } from "../support/browser.mjs";
 
-const SLUGS = ["pairs", "puzzle", "moons", "stars", "sweets", "starfall"];
+const SLUGS = ["pairs", "tea", "moons", "yarn", "sweets", "longcat", "puzzle", "quilt", "stars", "naps", "melody", "starfall"];
 const board = "document.querySelector('[data-board]')";
 const count = (label) => `[...document.querySelectorAll('[data-game] .label')].find(e=>e.textContent===${JSON.stringify(label)})?.nextElementSibling.textContent`;
 const ending = "document.querySelector('[data-ending]')";
@@ -35,11 +35,11 @@ async function overview({ site, check, tab, shot }) {
   const p = await tab();
   await p.goto(`${site}/games`);
   const links = await p.evaluate("[...document.querySelectorAll('a[data-to]')].map(a=>a.dataset.to)");
-  check("six games to choose from", links.join() === SLUGS.join(), links);
+  check("twelve games to choose from", links.join() === SLUGS.join(), links);
   check("nothing about results before one has played", !(await p.evaluate("document.querySelector('[data-best]')")));
-  await p.evaluate(`localStorage.setItem('mw_games',${JSON.stringify(JSON.stringify({ moons: 640, "moons:level": 6, "pairs:8": 14, "pairs:6": 8, "stars:easy": 9, strange: "x" }))}),dispatchEvent(new Event('mw-games'))`);
+  await p.evaluate(`localStorage.setItem('mw_games',${JSON.stringify(JSON.stringify({ moons: 640, "moons:level": 6, "pairs:8": 14, "pairs:6": 8, "stars:easy": 9, "yarn:5": 3, "yarn:6": 1, tea: 4, "naps:small": 2, "longcat:fence": 7, melody: 6, strange: "x" }))}),dispatchEvent(new Event('mw-games'))`);
   const best = await p.evaluate("Object.fromEntries([...document.querySelectorAll('[data-best]')].map(e=>[e.dataset.best,e.textContent]))");
-  check("then the best ones are on the cards", best.moons === "★ 640 points, harvest moon" && best.pairs === "★ 8 pairs in 14 turns" && best.stars === "★ 9 of 10, the famous ones" && Object.keys(best).length === 3, best);
+  check("then the best ones are on the cards", best.moons === "★ 640 points, harvest moon" && best.pairs === "★ 8 pairs in 14 turns" && best.stars === "★ 9 of 10, the famous ones" && best.yarn === "★ 1 untangled, 6 × 6" && best.tea === "★ level 4 served" && best.naps === "★ 7 cats, 2 of 3 treats left" && best.longcat === "★ 7 points" && best.melody === "★ 6 notes" && Object.keys(best).length === 8, best);
   await shot(p, "overview");
   await p.click("document.querySelector('a[data-to=moons]')");
   check("a card opens its game", await p.until(`location.pathname==='/games/moons'&&!!${board}`));
@@ -47,7 +47,7 @@ async function overview({ site, check, tab, shot }) {
   check("and the arrow leads back", await p.until("location.pathname==='/games'&&!!document.querySelector('a[data-to]')"));
 
   await p.goto(`${site}/`);
-  check("they are on the home page", (await p.evaluate("[...new Set([...document.querySelectorAll('main a[href^=\"/games/\"]')].map(a=>a.pathname))].length")) === 6);
+  check("six of them are on the home page", (await p.evaluate("[...new Set([...document.querySelectorAll('main a[href^=\"/games/\"]')].map(a=>a.pathname))].length")) === 6);
   await p.key("/");
   await p.until("document.querySelector('[data-testid=command-palette] input')===document.activeElement");
   await p.type("sweet sw");

@@ -28,6 +28,9 @@ const add = (db, p) => {
 };
 const comments = (db, id) => db.query("select * from blog_comments where post_id = $1 order by created_at", [id]).then((r) => r.rows);
 
+/** Its posts are the newest ones, which other suites expect of their own. */
+export const alone = true;
+
 export default async function (ctx) {
   await ctx.together(newVideo, videoFromAlbum, writingComments, commentRules, hearts, setTime);
 }

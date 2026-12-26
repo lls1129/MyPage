@@ -18,6 +18,9 @@ import { createDatabase, migrationFiles } from "./support/database.mjs";
 import { patience, suitesAtATime } from "./support/patience.mjs";
 import { BACKEND, BACKEND_PORT, OUTPUT, ROOT, SITE_PORT, build, start } from "./support/site.mjs";
 
+// (So that the site and the browser that were started are stopped as well.)
+for (const signal of ["SIGINT", "SIGTERM", "SIGALRM"]) process.once(signal, () => process.exit(1));
+
 const flag = (name) => process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
 const only = flag("only") && (flag("only").split("=")[1] ?? "").split(",").filter(Boolean);
 const started = Date.now();

@@ -1,7 +1,7 @@
 # my world ✿
 
 A personal website: photos, astronomy, an Earth + Moon explorer, a blog,
-a meal picker, pets, a divination corner and six small games. Pastel and soft on the
+a meal picker, pets, a divination corner and twelve small games. Pastel and soft on the
 outside; Next.js + Supabase on the inside. The design language (palette,
 type, motifs) lives in `../design-brief.md`.
 
@@ -76,12 +76,15 @@ lib/
   supabase/<thing>.ts       typed reads (public + admin variants)
   astronomy/, meals/, …     domain logic, no React
   games/                    the rules of the games, and best results
+  music.ts, song-file.ts    what the player plays; making songs ready for it
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
   video.ts                  cutting videos and making them smaller
   backup.ts, restore.ts     the ZIP: packing it, and bringing things back
 public/globe/1/             maps, stars and names of the globe
 scripts/globe/              how those were made
+public/music/1/             the six tunes
+scripts/music/              the same tunes as notes, and what plays them
 supabase/migrations/        numbered SQL, applied by hand
 content/blog/               the first post, for when there is no posts table
 tests/                      automatic checks (`npm test`)
@@ -124,6 +127,14 @@ Conventions worth keeping:
   `.game-board` makes it as big as fits without scrolling, on any screen.
   `useKeys` and `useSwipes` are for keys and fingers. What somebody reaches
   stays in their own browser (`keepBest`); nothing is sent anywhere.
+- **Music**: the button in the lower left corner (`app/components/music`)
+  sits in the root layout, so a song plays on while somebody goes from page
+  to page. Nothing ever starts by itself, and the player is only fetched
+  when it's wanted. The six tunes were written for this site, so nobody
+  else has rights to them. The admin's own songs (`/admin/music`) are
+  turned into AAC in the browser, without the names and notes in the file,
+  and lie as `music/….mp4` in the `videos` bucket; the list is in
+  `app_settings`.
 - **Modals** render with `createPortal(…, document.body)` and lock scroll
   with `lockBodyScroll()` (ref-counted) in a mount-only effect.
 - **Site-wide switches** (explorer pin mode, grid sort order, meal list
@@ -364,6 +375,18 @@ python3 -I scripts/globe/home.py public/globe/1 public/globe/1/home   # the eart
 into the folder; `scripts/globe/zodiac.mjs` draws the twelve signs for
 `/divination`, `scripts/globe/shapes.mjs` the constellations for the game
 “star shapes”, both from the files that are there.)
+
+`scripts/music/` makes the tunes in `public/music/1/` from notes (on a Mac,
+whose `afconvert` packs them):
+
+```bash
+node scripts/music/make.mjs                     # all of them
+node scripts/music/make.mjs first-cup --wav=/tmp/tunes   # one, and as it was before packing
+```
+
+`tunes.mjs` has the notes, `instruments.mjs` what they're played on. Browsers
+keep the files for a year: after a change, put them into `public/music/2/`
+and adjust the path in `lib/music.ts`.
 
 ---
 

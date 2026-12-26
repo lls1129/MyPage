@@ -2,9 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { Quicksand, Caveat, Dancing_Script, Shadows_Into_Light, Nunito, Lora } from "next/font/google";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
+import { Suspense } from "react";
+import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getShellSettings } from "@/lib/supabase/settings";
 import { normalizeStyle, isDarkTheme, STYLE_COOKIES, THEMES, type SiteStyle } from "@/lib/theme";
 import { EffectsLayer } from "./components/theme/EffectsLayer";
+import { MusicCorner } from "./components/music/MusicCorner";
 import { PageFade } from "./components/PageFade";
 import { OPEN_GRAPH } from "@/lib/preview";
 import { siteUrl } from "@/lib/site-url";
@@ -85,6 +88,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/** Out here, and not in the pages, so that it plays on from page to page.
+ *  When it's hidden, the admin still has it. */
+async function MusicHere() {
+  const { music } = await getShellSettings();
+  if (!(music.tunes || music.songs.length) || !(music.shown || (await getCurrentAdmin()))) return null;
+  return <MusicCorner songs={music.songs} tunes={music.tunes} />;
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -112,6 +123,9 @@ export default async function RootLayout({
         {children}
         <EffectsLayer />
         <PageFade />
+        <Suspense fallback={null}>
+          <MusicHere />
+        </Suspense>
       </body>
     </html>
   );

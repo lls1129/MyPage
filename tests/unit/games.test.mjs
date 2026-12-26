@@ -1,4 +1,4 @@
-// The rules of the six games at /games.
+// The rules of the first six games at /games.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -284,6 +284,6 @@ test("star shapes: ten different ones, the right name is always there, and all h
 
 test("every game has a name, a line and a folder", async () => {
   const fs = await import("node:fs");
-  assert.equal(new Set(GAMES.map((g) => g.slug)).size, 6);
+  assert.equal(new Set(GAMES.map((g) => g.slug)).size, 12);
   for (const g of GAMES) assert.ok(g.name && g.line.length > 20 && fs.existsSync(new URL(`../../app/games/${g.slug}/page.tsx`, import.meta.url)), g.slug);
 });

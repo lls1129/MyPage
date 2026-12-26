@@ -24,7 +24,7 @@ import { getShellSettings } from "@/lib/supabase/settings";
 import { listPhotos } from "@/lib/supabase/photos";
 import { listAlbums } from "@/lib/supabase/albums";
 import { listPosts } from "@/lib/supabase/posts";
-import { EditorSandbox, PhotoDemo, QuickJump } from "./Demos";
+import { EditorSandbox, PhotoDemo, PlayMusic, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
 import { GameRow } from "../games/GamePage";
@@ -43,8 +43,11 @@ export const dynamic = "force-dynamic";
 const SECONDARY =
   "lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200";
 
+const NEW_GAMES = ["tea", "yarn", "longcat", "quilt", "naps", "melody"];
+
 /** What only the admin can do. */
 const FOR_YOU: { icon: IconName; title: string; text: string; go: string; href: string }[] = [
+  { icon: "note", title: "your own songs", text: "add them to the player, in the order you like. they’re made ready in the browser, and names and notes inside the files stay out.", go: "to the music", href: "/admin/music" },
   { icon: "calendar", title: "posts that wait", text: "set a day and a time, and a post goes online by itself. “video” above the text puts one into it.", go: "write a post", href: "/admin/blog/edit" },
   { icon: "heart", title: "comments", text: "nobody sees one before you say yes. a dot at “admin” tells you when something waits.", go: "read them", href: "/admin/comments" },
   { icon: "film", title: "videos", text: "choose one where you upload photos, up to five minutes. cut it, and pick the picture shown in the album. where it was filmed is left out.", go: "upload one", href: "/admin/photos/upload" },
@@ -78,8 +81,9 @@ export default async function WhatsNewPage() {
   const film = visible.find((p) => p.video_url);
 
   const jumps: [string, string][] = [
-    ["#blog", "blog"],
+    ...(settings.music.shown || isAdmin ? [["#music", "music"] as [string, string]] : []),
     ["#games", "games"],
+    ["#blog", "blog"],
     ["#sky", "earth + sky"],
     ["#styles", "styles"],
     ["#photos", "photos"],
@@ -120,6 +124,36 @@ export default async function WhatsNewPage() {
           </aside>
         ) : null}
 
+        {/* ---- music ------------------------------------------------------ */}
+        {settings.music.shown || isAdmin ? (
+          <section id="music" className="scroll-mt-6 flex flex-col gap-3">
+            <div>
+              <h2 className="font-script text-pink-800 text-[26px] leading-tight">a little music</h2>
+              <p className="label text-lavender-600 mt-0.5">the round button, lower left</p>
+              <p className="text-sm text-ink/80 mt-2 max-w-prose">
+                soft tunes for looking at photos, for the stars and for one more round. it never starts by itself, and once it
+                plays, it goes on from page to page.
+              </p>
+            </div>
+            <div>
+              <PlayMusic />
+            </div>
+          </section>
+        ) : null}
+
+        {/* ---- games ------------------------------------------------------ */}
+        <section id="games" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">twelve small games</h2>
+            <p className="label text-lavender-600 mt-0.5">games · in the menu</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              six new ones: tea to sort, yarn to untangle, a quilt to sew, cats to leave asleep, a cat that gets longer and longer,
+              and a small choir. with a finger, a mouse or a keyboard. your best results stay in this browser.
+            </p>
+          </div>
+          <GameRow games={GAMES.filter((g) => NEW_GAMES.includes(g.slug))} />
+        </section>
+
         {/* ---- blog ------------------------------------------------------- */}
         <section id="blog" className="scroll-mt-6 flex flex-col gap-3">
           <div>
@@ -137,19 +171,6 @@ export default async function WhatsNewPage() {
               </Link>
             </div>
           ) : null}
-        </section>
-
-        {/* ---- games ------------------------------------------------------ */}
-        <section id="games" className="scroll-mt-6 flex flex-col gap-3">
-          <div>
-            <h2 className="font-script text-pink-800 text-[26px] leading-tight">six small games</h2>
-            <p className="label text-lavender-600 mt-0.5">games · in the menu</p>
-            <p className="text-sm text-ink/80 mt-2 max-w-prose">
-              pairs and a sliding puzzle made from the photos here, moons that grow, real constellations to name, sweets to
-              swap and a cat that catches stars. with a finger, a mouse or a keyboard. your best results stay in this browser.
-            </p>
-          </div>
-          <GameRow games={GAMES} />
         </section>
 
         {/* ---- earth + sky ------------------------------------------------ */}

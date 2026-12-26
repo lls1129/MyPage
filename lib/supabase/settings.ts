@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { BIO_KEY, readBio, type Bio } from "../bio";
+import { MUSIC_KEY, readMusic, type Music } from "../music";
 import { readSupabaseEnv } from "./env";
 import { createClient } from "./server";
 
@@ -96,7 +97,11 @@ export type ShellSettings = {
   siteStyle: unknown;
   /** Show the temporary "new ✦" tab + page to visitors. */
   whatsNew: boolean;
+  /** What the player in the corner plays. */
+  music: Music;
 };
+
+const NOTHING: ShellSettings = { siteStyle: null, whatsNew: false, music: { shown: false, tunes: false, songs: [] } };
 
 /**
  * The root layout and the page shell both need a setting on every page;
@@ -104,22 +109,23 @@ export type ShellSettings = {
  */
 export const getShellSettings = cache(async (): Promise<ShellSettings> => {
   const { configured } = readSupabaseEnv();
-  if (!configured) return { siteStyle: null, whatsNew: true };
+  if (!configured) return { siteStyle: null, whatsNew: true, music: readMusic(null) };
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("app_settings")
       .select("key,value")
-      .in("key", ["site_style", WHATS_NEW_KEY]);
-    // Can't tell → keep the default look and keep the tab out of sight
-    // (the admin may have hidden it on purpose).
-    if (error || !data) return { siteStyle: null, whatsNew: false };
+      .in("key", ["site_style", WHATS_NEW_KEY, MUSIC_KEY]);
+    // Can't tell → keep the default look and keep the tab and the music out
+    // of sight (the admin may have hidden them on purpose).
+    if (error || !data) return NOTHING;
     const map = new Map(data.map((r) => [r.key as string, r.value as unknown]));
     return {
       siteStyle: map.get("site_style") ?? null,
       whatsNew: map.get(WHATS_NEW_KEY) !== false,
+      music: readMusic(map.get(MUSIC_KEY)),
     };
   } catch {
-    return { siteStyle: null, whatsNew: false };
+    return NOTHING;
   }
 });

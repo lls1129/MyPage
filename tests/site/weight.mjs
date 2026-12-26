@@ -23,6 +23,12 @@ const LIMITS = {
   "/games/stars": [176, 25],
   "/games/sweets": [172, 25],
   "/games/starfall": [170, 25],
+  "/games/yarn": [172, 25],
+  "/games/tea": [172, 25],
+  "/games/longcat": [172, 25],
+  "/games/quilt": [172, 25],
+  "/games/naps": [172, 25],
+  "/games/melody": [172, 25],
 };
 
 export default async function ({ site, tab, check }) {
