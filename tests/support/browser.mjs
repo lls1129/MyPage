@@ -259,11 +259,15 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     }
     await Promise.all(sent);
   };
+  /** When the last stroke of a finger ended. On Linux, Chrome makes no click of
+   *  a tap that comes less than half a second after a quick stroke, on an empty
+   *  page as well (measured on GitHub's computer on 2026-12-25; not on a Mac). */
+  let stroked = 0;
   /** One stroke through all these points, with a finger or the mouse. */
   const stroke = (points) =>
     arrives(async () => {
       const [first, ...rest] = points;
-      if (phone) await finger(["touchStart", first], ...rest.map((s) => ["touchMove", s]), ["touchEnd"]);
+      if (phone) await finger(["touchStart", first], ...rest.map((s) => ["touchMove", s]), ["touchEnd"]).then(() => (stroked = Date.now()));
       else {
         await mouse("mousePressed", first.x, first.y);
         for (const s of rest) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...s, button: "left", buttons: 1 });
@@ -271,6 +275,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
       }
     }, "a stroke");
   const click = async (el, again = false) => {
+    if (phone) await sleep(Math.max(0, stroked + 700 - Date.now()));
     const r = await box(el);
     const button = await evaluate(`(window.__missed=null,window.__wanted=()=>${el},window.__clicks=window.__clicked??0,!!(${el}).closest?.("button,a"))`);
     await arrives(async () => {
