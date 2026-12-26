@@ -1,7 +1,7 @@
 # my world ✿
 
 A personal website: photos, astronomy, an Earth + Moon explorer, a blog,
-a meal picker, pets (and a virtual one), a divination corner and twelve small games. Pastel and soft on the
+a meal picker, pets (and a virtual one), a camera with filters, a divination corner and twelve small games. Pastel and soft on the
 outside; Next.js + Supabase on the inside. The design language (palette,
 type, motifs) lives in `../design-brief.md`.
 
@@ -77,6 +77,7 @@ lib/
   astronomy/, meals/, …     domain logic, no React
   games/                    the rules of the games, and best results
   pet/                      the rules of the virtual pet, and where it's kept
+  camera/                   the camera's colors, effects and frames, no React
   music.ts, song-file.ts    what the player plays; making songs ready for it
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
@@ -84,6 +85,7 @@ lib/
   backup.ts, restore.ts     the ZIP: packing it, and bringing things back
 public/globe/1/             maps, stars and names of the globe
 scripts/globe/              how those were made
+public/face/1/              finds faces and people for the camera (not ours)
 public/music/1/             the six tunes
 scripts/music/              the same tunes as notes, and what plays them
 supabase/migrations/        numbered SQL, applied by hand
@@ -186,6 +188,21 @@ Conventions worth keeping:
   follows from its id (`floats` in `lib/wishes.ts`), so nothing about places
   is stored; twenty fit at once, the others take turns. A new shape needs a
   name in `SHAPES` and a drawing in `app/wishes/Light.tsx`.
+- **The camera** (`/camera`, `lib/camera/`) keeps its promise that pictures
+  stay on the device: nothing in there may send one anywhere, and its tests
+  check that. All there is to choose from is listed in `looks.ts`. A theme is
+  a line of numbers there, which `gl.ts` turns into colors. An effect for
+  faces is a line there and a drawing in `wears.ts`, in hundredths of a face;
+  `air.ts` has what drifts by and what can be behind somebody, `frames.ts`
+  the frames. Drawings follow from the time alone, so the photo has what was
+  on the screen. Touch-ups never change the shape of a face or how light its
+  skin is. `sky.ts` finds the sky from the top edge down.
+- **`public/face/1/`** is Google's MediaPipe (`@mediapipe/tasks-vision`
+  0.10.35, Apache 2.0) with its models for faces and people: 15 MB, about 7
+  on the way, and only fetched once somebody chooses something that needs it.
+  Don't simply update it: later versions (1.0.1 is one) report to Google how
+  they're used, and a test refuses that. A changed file needs a new folder
+  (`2`), named in `lib/camera/face.ts`.
 - **Pins** on the globe hold photos and astrophotos alike (`photo_ids`;
   read them with `picturesOn` in `lib/supabase/pins.ts`). Their pictures
   can be chosen on the globe, or the other way round: select pictures,

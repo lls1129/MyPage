@@ -287,13 +287,21 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
       }
     }, el);
     await sleep(80);
-    if (button && !(await until("window.__clicks===undefined||(window.__clicked??0)>window.__clicks", 700)))
-      console.log(`  (a press arrived, but the browser made no click of it: ${el.slice(0, 110)})`);
+    if (button && !(await until("window.__clicks===undefined||(window.__clicked??0)>window.__clicks", 700))) {
+      // (After a stroke that happens on GitHub's computer, see above. A person
+      // would tap once more. A button that is broken stays so.)
+      const more = phone && !again && Date.now() - stroked < 5000 && (await evaluate(`!!(${el})`).catch(() => false));
+      console.log(`  (a press arrived, but the browser made no click of it${more ? ", so it's done again" : ""}: ${el.slice(0, 110)})`);
+      if (more) return click(el, true);
+    }
     const missed = await evaluate("(window.__wanted=null,window.__missed)").catch(() => null /* on its way to another page */);
     // It stands where it stood, and still the press went elsewhere: that's the
     // browser and not the page (once in thousands, on 2026-12-25). Not twice.
     if (missed?.startsWith(`it went to ${Math.round(r.x)},${Math.round(r.y)},`) && !again) {
       console.log(`  (the browser pressed beside it, so it's done again: ${el.slice(0, 110)})`);
+      // (A page that draws a lot shows late that it was scrolled.)
+      await evaluate("Promise.race([new Promise(r=>setTimeout(r,2500)),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))))]).then(()=>1)").catch(() => {});
+      await sleep(200);
       return click(el, true);
     }
     if (missed) throw new Error(`the page moved during a click at ${Math.round(r.x)},${Math.round(r.y)} on ${el}: ${missed}`);

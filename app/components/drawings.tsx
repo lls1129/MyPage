@@ -457,3 +457,26 @@ export const Playroom = () => (
     <Spark x={38} y={104} r={4.5} fill={lavender(200)} />
   </Art>
 );
+
+/** Somebody's about to take a picture: a camera with a cat's ears. */
+export const PhotoBooth = () => (
+  <Art>
+    <ellipse cx="100" cy="139" rx="62" ry="5" fill={pink(100)} fillOpacity=".7" />
+    <path d="M52 52 46 24c0-3 3-4 5-2l24 22M148 52l6-28c0-3-3-4-5-2l-24 22" fill={pink(200)} stroke={pink(400)} />
+    <rect x="36" y="44" width="128" height="90" rx="20" fill={pink(100)} stroke={pink(400)} />
+    <path d="M36 74h128" stroke={pink(400)} strokeOpacity=".5" />
+    <circle cx="100" cy="93" r="32" fill={PAPER} stroke={pink(400)} />
+    <circle cx="100" cy="93" r="23" fill={lavender(200)} stroke={lavender(400)} />
+    <circle cx="100" cy="93" r="12" fill={lavender(400)} />
+    <circle cx="92" cy="85" r="5" fill="#fff" fillOpacity=".85" />
+    <rect x="48" y="54" width="20" height="11" rx="5.500" fill={amber(100)} stroke={amber(400)} />
+    <circle cx="150" cy="59" r="4.500" fill={pink(400)} />
+    <Heart x={62} y={112} />
+    <Heart x={138} y={112} />
+    <Spark x={24} y={36} r={7} />
+    <Spark x={178} y={30} r={8} fill={lavender(200)} />
+    <Spark x={182} y={92} r={4.500} />
+    <Spark x={20} y={94} r={4.500} fill={pink(200)} />
+  </Art>
+);
+const Heart = ({ x, y }: { x: number; y: number }) => <path d={HEART} transform={`translate(${x} ${y}) scale(.5)`} fill={pink(400)} />;

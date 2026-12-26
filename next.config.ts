@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
   // (app/explore/surfaces.ts, lib/music.ts).
   async headers() {
     const headers = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
-    return ["/globe/:file*", "/music/:file*"].map((source) => ({ source, headers }));
+    return ["/globe/:file*", "/music/:file*", "/face/:file*"].map((source) => ({ source, headers }));
   },
   experimental: {
     serverActions: {

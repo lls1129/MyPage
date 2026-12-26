@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sendBigFile, sendToStorage } from "@/lib/supabase/browser";
+import { pickUp } from "@/lib/camera/handoff";
 import {
   parseExifInBrowser,
   readImageDimensions,
@@ -167,6 +168,17 @@ export function UploadForm({
     }
     setFiles(files);
   }
+
+  // A picture that was just taken at /camera is chosen already.
+  const receive = useRef(setFiles);
+  useEffect(() => {
+    const files = pickUp();
+    if (!files.length || !fileInput.current) return;
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    fileInput.current.files = dt.files;
+    receive.current(files);
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

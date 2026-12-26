@@ -219,6 +219,16 @@ body {
   .one-row::-webkit-scrollbar { display: none; }
 }
 
+/* The camera: all of the picture, and room for the buttons below it. */
+.camera-screen { width: auto; height: auto; max-width: 100%; max-height: min(100svh - 356px, 620px); min-height: 200px; object-fit: contain; }
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .camera-screen { max-height: calc(100svh - 190px); }
+}
+@media (max-width: 699.9px), (max-aspect-ratio: 1/1) {
+  .camera-row { overflow-x: auto; margin-inline: -1.25rem; padding: 2px 1.25rem 4px; scrollbar-width: none; }
+  .camera-row::-webkit-scrollbar { display: none; }
+}
+
 /* Lists to choose from: an arrow of our own instead of each system's. */
 select {
   appearance: none;

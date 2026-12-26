@@ -30,6 +30,7 @@ import { EditorSandbox, PhotoDemo, PlayMusic, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
 import { PetDoor } from "../pets/PetDoor";
+import { CameraStrip } from "../components/home/CameraStrip";
 import { GameRow } from "../games/GamePage";
 import { GAMES } from "@/lib/games/list";
 import { CrystalBall, Sprout } from "../components/drawings";
@@ -85,6 +86,7 @@ export default async function WhatsNewPage() {
   const sky = (await listWishes()).kind === "ok";
 
   const jumps: [string, string][] = [
+    ["#camera", "camera"],
     ...(settings.music.shown || isAdmin ? [["#music", "music"] as [string, string]] : []),
     ...(sky ? [["#wishes", "wishes"] as [string, string]] : []),
     ["#pet", "a pet"],
@@ -173,6 +175,19 @@ export default async function WhatsNewPage() {
             </p>
           </div>
           <PetDoor />
+        </section>
+
+        {/* ---- camera ----------------------------------------------------- */}
+        <section id="camera" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">a little photo booth</h2>
+            <p className="label text-lavender-600 mt-0.5">camera · on the photos page</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              ears, flower crowns and soft skin for people, fifteen themes for places, something else behind you, and frames for
+              your own words. with the camera or a photo you have. the pictures stay on your device.
+            </p>
+          </div>
+          <CameraStrip />
         </section>
 
         {/* ---- games ------------------------------------------------------ */}

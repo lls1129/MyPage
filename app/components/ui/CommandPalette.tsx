@@ -72,6 +72,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
     const pages: Cmd[] = ([
       ["/", "home", "✿"],
       ["/photos", "photos", "❀"],
+      ["/camera", "camera · filters and frames", <Icon key="i" name="camera" />],
       ["/astronomy", "astronomy · tonight’s sky", "✦"],
       ["/explore", "explore · earth + moon", "◍"],
       ["/divination", "divination", "☯"],
