@@ -66,23 +66,14 @@ async function yarn({ site, check, tab, shot }) {
   check("all untangled", await p.until(`${ending}?.innerText.includes('all untangled')`), await p.evaluate(count("joined")));
   check("that counts", (await p.evaluate(kept("yarn:5"))) === 1);
 
-  // On a slow phone, and nobody waits for it: it gets to hear of several
-  // positions of the finger at once.
+  // A slow phone tells of several positions of the finger at once.
   await p.click(byText("another one"));
-  await p.until(`!${ending}&&${count("joined")}==='0 of 5'`);
+  check("there's another one", await p.until(`!${ending}&&${count("joined")}==='0 of 5'`));
   game = await look();
-  await p.cdp("Emulation.setCPUThrottlingRate", { rate: 20 });
-  for (const way of untangle(game.side, game.ends)) {
-    const touch = (type, spot) => p.cdp("Input.dispatchTouchEvent", { type, touchPoints: spot === undefined ? [] : [game.spots[spot]] });
-    const sent = [touch("touchStart", way[0])];
-    for (const spot of way.slice(1)) {
-      await sleep(12);
-      sent.push(touch("touchMove", spot));
-    }
-    await Promise.all([...sent, touch("touchEnd")]);
-  }
-  await p.cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
-  check("no thread gets lost on a slow phone", (await p.until(`${ending}?.innerText.includes('all untangled')`)) && (await p.evaluate(kept("yarn:5"))) === 2, await p.evaluate(count("joined")));
+  await p.evaluate(`(()=>{const spots=${JSON.stringify(game.spots)},on=${board}.querySelector('svg');
+    const tell=(type,at,all=[])=>on.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:1,isPrimary:true,button:type==='pointermove'?-1:0,buttons:type==='pointerup'?0:1,clientX:spots[at].x,clientY:spots[at].y,coalescedEvents:all.map(i=>new PointerEvent('pointermove',{pointerId:1,buttons:1,clientX:spots[i].x,clientY:spots[i].y}))}));
+    for(const way of ${JSON.stringify(untangle(game.side, game.ends))}){tell('pointerdown',way[0]);tell('pointermove',way.at(-1),way.slice(1));tell('pointerup',way.at(-1))}})()`);
+  check("no thread gets lost when positions come bundled", (await p.until(`${ending}?.innerText.includes('all untangled')`)) && (await p.evaluate(kept("yarn:5"))) === 2, await p.evaluate(count("joined")));
 
   // The next one with the keyboard.
   await p.click(byText("another one"));

@@ -162,6 +162,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   // Notices when a press lands on something else than `click` below wanted.
   await cdp("Page.addScriptToEvaluateOnNewDocument", {
     source: `addEventListener("pointerdown", () => { window.__pressed = (window.__pressed ?? 0) + 1; }, true);
+      addEventListener("click", () => { window.__clicked = (window.__clicked ?? 0) + 1; }, true);
       for (const press of ["mousedown", "mouseup", "touchstart"]) addEventListener(press, ({ target }) => {
       if (!window.__wanted) return;
       let e = null;
@@ -244,15 +245,24 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
       console.log(`  (the browser dropped a press, so it's done again: ${what.slice(0, 110)})`);
     }
   };
+  /** What a finger does, one after the other. A real one doesn't wait for the
+   *  page to answer. When this did, a busy computer took more than half a
+   *  second between down and up, and Chrome on Linux most likely took that for a long
+   *  press: taps and strokes came to nothing. */
+  const finger = async (...steps) => {
+    const sent = [];
+    for (const [type, at] of steps) {
+      sent.push(cdp("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] }));
+      await sleep(8);
+    }
+    await Promise.all(sent);
+  };
   /** One stroke through all these points, with a finger or the mouse. */
   const stroke = (points) =>
     arrives(async () => {
       const [first, ...rest] = points;
-      if (phone) {
-        await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] });
-        for (const s of rest) await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [s] });
-        await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      } else {
+      if (phone) await finger(["touchStart", first], ...rest.map((s) => ["touchMove", s]), ["touchEnd"]);
+      else {
         await mouse("mousePressed", first.x, first.y);
         for (const s of rest) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...s, button: "left", buttons: 1 });
         await mouse("mouseReleased", points.at(-1).x, points.at(-1).y);
@@ -260,18 +270,18 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     }, "a stroke");
   const click = async (el) => {
     const r = await box(el);
-    await evaluate(`(window.__missed=null,window.__wanted=()=>${el},0)`);
+    const button = await evaluate(`(window.__missed=null,window.__wanted=()=>${el},window.__clicks=window.__clicked??0,!!(${el}).closest?.("button,a"))`);
     await arrives(async () => {
-      if (phone) {
-        await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y }] });
-        await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      } else {
+      if (phone) await finger(["touchStart", r], ["touchEnd"]);
+      else {
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
         await mouse("mousePressed", r.x, r.y);
         await mouse("mouseReleased", r.x, r.y);
       }
     }, el);
     await sleep(80);
+    if (button && !(await until("window.__clicks===undefined||(window.__clicked??0)>window.__clicks", 700)))
+      console.log(`  (a press arrived, but the browser made no click of it: ${el.slice(0, 110)})`);
     const missed = await evaluate("(window.__wanted=null,window.__missed)").catch(() => null /* on its way to another page */);
     if (missed) throw new Error(`the page moved during a click at ${Math.round(r.x)},${Math.round(r.y)} on ${el}: ${missed}`);
   };
