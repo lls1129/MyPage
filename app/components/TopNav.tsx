@@ -27,7 +27,7 @@ const NEW_TAB = { href: "/whats-new", label: "new" } as const;
 // The little dot shows until this visitor has opened the page. Bump the
 // value when the page gets new content to bring the dot back.
 const NEW_SEEN_KEY = "mw_seen_new";
-const NEW_SEEN_VALUE = "2026-12-26 pet";
+const NEW_SEEN_VALUE = "2026-12-27 wishes";
 
 const newTabTone = (active: boolean) =>
   active

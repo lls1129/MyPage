@@ -80,6 +80,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
       ["/blog", "blog", "✎"],
       ["/meals", "meals · what to eat?", <Icon key="i" name="bowl" />],
       ["/pets", "pets", <Icon key="i" name="paw" />],
+      ["/wishes", "wishes · a sky full of them", "✦"],
       ["/pets/yours", "your own pet · a virtual one", <Icon key="i" name="paw" />],
     ] as [string, string, React.ReactNode][]).map(([href, label, glyph]) => ({ id: "go:" + href, label, glyph, hint: "go", run: go(href) }));
     if (showNew) {

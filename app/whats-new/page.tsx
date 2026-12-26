@@ -16,6 +16,7 @@ import { PageShell } from "../components/PageShell";
 import { AstronomyTile } from "../components/home/AstronomyTile";
 import { FeaturedExplorerTile } from "../components/home/FeaturedExplorerTile";
 import { MemoryStrip } from "../components/home/MemoryStrip";
+import { WishStrip } from "../components/home/WishStrip";
 import { greeting } from "../components/home/Hero";
 import { StylePicker } from "../components/theme/StylePicker";
 import { ReadingProgress } from "../components/ui/ReadingProgress";
@@ -24,6 +25,7 @@ import { getShellSettings } from "@/lib/supabase/settings";
 import { listPhotos } from "@/lib/supabase/photos";
 import { listAlbums } from "@/lib/supabase/albums";
 import { listPosts } from "@/lib/supabase/posts";
+import { listWishes } from "@/lib/supabase/wishes";
 import { EditorSandbox, PhotoDemo, PlayMusic, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
@@ -50,7 +52,7 @@ const NEW_GAMES = ["tea", "yarn", "longcat", "quilt", "naps", "melody"];
 const FOR_YOU: { icon: IconName; title: string; text: string; go: string; href: string }[] = [
   { icon: "note", title: "your own songs", text: "add them to the player, in the order you like. they’re made ready in the browser, and names and notes inside the files stay out.", go: "to the music", href: "/admin/music" },
   { icon: "calendar", title: "posts that wait", text: "set a day and a time, and a post goes online by itself. “video” above the text puts one into it.", go: "write a post", href: "/admin/blog/edit" },
-  { icon: "heart", title: "comments", text: "nobody sees one before you say yes. a dot at “admin” tells you when something waits.", go: "read them", href: "/admin/comments" },
+  { icon: "heart", title: "comments and wishes", text: "nobody sees one before you say yes. a dot at “admin” tells you when something waits.", go: "read them", href: "/admin/comments" },
   { icon: "film", title: "videos", text: "choose one where you upload photos, up to five minutes. cut it, and pick the picture shown in the album. where it was filmed is left out.", go: "upload one", href: "/admin/photos/upload" },
   { icon: "place", title: "photos on the globe", text: "select photos, press “globe…” and type a place. a pin can be moved later, and a deleted one brought back.", go: "to the photos", href: "/photos" },
   { icon: "album", title: "albums in your order", text: "press “arrange” above the albums and drag them, with a mouse, a finger or the arrow keys.", go: "arrange them", href: "/photos" },
@@ -80,9 +82,11 @@ export default async function WhatsNewPage() {
   const latest = (await listPosts())?.[0] ?? null;
 
   const film = visible.find((p) => p.video_url);
+  const sky = (await listWishes()).kind === "ok";
 
   const jumps: [string, string][] = [
     ...(settings.music.shown || isAdmin ? [["#music", "music"] as [string, string]] : []),
+    ...(sky ? [["#wishes", "wishes"] as [string, string]] : []),
     ["#pet", "a pet"],
     ["#games", "games"],
     ["#blog", "blog"],
@@ -124,6 +128,21 @@ export default async function WhatsNewPage() {
             <p className="label text-lavender-600">only you see this</p>
             <TabToggle visible={settings.whatsNew} />
           </aside>
+        ) : null}
+
+        {/* ---- wishes ----------------------------------------------------- */}
+        {sky ? (
+          <section id="wishes" className="scroll-mt-6 flex flex-col gap-3">
+            <div>
+              <h2 className="font-script text-pink-800 text-[26px] leading-tight">wishes in the sky</h2>
+              <p className="label text-lavender-600 mt-0.5">wishes · from the home page</p>
+              <p className="text-sm text-ink/80 mt-2 max-w-prose">
+                write one, pick a lantern, a star or a paper crane for it, and let it fly. everybody can read it once it’s been
+                read here.
+              </p>
+            </div>
+            <WishStrip />
+          </section>
         ) : null}
 
         {/* ---- music ------------------------------------------------------ */}

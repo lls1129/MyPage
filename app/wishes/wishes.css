@@ -1,0 +1,9 @@
+/* Only for /wishes and the small sky on the home page. */
+.sky-light { left: var(--x); top: var(--y); }
+@media (min-width: 640px) { .sky-light { left: var(--wx); top: var(--wy); } }
+@keyframes float { from { translate: 0 -5px; rotate: -2deg; } to { translate: 0 6px; rotate: 2deg; } }
+.floats-by { animation: float var(--slow, 6s) var(--wait, 0s) ease-in-out infinite alternate; }
+/* A new one comes up from the hills. */
+@keyframes let-go { from { transform: translateY(280px) scale(0.6); opacity: 0; } 20% { opacity: 1; } }
+.let-go { animation: let-go 3.2s cubic-bezier(0.2, 0.6, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { .floats-by, .let-go { animation: none; } }

@@ -3,8 +3,9 @@ import { PageShell } from "../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { signOut } from "./actions";
-import { howMany } from "@/lib/comments";
 import { countWaiting } from "@/lib/supabase/comments";
+import { waitingWishes } from "@/lib/supabase/wishes";
+import { waitingText } from "@/lib/wishes";
 import { BackupAge } from "./backup/BackupAge";
 import { getLastBackup, getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
@@ -33,8 +34,8 @@ const TOOLS = [
   },
   {
     href: "/admin/comments",
-    label: "comments",
-    desc: "what people wrote under your posts. nobody sees it before you say yes.",
+    label: "comments and wishes",
+    desc: "what people wrote under your posts, and wishes for the sky. nobody sees them before you say yes.",
     drawing: <Letters />,
   },
   {
@@ -65,7 +66,8 @@ const TOOLS = [
 
 export default async function AdminHome() {
   await requireAdminPage();
-  const [user, settings, lastBackup, waiting] = await Promise.all([getCurrentAdmin(), getShellSettings(), getLastBackup(), countWaiting()]);
+  const [user, settings, lastBackup, comments, wishes] = await Promise.all([getCurrentAdmin(), getShellSettings(), getLastBackup(), countWaiting(), waitingWishes()]);
+  const waiting = waitingText(comments, wishes.length);
 
   return (
     <PageShell>
@@ -97,7 +99,7 @@ export default async function AdminHome() {
                       {tool.desc}
                     </p>
                     {tool.href === "/admin/comments" && waiting ? (
-                      <p className="mt-1.5 text-xs font-semibold text-amber-900">{howMany(waiting, "comment")} waiting for you</p>
+                      <p className="mt-1.5 text-xs font-semibold text-amber-900">{waiting}</p>
                     ) : null}
                     {tool.href === "/admin/backup" ? (
                       <div className="mt-1.5">

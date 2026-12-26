@@ -172,3 +172,8 @@ test("a post that was deleted before its time doesn't appear out of nowhere", as
   const [{ things }] = missingFrom(await readBackup(pack(data, []), SITE), {});
   assert.deepEqual(things.map((t) => t.rows[0].row.published), [false, true, true, true]);
 });
+
+test("wishes come back, but not those nobody was shown", async () => {
+  const data = { wishes: [{ id: "w1", name: "Ann", body: "snow", shown: true }, { id: "w2", name: "", body: "tea", shown: true }, { id: "w3", name: "Bot", body: "buy", shown: false }, { id: "w4", name: "", body: "here", shown: true }] };
+  assert.deepEqual(names(missingFrom(await readBackup(pack(data, []), SITE), { wishes: [data.wishes[3]] })), { wishes: ["Ann: snow", "tea"] });
+});

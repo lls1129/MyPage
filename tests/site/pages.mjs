@@ -7,7 +7,7 @@ import { ours, sleep } from "../support/patience.mjs";
 export const PAGES = [
   "/", "/photos", "/photos/album/cats", "/photos/favorites", "/astronomy", "/astronomy/album/moon",
   `/astronomy/photo/${ids.astro(1)}`, "/meals", "/pets", "/pets/yours", `/pets/${ids.pets.miso}`, "/divination", "/games", "/games/puzzle", "/games/naps", "/bio",
-  "/blog", "/blog/staying-soft", "/whats-new", "/login", "/search?q=cat",
+  "/blog", "/blog/staying-soft", "/whats-new", "/wishes", "/login", "/search?q=cat",
 ];
 
 const FOR_THE_ADMIN = [

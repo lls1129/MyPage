@@ -17,6 +17,7 @@ const LIMITS = {
   "/pets": [175, 27],
   "/pets/yours": [187, 27],
   "/divination": [190, 27],
+  "/wishes": [175, 27],
   "/games": [165, 27],
   "/games/pairs": [171, 27],
   "/games/puzzle": [168, 27],

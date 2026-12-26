@@ -174,13 +174,18 @@ Conventions worth keeping:
   database keeps from visitors until then (the rule on `blog_posts`, 0037),
   so nothing has to run at that moment. It works everywhere because no page
   is stored ready-made; whoever adds caching has to think of it.
-- **Comments and hearts** (`app/blog/actions.ts`) are the only things
-  visitors can write. Both go through server actions, never straight to the
-  database, and each has its limits per connection there. A comment is
-  plain text and waits for the admin's yes (`/admin/comments`). Of who
-  wrote it, only the name they typed and a scrambled sign for the
-  connection are kept, which changes every day (`lib/reader.ts`); visitors
-  can't read the sign, the hearts table or waiting comments.
+- **Comments, hearts and wishes** are the only things visitors can write.
+  All go through server actions, never straight to the database, and each
+  has its limits per connection there. Comments (`app/blog/actions.ts`) and
+  wishes (`app/wishes/actions.ts`) are plain text and wait for the admin's
+  yes (`/admin/comments`); what they share is in `lib/visitors.ts`. Of who
+  wrote one, only the name they typed and a scrambled sign for the
+  connection are kept. It changes every day (`lib/reader.ts`) and is wiped
+  after one. Visitors can't read the sign, the hearts table or what waits.
+- **Wishes** (`/wishes`, 0038) float in a drawn night sky. Where each one is
+  follows from its id (`floats` in `lib/wishes.ts`), so nothing about places
+  is stored; twenty fit at once, the others take turns. A new shape needs a
+  name in `SHAPES` and a drawing in `app/wishes/Light.tsx`.
 - **Pins** on the globe hold photos and astrophotos alike (`photo_ids`;
   read them with `picturesOn` in `lib/supabase/pins.ts`). Their pictures
   can be chosen on the globe, or the other way round: select pictures,

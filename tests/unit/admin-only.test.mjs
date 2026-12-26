@@ -14,8 +14,8 @@ const code = ["app", "lib"]
   .map((file) => ({ file, text: fs.readFileSync(path.join(ROOT, file), "utf8") }));
 
 /** Open to everybody on purpose: signing in and out, reading public things,
- *  and what visitors may do under a post. */
-const OPEN = ["leaveComment", "setLike", "signOut", "requestOtp", "verifyOtp", "getPinFeed", "getFavoritePhotos"];
+ *  and what visitors may do under a post or wish for. */
+const OPEN = ["leaveComment", "setLike", "makeWish", "signOut", "requestOtp", "verifyOtp", "getPinFeed", "getFavoritePhotos"];
 
 test("every action that changes something checks for the admin first", () => {
   const actions = [];

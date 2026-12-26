@@ -23,7 +23,7 @@ export async function readerId(): Promise<string> {
  *  way every day: it tells whether a hundred comments come from one place,
  *  and nothing else, not even which hearts do. (Vercel writes the address
  *  into this header itself.) */
-export async function senderSign(what: "comment" | "heart"): Promise<string> {
+export async function senderSign(what: "blog_comments" | "blog_likes" | "wishes"): Promise<string> {
   const from = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   const day = new Date().toISOString().slice(0, 10);
   return createHmac("sha256", getServiceRoleKey() ?? "").update(`${what} ${day} ${from}`).digest("hex").slice(0, 32);

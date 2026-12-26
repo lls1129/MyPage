@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { cleanComment, cleanName, commentProblem } from "@/lib/comments";
 import { readerId, senderSign } from "@/lib/reader";
@@ -9,37 +8,16 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { chunks } from "@/lib/supabase/chunks";
 import { isMissingColumn, isMissingTable } from "@/lib/supabase/missing";
 import { createClient, getCurrentAdmin } from "@/lib/supabase/server";
+import { addFromVisitor, type Failed, failed, forgetSenders, LATER } from "@/lib/visitors";
 
 // The first two are for everybody, the only ones on the site with which a
 // visitor changes something. They check everything themselves.
 
-type Failed = { ok: false; error: string };
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-const LATER = "that didn’t work just now. please try again in a moment.";
-const HOUR = 3_600_000;
-
-/** From one connection come at most this many in an hour (a family or a school
- *  shares one)… */
-const COMMENTS_AN_HOUR = 15;
-/** …and when this many wait, somebody is playing tricks. */
-const MOST_WAITING = 300;
 /** Hearts for one post from one connection in a day: a whole school class. */
 const HEARTS_A_DAY = 30;
 
-/** The signs of who sent something are good for a day. Then they're wiped. */
-const forgetSenders = (table: "blog_comments" | "blog_likes") =>
-  after(async () => {
-    const { error } = await createAdminClient().from(table).update({ sender: null }).not("sender", "is", null).lt("created_at", new Date(Date.now() - 24 * HOUR).toISOString());
-    if (error) console.error(`${table}: the old signs stay:`, error.message);
-  });
-
-const failed = (what: string, error: unknown): Failed => {
-  console.error(`${what}:`, error instanceof Error ? error.message : error);
-  return { ok: false, error: LATER };
-};
-const TOO_MANY = "that’s a lot at once. come back in an hour?";
 const TOO_MANY_HEARTS = "so many hearts from here today. thank you ♥";
 
 /** Is it a post this visitor can read? Asked as the visitor, so the
@@ -64,33 +42,13 @@ export async function leaveComment(input: { post: string; name: string; body: st
     if (!post) return { ok: false, error: "this post isn’t there any more." };
     if (!post.comments_open && !me) return { ok: false, error: "comments are closed here." };
 
-    const comments = () => createAdminClient().from("blog_comments");
-    const sender = me ? null : await senderSign("comment");
-    const since = new Date(Date.now() - HOUR).toISOString();
-    if (sender) {
-      const [recent, waiting] = await Promise.all([
-        comments().select("post_id,body").eq("sender", sender).gte("created_at", since),
-        comments().select("id", { count: "exact", head: true }).eq("shown", false),
-      ]);
-      if (recent.error || waiting.error) return failed("a comment", (recent.error ?? waiting.error)!.message);
-      // Pressed twice, or sent again because the answer got lost.
-      if (recent.data.some((c) => c.post_id === input.post && c.body === body)) return { ok: true, shown: false };
-      if (recent.data.length >= COMMENTS_AN_HOUR) return { ok: false, error: TOO_MANY };
-      if ((waiting.count ?? 0) >= MOST_WAITING) return { ok: false, error: "too many words are waiting to be read. try again another day?" };
+    const words = { post_id: input.post, name, body };
+    if (!me) {
+      const added = await addFromVisitor("blog_comments", words, ["post_id", "body"]);
+      return added.ok ? { ok: true, shown: false } : added;
     }
-    const { data: mine, error } = await comments().insert({ post_id: input.post, name, body, shown: !!me, by_admin: !!me, sender }).select("id").single();
-    if (error) return failed("a comment", error.message);
-    if (sender) {
-      // A hundred at the same moment all find nothing above. So each looks
-      // again once it's in, and goes if there were enough before it.
-      const first = await comments().select("id").eq("sender", sender).gte("created_at", since).order("created_at").order("id").limit(COMMENTS_AN_HOUR);
-      if (first.data && !first.data.some((c) => c.id === mine.id)) {
-        await comments().delete().eq("id", mine.id);
-        return { ok: false, error: TOO_MANY };
-      }
-      forgetSenders("blog_comments");
-    }
-    return { ok: true, shown: !!me };
+    const { error } = await createAdminClient().from("blog_comments").insert({ ...words, shown: true, by_admin: true });
+    return error ? failed("a comment", error.message) : { ok: true, shown: true };
   } catch (e) {
     return failed("a comment", e);
   }
@@ -105,7 +63,7 @@ export async function setLike(postId: string, on: boolean): Promise<{ ok: true; 
     const reader = await readerId();
     const admin = createAdminClient();
     if (on === true) {
-      const sender = await senderSign("heart");
+      const sender = await senderSign("blog_likes");
       const hearts = () => admin.from("blog_likes");
       const { count, error } = await hearts().select("id", { count: "exact", head: true }).eq("post_id", id).eq("sender", sender);
       if (error) return failed("a heart", error.message);

@@ -7,7 +7,7 @@ import { listPosts } from "@/lib/supabase/posts";
 // Public pages, blog posts and (visible) albums.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const pages = ["", "/photos", "/astronomy", "/explore", "/divination", "/games", ...GAMES.map((g) => `/games/${g.slug}`), "/bio", "/blog", "/meals", "/pets", "/pets/yours"].map(
+  const pages = ["", "/photos", "/astronomy", "/explore", "/divination", "/games", ...GAMES.map((g) => `/games/${g.slug}`), "/bio", "/blog", "/meals", "/pets", "/pets/yours", "/wishes"].map(
     (p) => ({ url: base + p, changeFrequency: "weekly" as const, priority: p === "" ? 1 : 0.7 })
   );
   const [posts, photoAlbums, astroAlbums] = await Promise.all([listPosts(), listAlbums("photos"), listAlbums("astrophotos")]);

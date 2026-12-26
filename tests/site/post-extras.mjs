@@ -193,7 +193,7 @@ async function writingComments({ site, check, tab, db, shot }) {
   await p.goto(`${site}/blog`);
   check("the admin sees a dot in the menu", await p.until("document.querySelector('a[href=\"/admin\"] [data-testid=waiting-dot]')?.getClientRects().length>0"));
   await p.click("document.querySelector('nav a[href=\"/admin\"]')");
-  check("and on the admin page how many wait", await p.until("/\\d+ comments? waiting for you/.test(document.querySelector('a[href=\"/admin/comments\"]')?.textContent)"));
+  check("and on the admin page how many wait", await p.until("/\\d+ comments? (and \\d+ wish(es)? )?waiting for you/.test(document.querySelector('a[href=\"/admin/comments\"]')?.textContent)"));
   await p.click("document.querySelector('a[href=\"/admin/comments\"]')");
   const card = `document.querySelector('[data-comment="${mine?.id}"]')`;
   check("it's on the comments page, with the post it belongs to", await p.until(`${card}?.textContent.includes('Say hello')`));

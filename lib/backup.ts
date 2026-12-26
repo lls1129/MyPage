@@ -6,6 +6,7 @@ import { BIO_KEY, readBio } from "./bio";
 import { MUSIC_KEY, readMusic } from "./music";
 import { filmsIn, picturesIn, stillOf } from "./blog";
 import { dateInputValue } from "./photo-date";
+import { wishes } from "./wishes";
 
 /** Every table and the column that identifies its rows. A test fails when
  *  a migration adds a table that is missing here. */
@@ -23,6 +24,7 @@ export const BACKUP_TABLES = {
   pets: "id",
   photos: "id",
   pins: "id",
+  wishes: "id",
 } as const;
 
 export type BackupTable = keyof typeof BACKUP_TABLES;
@@ -199,7 +201,7 @@ data                  everything else: captions, dates, tags, albums, pins,
                       meals, edits and settings, one file per kind
 data/files.json       which picture has which address on the site
 
-${live("photos", "photo")}, ${live("astrophotos", "astrophoto")}, ${live("albums", "album")}, ${live("blog_posts", "post")}, ${live("blog_comments", "comment")}, ${live("pins", "pin")}, ${live("pets", "pet")}, ${live("meals", "meal")},
+${live("photos", "photo")}, ${live("astrophotos", "astrophoto")}, ${live("albums", "album")}, ${live("blog_posts", "post")}, ${live("blog_comments", "comment")}, ${live("pins", "pin")}, ${wishes((data.wishes ?? []).length)}, ${live("pets", "pet")}, ${live("meals", "meal")},
 ${many(deleted, "deleted thing")}. ${many(pictures, "picture file")}.
 
 Hidden and deleted things are in it too, so keep this file to yourself.
