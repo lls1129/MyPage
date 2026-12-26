@@ -10,8 +10,9 @@ import { isMissingColumn, isMissingTable } from "@/lib/supabase/missing";
 import { createClient, getCurrentAdmin } from "@/lib/supabase/server";
 import { addFromVisitor, type Failed, failed, forgetSenders, LATER } from "@/lib/visitors";
 
-// The first two are for everybody, the only ones on the site with which a
-// visitor changes something. They check everything themselves.
+// The first two are for everybody. Together with makeWish (app/wishes) they
+// are all with which a visitor changes something, and they check everything
+// themselves.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -72,7 +73,7 @@ export async function setLike(postId: string, on: boolean): Promise<{ ok: true; 
       if (added.error) return failed("a heart", added.error.message);
       const mine = added.data[0]?.id; // (none: this browser had given one already)
       if (mine) {
-        // (Many at the same moment: see above.)
+        // (Many at the same moment: see addFromVisitor.)
         const first = await hearts().select("id").eq("post_id", id).eq("sender", sender).order("created_at").order("id").limit(HEARTS_A_DAY);
         if (first.data && !first.data.some((h) => h.id === mine)) {
           await hearts().delete().eq("id", mine);
