@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Markdown } from "../../components/Markdown";
+import { LocalTime } from "../../components/LocalTime";
 import { PageShell } from "../../components/PageShell";
 import { ReadingProgress } from "../../components/ui/ReadingProgress";
+import { Comments } from "../Comments";
+import { LikeButton } from "../LikeButton";
 import { formatDate } from "@/content/blog/posts";
-import { picturesIn } from "@/lib/blog";
+import { isScheduled, picturesIn } from "@/lib/blog";
 import { finishedOf } from "@/lib/compose/finished";
 import { linkPreview } from "@/lib/preview";
 import { getCurrentAdmin } from "@/lib/supabase/server";
@@ -35,6 +39,8 @@ export async function generateMetadata(
 export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
   const { post, isAdmin } = await load(props);
   if (!post) notFound();
+  const scheduled = isScheduled(post);
+  const live = post.published && !scheduled;
 
   return (
     <PageShell>
@@ -57,9 +63,15 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
           ) : null}
         </div>
 
-        {!post.published ? (
+        {!live ? (
           <p className="mt-3 rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-[12px] text-amber-900 font-semibold">
-            a draft — only you can see this page.
+            {scheduled ? (
+              <>
+                goes online <LocalTime iso={post.publishAt!} /> — until then only you can see this page.
+              </>
+            ) : (
+              "a draft — only you can see this page."
+            )}
           </p>
         ) : null}
 
@@ -94,9 +106,18 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
         >
           ✦ ✿ ✦
         </div>
-
-        <PostNav slug={post.slug} />
       </article>
+
+      {/* (Outside of what the reading progress counts.) */}
+      <div className="mx-auto -mt-2 w-full max-w-[680px]">
+        {live && post.id && post.likes !== null ? <LikeButton key={post.id} post={post.id} likes={post.likes} /> : null}
+        {live && post.id && post.commentsOpen !== null ? (
+          <Suspense fallback={null}>
+            <Comments post={post} isAdmin={isAdmin} />
+          </Suspense>
+        ) : null}
+        <PostNav slug={post.slug} />
+      </div>
     </PageShell>
   );
 }

@@ -107,11 +107,16 @@ async function destroyPictures(
   return { ok: true };
 }
 
-/** The films of deleted videos, unless a copy still plays them. */
-async function removeUnusedFilms(admin: Admin, urls: string[]) {
+/** The films of deleted videos and posts, unless a copy or a post still
+ *  plays them. */
+export async function removeUnusedFilms(admin: Admin, urls: string[]) {
   for (const url of new Set(urls)) {
-    const { data, error } = await admin.from("photos").select("id").eq("video_url", url).limit(1);
-    if (!error && !data.length) await removeUploadedFile(admin, url);
+    const [photos, posts] = await Promise.all([
+      admin.from("photos").select("id").eq("video_url", url).limit(1),
+      admin.from("blog_posts").select("id").like("body", `%${url.split("/").pop()}%`).limit(1),
+    ]);
+    if (photos.error || (posts.error && !isMissingTable(posts.error))) continue;
+    if (!photos.data.length && !posts.data?.length) await removeUploadedFile(admin, url);
   }
 }
 

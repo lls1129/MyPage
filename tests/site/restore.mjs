@@ -165,7 +165,8 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   await db.query(`truncate ${tables.join(", ")}`);
   backend.files.clear();
   const [first] = (await (await createDatabase({ upTo: 33 })).query("select row_to_json(p)::text as j from blog_posts p")).rows;
-  await db.query("insert into blog_posts select * from json_populate_record(null::blog_posts, $1::json)", [first.j]);
+  const its = Object.keys(JSON.parse(first.j)).join(", "); // (it doesn't know the newer columns)
+  await db.query(`insert into blog_posts (${its}) select ${its} from json_populate_record(null::blog_posts, $1::json)`, [first.j]);
   await p.goto(`${site}/admin/backup`);
   await p.attach(INPUT, [backup]);
   await p.until(button("choose everything"), 20000);

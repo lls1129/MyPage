@@ -1,14 +1,30 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { PlaySign } from "../components/PlaySign";
 
-/** A video in the viewer. Nothing of it is fetched before someone plays it.
- *  In a slideshow it plays by itself, without sound, and then goes on. */
-export function VideoView({ src, cover, label, inSlideshow, onEnded }: { src: string; cover: string; label: string; inSlideshow: boolean; onEnded: () => void }) {
+/** A video in the viewer or in a post. Nothing of it is fetched before someone
+ *  plays it. In a slideshow it plays by itself, without sound, and then goes on. */
+export function VideoView({
+  src,
+  cover,
+  label,
+  seconds,
+  inSlideshow = false,
+  onEnded,
+}: {
+  src: string;
+  cover?: string;
+  label: string;
+  /** Said on the picture until it plays. */
+  seconds?: number;
+  inSlideshow?: boolean;
+  onEnded?: () => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [begun, setBegun] = useState(false);
   const [failed, setFailed] = useState(false);
-  const next = useEffectEvent(onEnded);
+  const next = useEffectEvent(() => onEnded?.());
 
   useEffect(() => {
     const el = video.current;
@@ -40,9 +56,13 @@ export function VideoView({ src, cover, label, inSlideshow, onEnded }: { src: st
         controls={begun}
         playsInline
         preload="none"
-        onPlay={() => setBegun(true)}
+        onPlay={(e) => {
+          setBegun(true);
+          // One at a time, when a post has several.
+          for (const other of document.querySelectorAll<HTMLVideoElement>("video[data-film]")) if (other !== e.currentTarget) other.pause();
+        }}
         onError={() => setFailed(true)}
-        onEnded={() => inSlideshow && onEnded()}
+        onEnded={() => inSlideshow && onEnded?.()}
         className="block h-full w-full rounded-[inherit] bg-black object-contain"
       />
       {begun || failed ? null : (
@@ -59,10 +79,11 @@ export function VideoView({ src, cover, label, inSlideshow, onEnded }: { src: st
           </span>
         </button>
       )}
+      {begun || !seconds ? null : <PlaySign photo={{ video_url: src, video_seconds: seconds }} />}
       {failed ? (
-        <p role="alert" className="absolute inset-x-0 bottom-0 bg-skynavy-900/80 px-4 py-3 text-center text-sm font-semibold text-cream">
+        <span role="alert" className="absolute inset-x-0 bottom-0 bg-skynavy-900/80 px-4 py-3 text-center text-sm font-semibold text-cream">
           this video can’t be played right now.
-        </p>
+        </span>
       ) : null}
     </>
   );

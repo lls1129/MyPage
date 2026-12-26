@@ -3,6 +3,7 @@
 // missing (app/admin/backup/Restore.tsx). What's on the site is never changed,
 // with one exception: photos in no album go back into theirs along with it.
 
+import { stillOf } from "./blog";
 import { BACKUP_TABLES, type BackupData, type BackupRow, type BackupTable } from "./backup";
 import { photoDateLabel } from "./photo-date";
 import type { ZipFile } from "./unzip";
@@ -49,7 +50,7 @@ const HOME = /https?:\/\/[^\s"'\\()<>/]+(?=\/storage\/v1\/object\/public\/)/g;
 
 /** Rows go in in this order: photos point to albums. */
 export const ORDER: BackupTable[] = [
-  "albums", "photos", "astrophotos", "pets", "blog_posts", "pins", "meals", "external_meal_snapshots", "meal_status", "app_settings", "edit_versions",
+  "albums", "photos", "astrophotos", "pets", "blog_posts", "blog_comments", "blog_likes", "pins", "meals", "external_meal_snapshots", "meal_status", "app_settings", "edit_versions",
 ];
 
 export class NotABackup extends Error {}
@@ -91,18 +92,25 @@ export async function readBackup(entries: ZipFile[], site: string): Promise<Back
 function filesOf(rows: Thing["rows"], files: Backup["files"]): string[] {
   const said = JSON.stringify(rows.map((r) => r.row));
   const found = [...said.matchAll(/https?:\/\/[^\s"'\\()<>]+\/storage\/v1\/object\/public\/[^\s"'\\()<>#?]+/g)].map((m) => m[0]);
-  return [...new Set(found)].filter((a) => files.has(a));
+  // (A film in a post brings its still, which the post doesn't mention.)
+  return [...new Set(found.flatMap((a) => [a, stillOf(a) ?? a]))].filter((a) => files.has(a));
 }
 
 const day = (r: BackupRow) => photoDateLabel(text(r.taken_at) || text(r.created_at) || null) ?? "";
 /** What it's called, and its pictures: the first one the backup has is shown. */
 type About = (r: BackupRow) => { name: string; pictures?: unknown[] };
 
-const KINDS: { table: BackupTable; title: string; one: string; versions?: string; about: About }[] = [
+/** `only`: which of them are worth offering on their own. */
+const KINDS: { table: BackupTable; title: string; one: string; versions?: string; about: About; only?: (r: BackupRow, now: BackupData) => boolean }[] = [
   { table: "albums", title: "albums", one: "album", versions: "album", about: (r) => ({ name: text(r.name), pictures: [r.rendered_url, r.cover_image_url] }) },
   { table: "photos", title: "photos", one: "photo", versions: "photo", about: (r) => ({ name: text(r.caption) || day(r), pictures: [r.rendered_url, r.image_url] }) },
   { table: "astrophotos", title: "astrophotos", one: "astrophoto", versions: "astrophoto", about: (r) => ({ name: text(r.object_name) || day(r), pictures: [r.rendered_url, r.image_url] }) },
   { table: "blog_posts", title: "posts", one: "post", about: (r) => ({ name: text(r.title) }) },
+  {
+    table: "blog_comments", title: "comments", one: "comment", about: (r) => ({ name: `${text(r.name)}: ${text(r.body).replace(/\s+/g, " ").slice(0, 60)}` }),
+    // Those of a missing post come with it, and what nobody was shown isn't missed.
+    only: (r, now) => r.shown === true && (now.blog_posts ?? []).some((p) => p.id === r.post_id),
+  },
   { table: "pins", title: "pins", one: "pin", about: (r) => ({ name: text(r.note).trim().split("\n")[0].slice(0, 80) || `a pin on the ${text(r.body) || "earth"}` }) },
   { table: "pets", title: "pets", one: "pet", about: (r) => ({ name: text(r.name), pictures: [r.image_url] }) },
   { table: "meals", title: "meals", one: "meal", about: (r) => ({ name: text(r.name), pictures: [r.image_url] }) },
@@ -127,9 +135,9 @@ export function missingFrom({ data, files }: Backup, now: BackupData): Group[] {
   const fresh = (r: BackupRow): BackupRow =>
     !r.rendered_url || files.has(address(r.rendered_url)) ? r : { ...r, rendered_url: null, rendered_key: null, rendered_w: null, rendered_h: null };
 
-  const things = ({ table, versions: kind, about }: (typeof KINDS)[number], late: boolean): Thing[] =>
+  const things = ({ table, versions: kind, about, only }: (typeof KINDS)[number], late: boolean): Thing[] =>
     gone(table)
-      .filter((r) => !!r.removed_at === late)
+      .filter((r) => !!r.removed_at === late && (!only || only(r, now)))
       .map((row) => {
         const id = String(row[BACKUP_TABLES[table]]);
         // (Whoever brings back a deleted thing wants to see it.)
@@ -138,6 +146,11 @@ export function missingFrom({ data, files }: Backup, now: BackupData): Group[] {
         // the backup.)
         for (const v of versions) {
           if (kind && v.target_kind === kind && v.target_id === id) rows.push({ table: "edit_versions", row: fresh(v) });
+        }
+        if (table === "blog_posts") {
+          for (const t of ["blog_comments", "blog_likes"] as const) {
+            for (const r of data[t] ?? []) if (r.post_id === id) rows.push({ table: t, row: r });
+          }
         }
         const { name, pictures = [] } = about(row);
         const joins = table !== "albums" ? [] : IN_ALBUMS.map((t) => ({

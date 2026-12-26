@@ -13,8 +13,9 @@ const code = ["app", "lib"]
   .filter((f) => /\.tsx?$/.test(f))
   .map((file) => ({ file, text: fs.readFileSync(path.join(ROOT, file), "utf8") }));
 
-/** Open to everybody on purpose: signing in and out, and reading public things. */
-const OPEN = ["signOut", "requestOtp", "verifyOtp", "getPinFeed", "getFavoritePhotos"];
+/** Open to everybody on purpose: signing in and out, reading public things,
+ *  and what visitors may do under a post. */
+const OPEN = ["leaveComment", "setLike", "signOut", "requestOtp", "verifyOtp", "getPinFeed", "getFavoritePhotos"];
 
 test("every action that changes something checks for the admin first", () => {
   const actions = [];

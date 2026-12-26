@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "../../../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
-import { canWritePosts, getPostById } from "@/lib/supabase/posts";
+import { canWritePosts, getPostById, hasBlogExtras } from "@/lib/supabase/posts";
 import { PostEditor } from "../PostEditor";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function EditPostPage(props: PageProps<"/admin/blog/edit">) {
   await requireAdminPage();
   const { post: id } = await props.searchParams;
-  const [ready, post] = await Promise.all([canWritePosts(), typeof id === "string" ? getPostById(id) : null]);
+  const [ready, extras, post] = await Promise.all([canWritePosts(), hasBlogExtras(), typeof id === "string" ? getPostById(id) : null]);
   if (ready && id && !post) notFound();
 
   return (
@@ -26,7 +26,7 @@ export default async function EditPostPage(props: PageProps<"/admin/blog/edit">)
           ← all posts
         </Link>
         {ready ? (
-          <PostEditor post={post} />
+          <PostEditor post={post} extras={extras} />
         ) : (
           <p className="mt-5 rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-[12px] text-amber-900 font-semibold">
             run migration 0033_blog_posts.sql in supabase to write posts here.

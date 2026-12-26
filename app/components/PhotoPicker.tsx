@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { optimizedSrc } from "@/lib/image-url";
 import { matcher } from "@/lib/match";
 import { lockBodyScroll } from "@/lib/scroll-lock";
+import { PlaySign } from "./PlaySign";
 
 export type Pickable = {
   id: string;
@@ -13,6 +14,8 @@ export type Pickable = {
   name: string;
   /** More words to find it by: tags, album. */
   about: string;
+  /** For a video: the film, and the picture as it was taken from it. */
+  film?: { url: string; seconds: number | null; still: string; width: number; height: number };
 };
 export type PickList =
   | { ok: true; photos: Pickable[]; /** What isn't in it: "2 hidden". */ leftOut?: string }
@@ -181,6 +184,7 @@ export function PhotoPicker({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={optimizedSrc(p.src, 256)} alt="" loading="lazy" className="w-full h-full object-cover" />
+                      <PlaySign photo={{ video_url: p.film?.url, video_seconds: p.film?.seconds }} small />
                       <span
                         aria-hidden
                         className={

@@ -8,10 +8,19 @@ import { posts as FILES, type PostMeta } from "@/content/blog/posts";
 import { byDate, picturesIn, type Post, type PostWithBody } from "@/lib/blog";
 import { createAdminClient, isAdminConfigured } from "./admin";
 import { readSupabaseEnv } from "./env";
-import { isMissingTable } from "./missing";
+import { isMissingColumn, isMissingTable } from "./missing";
 import { createClient } from "./server";
 
-const LIST = "id,slug,title,excerpt,tags,read_minutes,posted_on,published";
+const FIRST = "id,slug,title,excerpt,tags,read_minutes,posted_on,published";
+/** Since migration 0037. */
+const LIST = `${FIRST},publish_at,likes`;
+
+/** Asks for all columns; again without the newest ones where the database
+ *  doesn't have them yet. */
+async function withNewest<R extends { error: { code?: string; message: string } | null }>(ask: (columns: string) => PromiseLike<R>): Promise<R> {
+  const r = await ask(LIST);
+  return isMissingColumn(r.error) ? ask(FIRST) : r;
+}
 
 type Row = {
   id: string;
@@ -22,6 +31,9 @@ type Row = {
   read_minutes: number;
   posted_on: string | null;
   published: boolean;
+  publish_at?: string | null;
+  likes?: number;
+  comments_open?: boolean;
   body?: string;
   updated_at?: string;
 };
@@ -36,10 +48,12 @@ function fromRow(r: Row): Post {
     readMinutes: r.read_minutes,
     date: r.posted_on ?? "",
     published: r.published,
+    publishAt: r.publish_at ?? null,
+    likes: r.likes ?? null,
   };
 }
 
-const fromFile = (p: PostMeta): Post => ({ ...p, id: null, published: true });
+const fromFile = (p: PostMeta): Post => ({ ...p, id: null, published: true, publishAt: null, likes: null });
 const files = () => FILES.map(fromFile).sort(byDate);
 
 /** Visitors' queries go through RLS; with drafts it's the admin asking. */
@@ -51,14 +65,17 @@ async function client(drafts: boolean) {
 export const listPosts = cache(async (drafts = false): Promise<Post[] | null> => {
   if (!readSupabaseEnv().configured) return files();
   try {
-    const { data, error } = await (await client(drafts))
-      .from("blog_posts")
-      .select(LIST)
-      .is("removed_at", null)
-      .order("posted_on", { ascending: false, nullsFirst: true })
-      .order("created_at", { ascending: false });
+    const db = await client(drafts);
+    const { data, error } = await withNewest((columns) =>
+      db
+        .from("blog_posts")
+        .select(columns)
+        .is("removed_at", null)
+        .order("posted_on", { ascending: false, nullsFirst: true })
+        .order("created_at", { ascending: false })
+    );
     if (error) return isMissingTable(error) ? files() : null;
-    return (data as Row[]).map(fromRow);
+    return (data as unknown as Row[]).map(fromRow);
   } catch {
     return null;
   }
@@ -87,7 +104,7 @@ export async function searchablePosts(): Promise<PostWithBody[]> {
     try {
       const { data, error } = await (await createClient())
         .from("blog_posts")
-        .select(`${LIST},body`)
+        .select(`${FIRST},body`)
         .is("removed_at", null);
       if (!error) return (data as Row[]).map(withBody).sort(byDate);
       if (!isMissingTable(error)) return [];
@@ -95,10 +112,11 @@ export async function searchablePosts(): Promise<PostWithBody[]> {
       return [];
     }
   }
-  return files().map((p) => ({ ...p, body: null, updatedAt: null }));
+  return files().map(asFile);
 }
 
-const withBody = (r: Row): PostWithBody => ({ ...fromRow(r), body: r.body ?? "", updatedAt: r.updated_at ?? null });
+const withBody = (r: Row): PostWithBody => ({ ...fromRow(r), body: r.body ?? "", updatedAt: r.updated_at ?? null, commentsOpen: r.comments_open ?? null });
+const asFile = (p: Post): PostWithBody => ({ ...p, body: null, updatedAt: null, commentsOpen: null });
 
 /** One post by its address. Throws when the database can't be asked, so a
  *  hiccup shows "something went wrong" and not "this post doesn't exist". */
@@ -114,7 +132,7 @@ export const getPost = cache(async (slug: string, drafts = false): Promise<PostW
     if (!isMissingTable(error)) throw new Error(`couldn’t load the post: ${error.message}`);
   }
   const file = files().find((p) => p.slug === slug);
-  return file ? { ...file, body: null, updatedAt: null } : null;
+  return file ? asFile(file) : null;
 });
 
 /** Admin: one post for the editor. */
@@ -133,6 +151,13 @@ export async function getPostById(id: string): Promise<PostWithBody | null> {
 export async function canWritePosts(): Promise<boolean> {
   if (!isAdminConfigured()) return false;
   const { error } = await createAdminClient().from("blog_posts").select("id").limit(1);
+  return !error;
+}
+
+/** And 0037: comments, likes, and publishing at a set time? */
+export async function hasBlogExtras(): Promise<boolean> {
+  if (!isAdminConfigured()) return false;
+  const { error } = await createAdminClient().from("blog_posts").select("publish_at").limit(1);
   return !error;
 }
 

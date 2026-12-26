@@ -6,7 +6,6 @@
 // When adding SQL, also check here what the new thing says and does while its
 // table or column is missing (and that it starts working once it's there).
 
-import path from "node:path";
 import { migrate } from "../support/database.mjs";
 import { eventually, sleep } from "../support/patience.mjs";
 import { PAGES } from "../site/pages.mjs";
@@ -17,7 +16,7 @@ export const LAST_RUN = 36;
 
 const FOR_ADMIN = [
   "/photos", "/photos/album/workshop", "/astronomy", "/explore", "/meals", "/pets", "/blog", "/bio", "/admin",
-  "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio", "/admin/deleted", "/admin/backup",
+  "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio", "/admin/deleted", "/admin/backup",
 ];
 
 async function openAll({ site, tab, check }, when, as, pages) {
@@ -30,33 +29,32 @@ async function openAll({ site, tab, check }, when, as, pages) {
   }
 }
 
-/** 0035: a deleted pin can be brought back. */
-async function deletePin({ site, tab, check, db }, when, undoable) {
-  const id = (await db.query("insert into pins (body, type, position_x, position_y, position_z, note) values ('earth', 'diary', 0, 0.6, 0.8, 'Short stay') returning id")).rows[0].id;
-  const p = await tab({ as: "admin", flat: true });
-  await p.goto(`${site}/explore?pin=${id}`);
-  await p.click("document.querySelector('[aria-label=\"delete pin\"]')");
-  check(`${when}: deleting a pin says ${undoable ? "there is a way back" : "it's for good"}`, p.dialogs.at(-1)?.includes(undoable ? "bring it back" : "can’t be undone"), p.dialogs);
-  const row = async () => (await db.query("select * from pins where id = $1", [id])).rows[0];
-  check(`${when}: and that's true`, await eventually(async () => { const r = await row(); return undoable ? r?.removed_at : !r; }), await row());
-  const note = "!!document.querySelector('[data-testid=deleted-notice]')";
-  check(`${when}: a note ${undoable ? "offers to undo it" : "isn't shown"}`, undoable ? await p.until(note) : (await sleep(500), !(await p.evaluate(note))));
-}
-
-/** 0036: videos. */
-async function uploadVideo({ site, tab, check, db }, when, possible) {
+/** 0037: comments, hearts and a set time for posts. */
+async function blogExtras({ site, tab, check, db }, when, possible) {
+  const slug = possible ? "with-the-sql" : "without-the-sql";
   const p = await tab({ as: "admin" });
-  await p.goto(`${site}/admin/photos/upload`);
-  await p.attach("#file", [path.resolve(import.meta.dirname, "../support/files/clip.mp4")]);
-  const told = "document.querySelector('#file').closest('form').textContent.includes('0036_videos.sql')";
-  if (!possible) {
-    check(`${when}: the upload form says what a video still needs`, await p.until(told));
-    return;
-  }
-  check(`${when}: a video opens in the form`, await p.until("/of 0:05/.test(document.querySelector('[data-testid=clip-length]')?.textContent)", 20000));
-  await p.click("[...document.querySelectorAll('button[type=submit]')].find(b=>/upload →/.test(b.textContent))");
-  const stored = async () => (await db.query("select video_url from photos where video_url is not null")).rows[0]?.video_url;
-  check(`${when}: and can be uploaded`, await eventually(stored, 40000));
+  const save = async () => {
+    await p.click("[...document.querySelectorAll('[data-bar] button')].find(b=>/^(publish|save changes)/.test(b.textContent.trim()))");
+    return p.until("/published ✿|saved ✿|goes online/.test([...document.querySelectorAll('[data-bar] [role=status]')].map(e=>e.textContent).join())");
+  };
+  await p.goto(`${site}/admin/blog/edit`);
+  await p.fill("document.querySelector('input[aria-label=title]')", slug.replaceAll("-", " "));
+  await p.fill("document.querySelector('textarea[aria-label=text]')", "Some words.");
+  const field = "[...document.querySelectorAll('label')].some(l=>l.textContent.startsWith('goes online'))";
+  check(`${when}: the editor ${possible ? "offers" : "doesn't offer"} a set time`, (await p.evaluate(field)) === possible);
+  check(`${when}: a post can be published`, await save(), await p.evaluate("document.querySelector('[data-bar]').textContent"));
+  const v = await tab();
+  await v.goto(`${site}/blog/${slug}`);
+  check(`${when}: visitors can read it`, await v.until("document.querySelector('#post-body')?.textContent.includes('Some words.')"));
+  const parts = "['[data-testid=like]','[data-testid=comment-form]'].filter(s=>document.querySelector(s)).length";
+  check(`${when}: ${possible ? "with" : "without"} hearts and comments`, possible ? await v.until(`${parts}===2`) : (await sleep(500), (await v.evaluate(parts)) === 0));
+  await p.goto(`${site}/admin/comments`);
+  check(`${when}: the comments page ${possible ? "is ready" : "says what it still needs"}`, (await p.evaluate("document.body.textContent.includes('0037_blog_extras.sql')")) === !possible);
+  if (!possible) return;
+  // A post from before the SQL gets both as well.
+  await v.goto(`${site}/blog/without-the-sql`);
+  await v.click("document.querySelector('[data-testid=like]')");
+  check(`${when}: older posts get their hearts too`, await eventually(async () => (await db.query("select likes from blog_posts where slug = 'without-the-sql'")).rows[0]?.likes === 1));
 }
 
 export default async function (ctx) {
@@ -64,8 +62,7 @@ export default async function (ctx) {
     ctx.together(
       function visitors(c) { return openAll(c, when, null, [...PAGES, "/explore"]); },
       function admin(c) { return openAll(c, when, "admin", FOR_ADMIN); },
-      function pins(c) { return deletePin(c, when, done); },
-      function videos(c) { return uploadVideo(c, when, done); }
+      function posts(c) { return blogExtras(c, when, done); }
     );
   await everything("before the SQL", false);
   // Somebody pastes it into Supabase while the site is running.

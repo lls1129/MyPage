@@ -205,17 +205,31 @@ export async function toPagePicture(
   const bitmap = await createImageBitmap(web);
   try {
     if (web.type !== "image/jpeg") return { file: web, width: bitmap.width, height: bitmap.height };
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.88)
-    );
-    return { file: new File([blob], "picture.jpg", { type: "image/jpeg" }), width: canvas.width, height: canvas.height };
+    return await asJpeg(bitmap, maxSide);
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function asJpeg(bitmap: ImageBitmap, maxSide: number): Promise<{ file: File; width: number; height: number }> {
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.88)
+  );
+  return { file: new File([blob], "picture.jpg", { type: "image/jpeg" }), width: canvas.width, height: canvas.height };
+}
+
+/** The still from a video, for a post: always a JPEG, like its name says. */
+export async function toStill(picture: Blob, maxSide = 1600): Promise<File> {
+  const bitmap = await createImageBitmap(picture);
+  try {
+    return (await asJpeg(bitmap, maxSide)).file;
   } finally {
     bitmap.close();
   }

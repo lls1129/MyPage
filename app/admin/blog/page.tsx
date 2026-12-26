@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "../../components/PageShell";
 import { RecentlyDeletedLink } from "../../components/DeletedNotice";
+import { LocalTime } from "../../components/LocalTime";
 import { formatDate } from "@/content/blog/posts";
 import { requireAdminPage } from "@/lib/auth";
+import { isScheduled } from "@/lib/blog";
 import { countDeleted } from "@/lib/supabase/deleted";
 import { canWritePosts, listPosts } from "@/lib/supabase/posts";
 
@@ -64,10 +66,14 @@ export default async function PostsPage() {
               >
                 <span className="font-serif text-pink-800 text-lg leading-snug mr-auto break-words min-w-0">{p.title || "untitled"}</span>
                 <span className="text-xs text-lavender-600 font-semibold whitespace-nowrap">
-                  {p.published ? null : (
+                  {isScheduled(p) ? (
+                    <span className="rounded-pill bg-lavender-100 text-lavender-800 px-2 py-[2px] mr-1.5">
+                      goes online <LocalTime iso={p.publishAt!} />
+                    </span>
+                  ) : p.published ? null : (
                     <span className="rounded-pill bg-amber-100 text-amber-900 px-2 py-[2px] mr-1.5">draft</span>
                   )}
-                  {p.date ? `${formatDate(p.date)} · ` : ""}
+                  {p.date && !isScheduled(p) ? `${formatDate(p.date)} · ` : ""}
                   {p.readMinutes} min read
                 </span>
               </Link>

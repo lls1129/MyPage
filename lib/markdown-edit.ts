@@ -65,12 +65,21 @@ export function link(text: string, start: number, end: number): TextEdit {
 }
 
 /** A picture in the text, with its size for the page to reserve the space.
- *  `words` appear under it. */
-export function pictureMark(words: string, p: { url: string; width: number; height: number }): string {
+ *  `words` appear under it. A film also says how long it is. */
+export function pictureMark(words: string, p: { url: string; width: number; height: number; seconds?: number | null }): string {
   // These would end the words early, or mean something else.
   const plain = words.replace(/[[\]\\`<>]/g, "").replace(/\s+/g, " ").trim();
-  return `![${plain}](${p.url}#${p.width}x${p.height})`;
+  return `![${plain}](${p.url}#${p.width}x${p.height}${p.seconds ? `x${Math.max(1, Math.round(p.seconds))}` : ""})`;
 }
+
+/** What holds the place of a picture while it's on its way. */
+export function uploadMark(name: string): string {
+  const plain = name.replace(/[[\]()\s]+/g, " ").trim() || "picture";
+  return `![uploading ${plain} ${Math.random().toString(36).slice(2, 6)}…]()`;
+}
+
+/** Text from an earlier visit: what was on its way then won't come any more. */
+export const withoutUploadMarks = (text: string) => text.replace(/!\[uploading [^\]]*…\]\(\)\n{0,2}/g, "");
 
 /** Something that stands on its own (picture, line), with empty lines around. */
 export function insertBlock(text: string, at: number, block: string): TextEdit {

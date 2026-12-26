@@ -37,6 +37,7 @@ export function sendBigFile(
 ): Promise<void> {
   const { url, anonKey } = readSupabaseEnv();
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const request = new XMLHttpRequest();
     request.open("PUT", `${url}/storage/v1/object/upload/sign/${bucket}/${place.path}?token=${encodeURIComponent(place.token)}`);
     request.setRequestHeader("apikey", anonKey!);

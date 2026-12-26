@@ -2,6 +2,8 @@ import type { Root, RootContent } from "mdast";
 import type { Element } from "hast";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { VideoView } from "@/app/photos/VideoView";
+import { isFilm, stillOf } from "@/lib/blog";
 import { optimizedSrc, optimizedSrcSet } from "@/lib/image-url";
 import { prose } from "@/mdx-components";
 
@@ -28,10 +30,23 @@ function walk(node: { children: RootContent[] }) {
 }
 
 /** "…/a.jpg#1600x1067": the editor notes a picture's size, so the page
- *  doesn't jump when it arrives. */
-function pictureSize(src: string): { url: string; width?: number; height?: number } {
-  const m = /^(.*)#(\d{1,5})x(\d{1,5})$/.exec(src);
-  return m ? { url: m[1], width: Number(m[2]), height: Number(m[3]) } : { url: src };
+ *  doesn't jump when it arrives. A film's seconds come after it. */
+function pictureSize(src: string): { url: string; width?: number; height?: number; seconds?: number } {
+  const m = /^(.*)#([1-9]\d{0,4})x([1-9]\d{0,4})(?:x(\d{1,5}))?$/.exec(src);
+  return m ? { url: m[1], width: Number(m[2]), height: Number(m[3]), seconds: Number(m[4]) || undefined } : { url: src };
+}
+
+/** As wide as the text, but never so high that it doesn't fit the screen. */
+function Film({ url, width = 16, height = 9, seconds, words }: { url: string; width?: number; height?: number; seconds?: number; words: string }) {
+  const still = stillOf(url);
+  return (
+    <span
+      className="theme-keep relative mx-auto block overflow-hidden rounded-lg bg-black shadow-soft"
+      style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, ${((75 * width) / height).toFixed(1)}svh)` }}
+    >
+      <VideoView src={url} cover={still ? optimizedSrc(still, 1080) : undefined} label={words || "video"} seconds={seconds} />
+    </span>
+  );
 }
 
 const onlyPictures = (node: Element | undefined) =>
@@ -51,21 +66,25 @@ const components: Components = {
     onlyPictures(node) ? <div className="my-8 flex flex-col gap-4">{children}</div> : <P>{children}</P>,
   img: ({ src, alt, title }) => {
     if (typeof src !== "string" || !src) return null;
-    const { url, width, height } = pictureSize(src);
+    const { url, width, height, seconds } = pictureSize(src);
     const words = title || alt;
     return (
       <span className="block">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={optimizedSrc(url, 1080)}
-          srcSet={optimizedSrcSet(url)}
-          sizes="(min-width: 720px) 680px, 100vw"
-          alt={alt ?? ""}
-          width={width}
-          height={height}
-          loading="lazy"
-          className="block mx-auto max-w-full h-auto rounded-lg border border-pink-100 shadow-soft"
-        />
+        {isFilm(url) ? (
+          <Film url={url} width={width} height={height} seconds={seconds} words={words ?? ""} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={optimizedSrc(url, 1080)}
+            srcSet={optimizedSrcSet(url)}
+            sizes="(min-width: 720px) 680px, 100vw"
+            alt={alt ?? ""}
+            width={width}
+            height={height}
+            loading="lazy"
+            className="block mx-auto max-w-full h-auto rounded-lg border border-pink-100 shadow-soft"
+          />
+        )}
         {words ? (
           <span className="block text-center text-xs text-lavender-600 font-semibold mt-2">{words}</span>
         ) : null}

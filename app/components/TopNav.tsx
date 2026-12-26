@@ -27,7 +27,7 @@ const NEW_TAB = { href: "/whats-new", label: "new" } as const;
 // The little dot shows until this visitor has opened the page. Bump the
 // value when the page gets new content to bring the dot back.
 const NEW_SEEN_KEY = "mw_seen_new";
-const NEW_SEEN_VALUE = "2026-12-25 games";
+const NEW_SEEN_VALUE = "2026-12-26 blog";
 
 const newTabTone = (active: boolean) =>
   active
@@ -56,8 +56,11 @@ function isActive(pathname: string, href: string) {
 export function TopNav({
   admin,
   showNew = false,
+  dot: waiting = null,
 }: {
   admin: { email: string } | null;
+  /** Shown at "admin" when something waits there. */
+  dot?: React.ReactNode;
   /** Show the temporary "new ✦" tab. */
   showNew?: boolean;
 }) {
@@ -217,14 +220,14 @@ export function TopNav({
               <Link
                 href="/admin"
                 className={
-                  `hidden md:inline-flex lift items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold border ` +
+                  `relative hidden md:inline-flex lift items-center rounded-pill px-3 ${tight} py-2 text-sm font-semibold border ` +
                   (pathname.startsWith("/admin")
                     ? "bg-pink-200 text-white border-pink-200 shadow-soft"
                     : "bg-white text-pink-800 border-pink-100 hover:border-pink-200")
                 }
                 title={admin.email}
               >
-                ✿ admin
+                ✿ admin{waiting}
               </Link>
               <form action={signOut} className="hidden md:block">
                 <button
@@ -250,15 +253,16 @@ export function TopNav({
             onClick={() => setOpen(true)}
             aria-label="open menu"
             aria-expanded={open}
-            className="md:hidden lift inline-flex items-center justify-center w-10 h-10 rounded-full bg-white text-pink-800 border border-pink-100 hover:border-pink-200 text-lg"
+            className="relative md:hidden lift inline-flex items-center justify-center w-10 h-10 rounded-full bg-white text-pink-800 border border-pink-100 hover:border-pink-200 text-lg"
           >
             ☰
+            {waiting}
           </button>
         </div>
       </nav>
 
       {open ? (
-        <MobileDrawer pathname={pathname} admin={admin} showNew={showNew} onClose={() => setOpen(false)} />
+        <MobileDrawer pathname={pathname} admin={admin} waiting={waiting} showNew={showNew} onClose={() => setOpen(false)} />
       ) : null}
     </>
   );
@@ -267,11 +271,13 @@ export function TopNav({
 function MobileDrawer({
   pathname,
   admin,
+  waiting,
   showNew,
   onClose,
 }: {
   pathname: string;
   admin: { email: string } | null;
+  waiting: React.ReactNode;
   showNew: boolean;
   onClose: () => void;
 }) {
@@ -345,14 +351,14 @@ function MobileDrawer({
               <Link
                 href="/admin"
                 className={
-                  "block rounded-md px-4 py-3 text-base font-semibold transition-colors " +
+                  "relative block rounded-md px-4 py-3 text-base font-semibold transition-colors " +
                   (pathname.startsWith("/admin")
                     ? "bg-pink-200 text-white shadow-soft"
                     : "bg-white text-pink-800 border border-pink-100 hover:border-pink-200")
                 }
                 title={admin.email}
               >
-                ✿ admin
+                ✿ admin{waiting}
               </Link>
               <form action={signOut}>
                 <button

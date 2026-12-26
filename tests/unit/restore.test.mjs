@@ -134,3 +134,22 @@ test("what a file is, from its first bytes", async () => {
   assert.equal(await type("GIF89a"), "image/gif");
   assert.equal(await type("hello"), "application/octet-stream");
 });
+
+test("a post brings back its comments and hearts, and a lone comment only what people could read", async () => {
+  const film = at("videos/blog/7.mp4");
+  const data = {
+    blog_posts: [{ id: "p1", title: "Lost", slug: "lost", body: `![](${film}#5x5x3)`, removed_at: null }, { id: "p2", title: "Here", slug: "here", body: "", removed_at: null }],
+    blog_comments: [
+      { id: "c1", post_id: "p1", name: "Ann", body: "one", shown: true },
+      { id: "c2", post_id: "p1", name: "Bot", body: "two", shown: false },
+      { id: "c3", post_id: "p2", name: "Cleo", body: "three\nlines", shown: true },
+      { id: "c4", post_id: "p2", name: "Bot", body: "four", shown: false },
+    ],
+    blog_likes: [{ id: "l1", post_id: "p1", reader: "r" }, { id: "l2", post_id: "p2", reader: "r" }],
+  };
+  const groups = missingFrom(await readBackup(pack(data, ["videos/blog/7.mp4", "photos/blog/7.jpg"]), SITE), { blog_posts: [data.blog_posts[1]] });
+  assert.deepEqual(names(groups), { posts: ["Lost"], comments: ["Cleo: three lines"] });
+  const [post] = groups[0].things;
+  assert.deepEqual(post.rows.map((r) => r.row.id), ["p1", "c1", "c2", "l1"]);
+  assert.deepEqual(post.files, [film, at("photos/blog/7.jpg")], "with the still that the text doesn't mention");
+});

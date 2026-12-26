@@ -5,8 +5,11 @@ import { formatDate } from "@/content/blog/posts";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { canWritePosts, firstPictures, listPosts } from "@/lib/supabase/posts";
 import { optimizedSrc } from "@/lib/image-url";
-import type { Post } from "@/lib/blog";
+import { isScheduled, type Post } from "@/lib/blog";
+import { LocalTime } from "../components/LocalTime";
 import { PageHeader } from "../components/PageHeader";
+import { howMany } from "@/lib/comments";
+import { countComments } from "@/lib/supabase/comments";
 import { Notebook } from "../components/drawings";
 
 export const metadata: Metadata = {
@@ -34,10 +37,11 @@ export default async function BlogIndex({
   const sp = await searchParams;
   const isAdmin = Boolean(await getCurrentAdmin());
   const requested = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
-  const [loaded, canWrite, pictures] = await Promise.all([
+  const [loaded, canWrite, pictures, comments] = await Promise.all([
     listPosts(isAdmin),
     isAdmin ? canWritePosts() : false,
     firstPictures((requested - 1) * PAGE_SIZE, PAGE_SIZE, sp.tag || null, isAdmin),
+    countComments(),
   ]);
   const posts = loaded ?? [];
   const allTags = Array.from(new Set(posts.flatMap((p) => p.tags))).sort();
@@ -105,7 +109,7 @@ export default async function BlogIndex({
 
       <ul className="flex flex-col gap-5">
         {sorted.map((post, i) => (
-          <PostCard key={post.slug} post={post} picture={pictures.get(post.id ?? "")} newest={page === 1 && !tag && i === 0} last={i === sorted.length - 1} />
+          <PostCard key={post.slug} post={post} picture={pictures.get(post.id ?? "")} comments={comments.get(post.id ?? "") ?? 0} newest={page === 1 && !tag && i === 0} last={i === sorted.length - 1} />
         ))}
       </ul>
 
@@ -150,7 +154,7 @@ function dayOf(date: string): { day: number; month: string } | null {
   return { day: at.getUTCDate(), month: at.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).toLowerCase() };
 }
 
-function PostCard({ post, picture, newest, last }: { post: Post; picture?: string; newest: boolean; last: boolean }) {
+function PostCard({ post, picture, comments, newest, last }: { post: Post; picture?: string; comments: number; newest: boolean; last: boolean }) {
   const date = dayOf(post.date);
   return (
     <li className="grid gap-x-6 sm:grid-cols-[76px_minmax(0,1fr)]">
@@ -164,9 +168,23 @@ function PostCard({ post, picture, newest, last }: { post: Post; picture?: strin
         <div className="min-w-0 flex-1 p-6 sm:p-7">
           <h2 className={"font-serif leading-snug text-pink-800 " + (newest ? "text-2xl" : "text-xl")}>{post.title || "untitled"}</h2>
           <p className="mt-1 text-xs font-semibold text-lavender-600">
-            {post.published ? null : <span className="mr-1.5 rounded-pill bg-amber-100 px-2 py-[2px] text-amber-900">draft</span>}
+            {isScheduled(post) ? (
+              <span className="mr-1.5 rounded-pill bg-lavender-100 px-2 py-[2px] text-lavender-800">
+                goes online <LocalTime iso={post.publishAt!} />
+              </span>
+            ) : post.published ? null : (
+              <span className="mr-1.5 rounded-pill bg-amber-100 px-2 py-[2px] text-amber-900">draft</span>
+            )}
             {post.date ? `${formatDate(post.date)} · ` : ""}
             {post.readMinutes} min read
+            {post.likes ? (
+              <>
+                {" · "}
+                <span aria-hidden>♥ {post.likes}</span>
+                <span className="sr-only">{howMany(post.likes, "like")}</span>
+              </>
+            ) : null}
+            {comments ? ` · ${howMany(comments, "comment")}` : ""}
           </p>
           <p className="mt-3 font-serif text-[15px] leading-[1.7] text-ink/85">{post.excerpt}</p>
           <div className="mt-4 flex flex-wrap items-center gap-1.5">

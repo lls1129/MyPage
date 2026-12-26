@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byDate, excerptOf, isAutoSlug, parseTags, picturesIn, readMinutes, slugForTitle } from "../../lib/blog.ts";
-import { insertBlock, link, pictureMark, prefixLines, wrap } from "../../lib/markdown-edit.ts";
+import { byDate, excerptOf, filmsIn, isAutoSlug, isScheduled, parseTags, picturesIn, readMinutes, slugForTitle, stillOf } from "../../lib/blog.ts";
+import { insertBlock, link, pictureMark, prefixLines, uploadMark, withoutUploadMarks, wrap } from "../../lib/markdown-edit.ts";
 import { slugify } from "../../lib/slug.ts";
 
 test("addresses come from titles", () => {
@@ -73,6 +73,33 @@ test("a photo's caption can't break the text it is put into", () => {
   assert.equal(pictureMark("", p), "![](https://e.com/a.jpg#20x10)");
   assert.equal(pictureMark("Cat [asleep]\nby the `sea` \\", p), "![Cat asleep by the sea](https://e.com/a.jpg#20x10)");
   assert.deepEqual(picturesIn(pictureMark("a](https://evil.example) [b", p)), ["https://e.com/a.jpg"]);
+});
+
+const SITE = "https://abc.supabase.co/storage/v1/object/public";
+
+test("a film in a post brings its still", () => {
+  const film = `${SITE}/videos/blog/11-a.mp4`;
+  const mark = pictureMark("the sea", { url: film, width: 1280, height: 720, seconds: 34.4 });
+  assert.equal(mark, `![the sea](${film}#1280x720x34)`);
+  const body = `Hi\n\n![](${SITE}/photos/blog/x.jpg#5x5)\n\n${mark}\n\n${mark}\n\n![](https://else.where/b.mp4)`;
+  assert.deepEqual(filmsIn(body), [film, "https://else.where/b.mp4"]);
+  assert.deepEqual(picturesIn(body), [`${SITE}/photos/blog/x.jpg`, `${SITE}/photos/blog/11-a.jpg`]);
+  assert.equal(stillOf(`${SITE}/videos/22-b.mp4`), `${SITE}/photos/blog/22-b.jpg`, "one from the album has its still in the same place");
+  for (const no of [`${SITE}/photos/a.jpg`, "https://else.where/b.mp4", `${SITE}/videos/a.mov`, ""]) assert.equal(stillOf(no), null, no);
+  assert.equal(readMinutes(mark), 1);
+  assert.equal(excerptOf(`${mark}\n\nWords.`), "Words.");
+});
+
+test("what was on its way doesn't stay in the text forever", () => {
+  const mark = uploadMark("my (first) [clip].mov");
+  assert.match(mark, /^!\[uploading my first clip \.mov \w{1,4}…\]\(\)$/);
+  assert.equal(withoutUploadMarks(`a\n\n${mark}\n\nb ![uploading](x.jpg)`), "a\n\nb ![uploading](x.jpg)");
+});
+
+test("a set time counts until it's there", () => {
+  const now = Date.parse("2026-12-28T17:00:00Z");
+  const at = (publishAt, published = true) => isScheduled({ published, publishAt }, now);
+  assert.deepEqual([at("2026-12-28T17:00:01Z"), at("2026-12-28T17:00:00Z"), at("2026-12-28T17:00:01+00:00", false), at(null)], [true, false, false, false]);
 });
 
 test("bold and italic go on and off", () => {

@@ -11,13 +11,23 @@ export type Post = PostMeta & {
   id: string | null;
   /** Drafts are only visible to the admin, and may not have a date yet. */
   published: boolean;
+  /** When it goes online by itself. Until then the database shows it to
+   *  nobody but the admin. Null: as soon as it's published. */
+  publishAt: string | null;
+  /** Null while the database doesn't count them (migration 0037). */
+  likes: number | null;
 };
 
 export type PostWithBody = Post & {
   /** Markdown; null for a file. */
   body: string | null;
   updatedAt: string | null;
+  /** May visitors write under it? Null while the database has no comments. */
+  commentsOpen: boolean | null;
 };
+
+/** Finished, but not online yet. */
+export const isScheduled = (p: Pick<Post, "published" | "publishAt">, now = Date.now()) => p.published && !!p.publishAt && Date.parse(p.publishAt) > now;
 
 export const MAX_TITLE = 160;
 export const MAX_BODY = 200_000;
@@ -83,8 +93,27 @@ export function excerptOf(body: string): string {
   return "";
 }
 
-/** Addresses of the pictures in a post, without the "#1600x1067" size note. */
-export function picturesIn(body: string): string[] {
+/** Pictures and films: "![words](address#1600x1067)", a film with its
+ *  seconds behind the size. Here without those notes. */
+function shownIn(body: string): string[] {
   const urls = Array.from(body.matchAll(/!\[[^\]]*\]\(\s*<?([^\s)>]+)/g), (m) => m[1].split("#")[0]);
   return Array.from(new Set(urls.filter(Boolean)));
+}
+
+export const isFilm = (url: string) => /^https?:.*\.mp4$/i.test(url.split(/[?#]/)[0]);
+
+/** The picture shown before a film plays. It has the film's name, so a post
+ *  needs only one address. Null for a film from somewhere else. */
+export function stillOf(film: string): string | null {
+  const m = /^(https?:\/\/[^/]+\/storage\/v1\/object\/public)\/videos\/(?:[^/]+\/)*([^/]+)\.mp4$/i.exec(film.split(/[?#]/)[0]);
+  return m ? `${m[1]}/photos/blog/${m[2]}.jpg` : null;
+}
+
+/** Addresses of the films in a post. */
+export const filmsIn = (body: string): string[] => shownIn(body).filter(isFilm);
+
+/** Addresses of the pictures in a post; of a film, its still. */
+export function picturesIn(body: string): string[] {
+  const urls = shownIn(body).map((url) => (isFilm(url) ? stillOf(url) : url));
+  return Array.from(new Set(urls.filter((url): url is string => !!url)));
 }

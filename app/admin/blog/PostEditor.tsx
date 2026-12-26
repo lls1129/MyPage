@@ -2,24 +2,45 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { announceDeleted } from "@/app/components/DeletedNotice";
+import { momentLabel, useHere } from "@/app/components/LocalTime";
 import { MarkdownField } from "@/app/components/MarkdownField";
 import { UnsavedNotice } from "@/app/components/UnsavedNotice";
-import { MAX_EXCERPT, MAX_TITLE, excerptOf, isAutoSlug, slugForTitle, type PostWithBody } from "@/lib/blog";
+import { DEFAULT_LOCATION } from "@/lib/astronomy/location";
+import { MAX_EXCERPT, MAX_TITLE, excerptOf, isAutoSlug, isScheduled, slugForTitle, type PostWithBody } from "@/lib/blog";
 import { deleteQuestion } from "@/lib/deleted";
+import { withoutUploadMarks } from "@/lib/markdown-edit";
+import { dayInZone } from "@/lib/photo-date";
 import { slugify } from "@/lib/slug";
 import { useUnsaved } from "@/lib/unsaved";
 import { deletePost, savePost } from "./actions";
 
-type Fields = { title: string; slug: string; body: string; excerpt: string; tags: string; date: string };
+type Fields = {
+  title: string;
+  slug: string;
+  body: string;
+  excerpt: string;
+  tags: string;
+  date: string;
+  /** When it goes online by itself; empty = when it's published. */
+  publishAt: string;
+  commentsOpen: boolean;
+};
 
 /** What the server has: which post this is and how it was last saved. */
 type Saved = { id: string | null; updatedAt: string | null; slug: string; published: boolean; fields: Fields };
 
+/** Is this just the day on which it goes online? */
+function isItsDay(date: string, publishAt: string): boolean {
+  const { y, m, d } = dayInZone(new Date(publishAt), DEFAULT_LOCATION.timezone);
+  return date === `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
 function savedFrom(post: PostWithBody | null): Saved {
   const body = post?.body ?? "";
   const title = post?.title ?? "";
+  const publishAt = post?.publishAt ? new Date(post.publishAt).toISOString() : "";
   return {
     id: post?.id ?? null,
     updatedAt: post?.updatedAt ?? null,
@@ -32,14 +53,16 @@ function savedFrom(post: PostWithBody | null): Saved {
       slug: post && (post.published || !isAutoSlug(post.slug, title)) ? post.slug : "",
       excerpt: post && post.excerpt !== excerptOf(body) ? post.excerpt : "",
       tags: post?.tags.join(", ") ?? "",
-      date: post?.date ?? "",
+      date: post && !(isScheduled(post) && isItsDay(post.date, publishAt)) ? post.date : "",
+      publishAt,
+      commentsOpen: post?.commentsOpen ?? true,
     },
   };
 }
 
 /** Starts over when another post is opened in its place, but not when a new
  *  post gets its address after the first save. */
-export function PostEditor({ post }: { post: PostWithBody | null }) {
+export function PostEditor({ post, extras }: { post: PostWithBody | null; /** The database knows comments and set times. */ extras: boolean }) {
   const opened = post?.id ?? null;
   const [seen, setSeen] = useState(opened);
   const [showing, setShowing] = useState({ id: opened, turn: 0 });
@@ -48,7 +71,7 @@ export function PostEditor({ post }: { post: PostWithBody | null }) {
     if (opened !== showing.id) setShowing({ id: opened, turn: showing.turn + 1 });
   }
   return (
-    <Editor key={showing.turn} post={post} onCreated={(id) => setShowing((s) => ({ ...s, id }))} />
+    <Editor key={showing.turn} post={post} extras={extras} onCreated={(id) => setShowing((s) => ({ ...s, id }))} />
   );
 }
 
@@ -59,12 +82,24 @@ const primary =
 const secondary =
   "lift rounded-pill bg-white text-pink-800 border border-pink-100 hover:border-pink-200 px-4 py-1.5 text-sm font-semibold disabled:opacity-60";
 
-function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id: string) => void }) {
+function Editor({ post, extras, onCreated }: { post: PostWithBody | null; extras: boolean; onCreated: (id: string) => void }) {
   const router = useRouter();
   const [saved, setSaved] = useState(() => savedFrom(post));
   const [fields, setFields] = useState(saved.fields);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  // A set time can come while this is open.
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setClock(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+  const here = useHere();
+  const scheduled = isScheduled({ published: saved.published, publishAt: saved.fields.publishAt }, clock);
+  const live = saved.published && !scheduled;
+  const later = !live && !!fields.publishAt && Date.parse(fields.publishAt) > clock;
+  const zone = here ? undefined : DEFAULT_LOCATION.timezone;
   const unsaved = useUnsaved(`mw_post:${saved.id ?? "new"}`, fields, saved.fields);
 
   const set = (change: Partial<Fields>) => {
@@ -72,31 +107,47 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
     if (note && !note.error) setNote(null);
   };
 
-  async function save(published: boolean) {
+  /** `atOnce`: now, whatever time was set. */
+  async function save(published: boolean, atOnce = false) {
     if (busy) return;
-    const sent = fields;
-    setBusy(published === saved.published ? "saving…" : published ? "publishing…" : "taking it offline…");
+    if (published && uploading) {
+      setNote({ text: "a picture or video is still on its way into the text. try again when it’s there.", error: true });
+      return;
+    }
+    // (What was online and comes back to the desk has no set time any more.)
+    const sent = atOnce || (live && !published) ? { ...fields, publishAt: "" } : fields;
+    if (published && !live && sent.publishAt && Date.parse(sent.publishAt) <= Date.now()) {
+      setNote({ text: "that moment is over already. choose a later one, or empty the field to publish now.", error: true });
+      return;
+    }
+    setBusy(published === saved.published && !atOnce ? "saving…" : published ? "publishing…" : live ? "taking it offline…" : "saving…");
     setNote(null);
     try {
-      const r = await savePost({ ...sent, id: saved.id, base: saved.updatedAt, published });
+      const { publishAt, commentsOpen, ...text } = sent;
+      const r = await savePost({ ...text, id: saved.id, base: saved.updatedAt, published, extras: extras ? { publishAt, commentsOpen } : null });
       if (!r.ok) {
         setNote({ text: r.error, error: true });
         return;
       }
       unsaved.forget();
       // A published post keeps its address and day unless they're changed.
-      const now: Fields = { ...sent, date: r.date, slug: published || sent.slug ? r.slug : "" };
+      const waits = isScheduled({ published, publishAt: sent.publishAt });
+      const now: Fields = { ...sent, date: waits && !sent.date ? "" : r.date, slug: published || sent.slug ? r.slug : "" };
       // Typing may have gone on while this was on its way.
       setFields((f) => ({
         ...f,
         date: f.date === sent.date ? now.date : f.date,
         slug: f.slug === sent.slug ? now.slug : f.slug,
+        publishAt: f.publishAt === fields.publishAt ? now.publishAt : f.publishAt,
       }));
-      const wasPublished = saved.published;
       const isNew = !saved.id;
       setSaved({ id: r.id, updatedAt: r.updatedAt, slug: r.slug, published, fields: now });
       setNote({
-        text: published ? (wasPublished ? "saved ✿" : "published ✿") : wasPublished ? "taken offline — it’s a draft again." : "draft saved ✿",
+        text: waits
+          ? `saved ✿ it goes online ${momentLabel(sent.publishAt)}`
+          : published
+            ? live ? "saved ✿" : "published ✿"
+            : live ? "taken offline — it’s a draft again." : "draft saved ✿",
       });
       if (isNew) {
         onCreated(r.id);
@@ -139,11 +190,11 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
     <div className="flex flex-col gap-4 mt-3">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="label text-lavender-600 mr-auto">
-          {saved.id ? (saved.published ? "published post" : "draft") : "new post"} ✦
+          {scheduled ? `goes online ${momentLabel(saved.fields.publishAt, zone)}` : saved.id ? (live ? "published post" : "draft") : "new post"} ✦
         </p>
         {saved.id ? (
           <Link href={`/blog/${saved.slug}`} className={secondary}>
-            {saved.published ? "view the post →" : "see it as a page →"}
+            {live ? "view the post →" : "see it as a page →"}
           </Link>
         ) : null}
       </header>
@@ -152,7 +203,8 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
         <UnsavedNotice
           at={unsaved.found.at}
           onRestore={() => {
-            setFields({ ...saved.fields, ...unsaved.found!.fields });
+            const { fields: kept } = unsaved.found!;
+            setFields({ ...saved.fields, ...kept, body: withoutUploadMarks(kept.body ?? "") });
             unsaved.settle();
           }}
           onDiscard={unsaved.settle}
@@ -174,6 +226,7 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
         value={fields.body}
         onChange={(body) => set({ body })}
         onSave={() => void save(saved.published)}
+        onUploading={setUploading}
         placeholder="write something…"
       />
 
@@ -184,6 +237,30 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
         <Field label="date" hint={fields.date ? undefined : "empty = the day you publish it"}>
           <input type="date" max="9999-12-31" value={fields.date} onChange={(e) => set({ date: e.target.value })} className={input} />
         </Field>
+        {extras ? (
+          <>
+            {live ? null : (
+              <Field label="goes online" hint={here ? `empty = when you publish it. the time where you are now (${placeOfZone()})` : "empty = when you publish it"}>
+                <input
+                  type="datetime-local"
+                  max="2099-12-31T23:59"
+                  value={here && fields.publishAt ? localValue(fields.publishAt) : ""}
+                  onChange={(e) => {
+                    const at = new Date(e.target.value);
+                    set({ publishAt: Number.isNaN(at.getTime()) ? "" : at.toISOString() });
+                  }}
+                  className={input}
+                />
+              </Field>
+            )}
+            <Field label="comments" hint="each one waits until you’ve said yes to it">
+              <span className="flex items-center gap-2 py-2 text-sm text-ink">
+                <input type="checkbox" checked={fields.commentsOpen} onChange={(e) => set({ commentsOpen: e.target.checked })} className="h-4 w-4 accent-pink-400" />
+                visitors can write some
+              </span>
+            </Field>
+          </>
+        ) : null}
         <Field label="summary" hint="shown in lists. empty = the first paragraph" wide>
           <textarea
             rows={2}
@@ -197,7 +274,7 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
         <Field
           label="address"
           hint={
-            saved.published && address !== saved.slug
+            live && address !== saved.slug
               ? "careful: links people already have to the old address stop working"
               : `/blog/${address}`
           }
@@ -215,13 +292,20 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
 
       <div data-bar className="sticky bottom-0 z-20 -mx-2 px-2 py-3 flex flex-wrap items-center gap-2 bg-pink-50/95 backdrop-blur-sm border-t border-pink-100">
         {saved.published ? (
-          <button type="button" onClick={() => void save(true)} disabled={!!busy || !unsaved.dirty} className={primary}>
-            save changes
-          </button>
+          <>
+            <button type="button" onClick={() => void save(true)} disabled={!!busy || !unsaved.dirty} className={primary}>
+              {scheduled && !fields.publishAt ? "publish now ✿" : "save changes"}
+            </button>
+            {scheduled && fields.publishAt ? (
+              <button type="button" onClick={() => void save(true, true)} disabled={!!busy} className={secondary}>
+                publish now
+              </button>
+            ) : null}
+          </>
         ) : (
           <>
             <button type="button" onClick={() => void save(true)} disabled={!!busy} className={primary}>
-              publish ✿
+              {later ? `publish ${momentLabel(fields.publishAt, zone)} ✿` : "publish ✿"}
             </button>
             <button
               type="button"
@@ -240,7 +324,7 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
           <span className="ml-auto flex flex-wrap gap-2">
             {saved.published ? (
               <button type="button" onClick={() => void save(false)} disabled={!!busy} className={secondary}>
-                take offline
+                {live ? "take offline" : "back to a draft"}
               </button>
             ) : null}
             <button type="button" onClick={() => void remove()} disabled={!!busy} className={secondary}>
@@ -252,6 +336,15 @@ function Editor({ post, onCreated }: { post: PostWithBody | null; onCreated: (id
     </div>
   );
 }
+
+/** What a date-and-time field wants: the time here, without saying where. */
+function localValue(iso: string): string {
+  const at = new Date(iso);
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** "America/Los_Angeles" → "los angeles" */
+const placeOfZone = () => (Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop() ?? "").replaceAll("_", " ").toLowerCase();
 
 function Field({
   label,

@@ -15,7 +15,8 @@ const slide = (name, value) =>
   `(()=>{const e=document.querySelector('[aria-label="${name}"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'${value}');e.dispatchEvent(new Event('input',{bubbles:true}));return e.value})()`;
 
 export default async function ({ site, tab, check, db, backend, shot }) {
-  const videos = async () => (await db.query("select * from photos where video_url is not null order by created_at")).rows;
+  // (“Kites” belongs to post-extras.mjs, which may run at the same time.)
+  const videos = async () => (await db.query("select * from photos where video_url is not null and caption is distinct from 'Kites' order by created_at")).rows;
   const fileOf = (url) => backend.files.get(url?.split("/object/public/")[1]);
 
   const p = await tab({ as: "admin", height: 1100 });

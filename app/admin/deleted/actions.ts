@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { picturesIn } from "@/lib/blog";
+import { filmsIn, picturesIn } from "@/lib/blog";
 import type { DeletedKind } from "@/lib/deleted";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chunks } from "@/lib/supabase/chunks";
 import {
   destroyDeletedPictures,
   filesStillInUse,
+  removeUnusedFilms,
   removeUploadedFile,
   restorePictures,
 } from "@/lib/supabase/pictures";
@@ -102,6 +103,7 @@ async function destroyDeletedPosts(admin: Admin, ids: string[]): Promise<Result>
   }
   // Only pictures that were uploaded for a post; the library is its own thing.
   for (const url of urls) if (!keep.has(url) && /\/photos\/blog\//.test(url)) await removeUploadedFile(admin, url);
+  await removeUnusedFilms(admin, posts.flatMap((p) => filmsIn((p.body as string) ?? "")));
   return { ok: true };
 }
 

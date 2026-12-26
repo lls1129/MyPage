@@ -45,6 +45,8 @@ const SECONDARY =
 
 /** What only the admin can do. */
 const FOR_YOU: { icon: IconName; title: string; text: string; go: string; href: string }[] = [
+  { icon: "calendar", title: "posts that wait", text: "set a day and a time, and a post goes online by itself. “video” above the text puts one into it.", go: "write a post", href: "/admin/blog/edit" },
+  { icon: "heart", title: "comments", text: "nobody sees one before you say yes. a dot at “admin” tells you when something waits.", go: "read them", href: "/admin/comments" },
   { icon: "film", title: "videos", text: "choose one where you upload photos, up to five minutes. cut it, and pick the picture shown in the album. where it was filmed is left out.", go: "upload one", href: "/admin/photos/upload" },
   { icon: "place", title: "photos on the globe", text: "select photos, press “globe…” and type a place. a pin can be moved later, and a deleted one brought back.", go: "to the photos", href: "/photos" },
   { icon: "album", title: "albums in your order", text: "press “arrange” above the albums and drag them, with a mouse, a finger or the arrow keys.", go: "arrange them", href: "/photos" },
@@ -76,6 +78,7 @@ export default async function WhatsNewPage() {
   const film = visible.find((p) => p.video_url);
 
   const jumps: [string, string][] = [
+    ["#blog", "blog"],
     ["#games", "games"],
     ["#sky", "earth + sky"],
     ["#styles", "styles"],
@@ -116,6 +119,25 @@ export default async function WhatsNewPage() {
             <TabToggle visible={settings.whatsNew} />
           </aside>
         ) : null}
+
+        {/* ---- blog ------------------------------------------------------- */}
+        <section id="blog" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">more to do on the blog</h2>
+            <p className="label text-lavender-600 mt-0.5">at the end of every post</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              leave a heart with one tap, or write a few words: a name is enough, nothing to sign up for. comments show up
+              once they’ve been read here. and posts can have videos in them now.
+            </p>
+          </div>
+          {latest ? (
+            <div>
+              <Link href={`/blog/${latest.slug}#comments`} className={SECONDARY}>
+                <Icon name="heart" className="text-pink-400" /> say hello under the latest post
+              </Link>
+            </div>
+          ) : null}
+        </section>
 
         {/* ---- games ------------------------------------------------------ */}
         <section id="games" className="scroll-mt-6 flex flex-col gap-3">

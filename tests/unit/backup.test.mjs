@@ -124,3 +124,8 @@ test("the note at the front counts and names what is missing", () => {
   assert.equal(sizeLabel(37 * 1024 * 1024), "37 MB");
   assert.equal(sizeLabel(3.2 * 1024 ** 3), "3.2 GB");
 });
+
+test("a video in a post is kept together with its still", () => {
+  const post = { slug: "sea", body: `![](${SITE}/photos/blog/a.jpg#1x1) ![waves](${SITE}/videos/blog/7.mp4#320x180x3)`, created_at: "2026-12-25" };
+  assert.deepEqual(names({ blog_posts: [post] }), ["blog/sea - video 1", "blog/sea - video 1 - still", "blog/sea - picture 1"]);
+});

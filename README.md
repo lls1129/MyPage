@@ -146,6 +146,22 @@ Conventions worth keeping:
   lets no HTML through. Pictures in it are files of their own (folders
   `blog/` and `bio/`), copied when they come from “my photos”: photo and
   post can each be changed or deleted without the other noticing.
+  A **video** is written like a picture whose address ends in `.mp4`, with
+  its length as a third number (`#1280x720x34`). Its still is found by name
+  (`stillOf` in `lib/blog.ts`): `videos/blog/X.mp4` → `photos/blog/X.jpg`.
+  One from “my photos” isn't copied, only its still is; the film stays as
+  long as the album or a post needs it (`removeUnusedFilms`).
+- **A post with a set time** (`publish_at`) is a published one that the
+  database keeps from visitors until then (the rule on `blog_posts`, 0037),
+  so nothing has to run at that moment. It works everywhere because no page
+  is stored ready-made; whoever adds caching has to think of it.
+- **Comments and hearts** (`app/blog/actions.ts`) are the only things
+  visitors can write. Both go through server actions, never straight to the
+  database, and each has its limits per connection there. A comment is
+  plain text and waits for the admin's yes (`/admin/comments`). Of who
+  wrote it, only the name they typed and a scrambled sign for the
+  connection are kept, which changes every day (`lib/reader.ts`); visitors
+  can't read the sign, the hearts table or waiting comments.
 - **Pins** on the globe hold photos and astrophotos alike (`photo_ids`;
   read them with `picturesOn` in `lib/supabase/pins.ts`). Their pictures
   can be chosen on the globe, or the other way round: select pictures,

@@ -19,7 +19,10 @@ function pickable(row: FinishedRow & { id: string }, name: string | null, ...abo
 function everyPickable(photos: Photo[], astrophotos: Astrophoto[], albums: Album[]): Pickable[] {
   const album = new Map(albums.map((a) => [a.id, a.name]));
   return [
-    ...photos.map((p) => pickable(p, p.caption, album.get(p.album_id ?? ""), ...p.tags)),
+    ...photos.map((p) => ({
+      ...pickable(p, p.caption, album.get(p.album_id ?? ""), ...p.tags),
+      ...(p.video_url ? { film: { url: p.video_url, seconds: p.video_seconds ?? null, still: p.image_url, width: p.width ?? 1280, height: p.height ?? 720 } } : {}),
+    })),
     ...astrophotos.map((a) => pickable(a, a.object_name, album.get(a.album_id ?? ""), a.caption, "astrophoto")),
   ];
 }

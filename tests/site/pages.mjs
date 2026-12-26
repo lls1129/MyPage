@@ -11,7 +11,7 @@ export const PAGES = [
 ];
 
 const FOR_THE_ADMIN = [
-  "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/bio",
+  "/admin", "/admin/photos/upload", "/admin/astrophotos/upload", "/admin/blog", "/admin/blog/edit", "/admin/comments", "/admin/bio",
   "/admin/deleted", "/admin/backup", "/photos", "/photos/album/cats", "/astronomy", "/meals", "/pets", "/explore", "/games", "/games/pairs",
 ];
 

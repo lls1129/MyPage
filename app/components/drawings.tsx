@@ -385,6 +385,26 @@ export const HeartKey = () => (
   </Art>
 );
 
+/** Two letters, one of them open, with a heart. */
+export const Letters = () => (
+  <Art>
+    <ellipse cx="100" cy="136" rx="70" ry="5" fill={pink(100)} />
+    <g transform="rotate(-8 74 84)">
+      <rect x="26" y="52" width="96" height="66" rx="8" fill={lavender(100)} stroke={lavender(400)} />
+      <path d="M29 56l41 32a7 7 0 0 0 8 0l41-32" stroke={lavender(400)} />
+    </g>
+    <g transform="rotate(7 130 88)">
+      <path d="M82 66l48-32 48 32v58a7 7 0 0 1-7 7H89a7 7 0 0 1-7-7Z" fill={pink(100)} stroke={pink(400)} />
+      <path d="M93 42h74v56l-37 20-37-20Z" fill={PAPER} stroke={pink(200)} />
+      <path d={HEART} transform="translate(130 64)" fill={pink(400)} />
+      <path d="M106 86h48" stroke={pink(200)} />
+      <path d="M82 68l44 34a7 7 0 0 0 8 0l44-34v56a7 7 0 0 1-7 7H89a7 7 0 0 1-7-7Z" fill={pink(50)} stroke={pink(400)} />
+    </g>
+    <Spark x={48} y={32} r={8} />
+    <Spark x={184} y={28} r={5} fill={lavender(400)} />
+  </Art>
+);
+
 /** Something to play with: a little console with a cat in it. */
 export const Playroom = () => (
   <Art>

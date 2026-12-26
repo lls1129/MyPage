@@ -204,6 +204,7 @@ export async function convertVideo(file: File, clip: Clip, onProgress: (share: n
         throw new VideoProblem("this video can’t be converted in this browser. try Chrome or Safari.");
       }
       conversion.onProgress = (share) => onProgress(Math.min(1, share));
+      signal?.throwIfAborted(); // (stopped while it was getting ready)
       const stop = () => void conversion.cancel();
       signal?.addEventListener("abort", stop, { once: true });
       try {

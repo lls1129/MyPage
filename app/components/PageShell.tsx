@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
 import { BackToTop } from "./ui/BackToTop";
 import { CommandPalette } from "./ui/CommandPalette";
 import { DeletedNotice } from "./DeletedNotice";
+import { WaitingDot } from "./WaitingDot";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { getShellSettings } from "@/lib/supabase/settings";
 
@@ -30,7 +32,13 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 
 async function Nav() {
   const [admin, { whatsNew }] = await Promise.all([getCurrentAdmin(), getShellSettings()]);
-  return <TopNav admin={admin} showNew={whatsNew} />;
+  // (The dot comes when it's known; the page doesn't wait for it.)
+  const dot = admin ? (
+    <Suspense fallback={null}>
+      <WaitingDot />
+    </Suspense>
+  ) : null;
+  return <TopNav admin={admin} showNew={whatsNew} dot={dot} />;
 }
 
 async function Extras() {

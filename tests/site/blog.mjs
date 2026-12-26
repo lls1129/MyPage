@@ -254,7 +254,7 @@ async function fromTheSite({ site, check, tab, db, backend, shot }) {
   check("and albums", await p.until(`${names}.join()==='Cat in the sun'`), await p.evaluate(names));
   await p.click(`${BOX}.querySelector('[data-pick]')`);
   await shot(p, "my-photos");
-  await p.click(byText("add 2 photos"));
+  await p.click(byText("add 2"));
   const text = `${TEXT}.value`;
   check("they come into the text with their captions, in the order they were chosen", await p.until(`/^Look:\\n\\n!\\[Pier at dawn\\]\\(\\S+\\/photos\\/blog\\/\\S+\\.png#480x640\\)\\n\\n!\\[Cat in the sun\\]\\(\\S+\\/photos\\/blog\\/\\S+\\.png#480x640\\)/.test(${text})`), await p.evaluate(text));
   const copies = [...(await p.evaluate(text)).matchAll(/\/photos\/(blog\/\S+?)#/g)].map((m) => backend.files.get(`photos/${m[1]}`)?.body);

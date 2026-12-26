@@ -3,10 +3,12 @@ import { PageShell } from "../components/PageShell";
 import { requireAdminPage } from "@/lib/auth";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { signOut } from "./actions";
+import { howMany } from "@/lib/comments";
+import { countWaiting } from "@/lib/supabase/comments";
 import { BackupAge } from "./backup/BackupAge";
 import { getLastBackup, getShellSettings } from "@/lib/supabase/settings";
 import { TabToggle } from "../whats-new/TabToggle";
-import { Cat, HeartJar, Notebook, Prints, SleepingCat, Telescope } from "../components/drawings";
+import { Cat, HeartJar, Letters, Notebook, Prints, SleepingCat, Telescope } from "../components/drawings";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +28,14 @@ const TOOLS = [
   {
     href: "/admin/blog",
     label: "write",
-    desc: "blog posts and drafts. publish one when it’s ready.",
+    desc: "blog posts and drafts. publish one when it’s ready, or at a time you set.",
     drawing: <Notebook />,
+  },
+  {
+    href: "/admin/comments",
+    label: "comments",
+    desc: "what people wrote under your posts. nobody sees it before you say yes.",
+    drawing: <Letters />,
   },
   {
     href: "/admin/bio",
@@ -51,7 +59,7 @@ const TOOLS = [
 
 export default async function AdminHome() {
   await requireAdminPage();
-  const [user, settings, lastBackup] = await Promise.all([getCurrentAdmin(), getShellSettings(), getLastBackup()]);
+  const [user, settings, lastBackup, waiting] = await Promise.all([getCurrentAdmin(), getShellSettings(), getLastBackup(), countWaiting()]);
 
   return (
     <PageShell>
@@ -82,6 +90,9 @@ export default async function AdminHome() {
                     <p className="text-xs text-ink/75 mt-1 leading-relaxed">
                       {tool.desc}
                     </p>
+                    {tool.href === "/admin/comments" && waiting ? (
+                      <p className="mt-1.5 text-xs font-semibold text-amber-900">{howMany(waiting, "comment")} waiting for you</p>
+                    ) : null}
                     {tool.href === "/admin/backup" ? (
                       <div className="mt-1.5">
                         <BackupAge last={lastBackup} />

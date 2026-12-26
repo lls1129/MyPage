@@ -25,6 +25,12 @@ export type PostInput = {
   /** YYYY-MM-DD; empty = the day it's published. */
   date: string;
   published: boolean;
+  /** What the database knows since migration 0037; null before that. */
+  extras: {
+    /** The moment it goes online by itself; empty = when it's published. */
+    publishAt: string;
+    commentsOpen: boolean;
+  } | null;
 };
 
 export type SavedPost = { ok: true; id: string; slug: string; date: string; updatedAt: string };
@@ -32,8 +38,9 @@ type Failed = { ok: false; error: string };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-function today(): string {
-  const { y, m, d } = dayInZone(new Date(), DEFAULT_LOCATION.timezone);
+/** The day it is there and then, where this site is at home. */
+function dayOf(moment: Date): string {
+  const { y, m, d } = dayInZone(moment, DEFAULT_LOCATION.timezone);
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
@@ -51,10 +58,15 @@ export async function savePost(input: PostInput): Promise<SavedPost | Failed> {
   if (published && !body.trim()) return { ok: false, error: "there’s nothing written yet." };
   if (typedDate && !storedDateFromInput(typedDate)) return { ok: false, error: "that date doesn’t exist." };
 
+  const wantedAt = str(input.extras?.publishAt);
+  const at = wantedAt ? new Date(wantedAt) : null;
+  if (at && !(at.getTime() < Date.UTC(2100, 0))) return { ok: false, error: "that moment doesn’t exist." };
+
   const admin = createAdminClient();
-  const date = typedDate || (published ? today() : "");
+  // (Without a day of its own it carries the one on which it goes online.)
+  const date = typedDate || (published ? dayOf(at ?? new Date()) : "");
   const typedSlug = slugify(str(input.slug));
-  const wanted = typedSlug || slugForTitle(title, date || today());
+  const wanted = typedSlug || slugForTitle(title, date || dayOf(new Date()));
   const slug = await freeSlug(admin, wanted, id);
   if (typedSlug && slug !== typedSlug) {
     return { ok: false, error: `another post already has the address /blog/${typedSlug}.` };
@@ -70,6 +82,7 @@ export async function savePost(input: PostInput): Promise<SavedPost | Failed> {
     posted_on: date || null,
     published,
     updated_at: new Date().toISOString(),
+    ...(input.extras ? { publish_at: at?.toISOString() ?? null, comments_open: input.extras.commentsOpen !== false } : {}),
   };
   const table = admin.from("blog_posts");
   // An update only goes through on top of the version it was written on, so

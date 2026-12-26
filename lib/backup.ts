@@ -3,7 +3,7 @@
 // (app/admin/backup/BackupButton.tsx).
 
 import { BIO_KEY, readBio } from "./bio";
-import { picturesIn } from "./blog";
+import { filmsIn, picturesIn, stillOf } from "./blog";
 import { dateInputValue } from "./photo-date";
 
 /** Every table and the column that identifies its rows. A test fails when
@@ -12,6 +12,8 @@ export const BACKUP_TABLES = {
   albums: "id",
   app_settings: "key",
   astrophotos: "id",
+  blog_comments: "id",
+  blog_likes: "id",
   blog_posts: "id",
   edit_versions: "id",
   external_meal_snapshots: "meal_id",
@@ -100,7 +102,9 @@ export function filesIn(data: BackupData): BackupFile[] {
     }
   }
   for (const post of data.blog_posts ?? []) {
-    picturesIn(text(post.body)).forEach((url, i) => add(["blog"], `${text(post.slug)} - picture ${i + 1}`, [[url, ""]], post.created_at));
+    const slug = text(post.slug);
+    filmsIn(text(post.body)).forEach((url, i) => add(["blog"], `${slug} - video ${i + 1}`, [[url, ""], [stillOf(url), " - still"]], post.created_at));
+    picturesIn(text(post.body)).forEach((url, i) => add(["blog"], `${slug} - picture ${i + 1}`, [[url, ""]], post.created_at));
   }
   const bio = (data.app_settings ?? []).find((s) => s.key === BIO_KEY);
   if (bio) {
@@ -190,7 +194,7 @@ data                  everything else: captions, dates, tags, albums, pins,
                       meals, edits and settings, one file per kind
 data/files.json       which picture has which address on the site
 
-${live("photos", "photo")}, ${live("astrophotos", "astrophoto")}, ${live("albums", "album")}, ${live("blog_posts", "post")}, ${live("pins", "pin")}, ${live("pets", "pet")}, ${live("meals", "meal")},
+${live("photos", "photo")}, ${live("astrophotos", "astrophoto")}, ${live("albums", "album")}, ${live("blog_posts", "post")}, ${live("blog_comments", "comment")}, ${live("pins", "pin")}, ${live("pets", "pet")}, ${live("meals", "meal")},
 ${many(deleted, "deleted thing")}. ${many(pictures, "picture file")}.
 
 Hidden and deleted things are in it too, so keep this file to yourself.

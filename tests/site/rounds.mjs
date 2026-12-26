@@ -17,7 +17,7 @@ const LIMITS = {
   [`/pets/${ids.pets.miso}`]: 1,
   "/bio": 1,
   "/blog": 1,
-  "/blog/staying-soft": 1,
+  "/blog/staying-soft": 2, // (the comments come after the post)
   "/divination": 1,
   "/games": 1,
   "/games/pairs": 1,

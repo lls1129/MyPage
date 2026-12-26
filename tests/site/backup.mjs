@@ -41,6 +41,9 @@ export default async function ({ site, check, tab, db, backend, headers, shot })
   // Something in every table, more than fits in one answer from the server,
   // one deleted photo, and one whose file is gone.
   await db.query("insert into meal_status (meal_id) values ('52772') on conflict do nothing");
+  const { id: post } = (await db.query("insert into blog_posts (slug, title, body, posted_on, published) values ('backup-comments', 'With comments', 'x', '2026-02-02', true) returning id")).rows[0];
+  await db.query("insert into blog_comments (post_id, name, body, shown) values ($1, 'Ann', 'shown', true), ($1, 'Bo', 'waiting', false)", [post]);
+  await db.query("insert into blog_likes (post_id, reader) values ($1, 'one'), ($1, 'two')", [post]);
   await db.query("insert into external_meal_snapshots (meal_id, name) values ('52772', 'Teriyaki') on conflict do nothing");
   await db.query(
     `insert into edit_versions (target_kind, target_id, edits, edits_key)

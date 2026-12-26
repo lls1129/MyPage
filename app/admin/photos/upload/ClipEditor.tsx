@@ -8,7 +8,7 @@ const FRAMES = 9;
 
 /** The part of a video to keep, and the moment that stands for it among the
  *  photos: a strip of pictures from it with two ends to drag. */
-export function ClipEditor({ file, clip, onChange, disabled }: { file: File; clip?: Clip; onChange: (clip: Clip, info: VideoInfo) => void; disabled: boolean }) {
+export function ClipEditor({ file, clip, onChange, disabled = false, still: words = "the picture in the album" }: { file: File; clip?: Clip; onChange: (clip: Clip, info: VideoInfo) => void; disabled?: boolean; still?: string }) {
   const [src, setSrc] = useState("");
   const [info, setInfo] = useState<VideoInfo | null>(null);
   const [problem, setProblem] = useState("");
@@ -113,7 +113,7 @@ export function ClipEditor({ file, clip, onChange, disabled }: { file: File; cli
       ) : null}
       <label className="flex flex-col gap-1 text-xs text-ink/80">
         <span>
-          the picture in the album: <strong>{clipTime(still)}</strong>
+          {words}: <strong>{clipTime(still)}</strong>
         </span>
         <input {...slider} min={start} max={end} value={still} onChange={(e) => change({ still: Number(e.target.value) }, Number(e.target.value))} />
       </label>
