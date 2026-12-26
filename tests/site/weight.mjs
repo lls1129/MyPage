@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 const LIMITS = {
   "/": [180, 27],
   "/photos": [195, 27],
-  "/camera": [180, 27],
+  "/camera": [175, 27],
   "/astronomy": [216, 27],
   "/explore": [445, 27],
   "/blog": [170, 27],

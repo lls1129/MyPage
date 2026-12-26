@@ -66,7 +66,7 @@ async function selfie({ site, check, tab, shot }) {
   check("without a camera it offers a photo", await p.until(`(${alert}).includes('no camera')`), await p.evaluate(alert));
   await p.evaluate("(__cam.fail=null,0)");
   await p.click(byText("open the camera"));
-  check("the camera opens", await p.until(`${stage("live")}&&${SCREEN}.width>300`));
+  check("the camera opens", await p.until(`${stage("live")}&&${SCREEN}.width>300&&!!${choice("kitten")}`));
   check("it looks at whoever holds the phone first", (await p.evaluate("__cam.asked.at(-1)")) === "user");
   // The face is on the left of the painting. In a mirror it's on the right.
   const mirrored = await wait(p, async () => [await color(p, 0.1, 0.3, 0.3, 0.25), await color(p, 0.6, 0.3, 0.3, 0.25)], ([l, r]) => sum(r) > 40);
@@ -166,7 +166,7 @@ async function photo({ site, check, tab, shot }) {
   await p.attach(input, [path.join(files, "words.jpg")]);
   check("a broken file is said to be one", await p.until(`(${alert}).includes('couldn’t be opened')`), await p.evaluate(alert));
   await p.attach(input, [PEARL]);
-  check("a photo can be used", await p.until(`${stage("photo")}&&${SCREEN}.width>300`));
+  check("a photo can be used", await p.until(`${stage("photo")}&&${SCREEN}.width>300&&!!${choice("kitten")}`));
   check("laptop: picture and choices fit side by side", await p.evaluate(`document.documentElement.scrollWidth<=innerWidth&&${SCREEN}.getBoundingClientRect().right<document.querySelector('#camera-choices').getBoundingClientRect().left`));
   const natural = await p.evaluate(`[${SCREEN}.width,${SCREEN}.height]`);
 

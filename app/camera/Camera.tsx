@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
@@ -8,7 +9,11 @@ import type { Engine } from "@/lib/camera/engine";
 import { leave } from "@/lib/camera/handoff";
 import { BEHINDS, FRAMES, LOOKS, needsFace, NOTHING, TOUCHES, WEARS, type Choices } from "@/lib/camera/looks";
 import { isHeicFile, isImageFile, isTiffFile, toWebSafeImage } from "@/lib/upload-utils";
-import { Panel, type Part } from "./Panel";
+import type { Part } from "./Panel";
+
+// (Comes along with the camera, not with the page.)
+const choicesPanel = () => import("./Panel").then((m) => m.Panel);
+const Panel = dynamic(choicesPanel, { ssr: false });
 
 type Stage = "closed" | "opening" | "live" | "photo";
 type Taken = { url: string; file: File };
@@ -75,7 +80,7 @@ export function Camera({ canKeep, drawing }: { canKeep: boolean; drawing: React.
   /** The part that draws is only fetched when somebody wants a picture. */
   const ready = useCallback(async () => {
     if (engine.current && !engine.current.lost) return engine.current;
-    const { Engine } = await import("@/lib/camera/engine");
+    const [{ Engine }] = await Promise.all([import("@/lib/camera/engine"), choicesPanel()]);
     engine.current ??= Engine.make(screen.current!);
     if (engine.current?.lost) engine.current = Engine.make(screen.current!);
     if (!engine.current) throw new Error("no graphics");
