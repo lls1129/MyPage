@@ -102,6 +102,8 @@ export class Engine {
     }
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
     ctx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? w : 0, 0);
+    // (Skipping most of the pixels would leave gaps in thin edges.)
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(this.source!.image, 0, 0, w, h);
     return c;
   }

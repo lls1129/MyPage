@@ -8,15 +8,16 @@ export function findSky(rgba: Uint8ClampedArray, w: number, h: number): Uint8Arr
   const at = (i: number, k: number) => rgba[i * 4 + k];
   const light = (i: number) => at(i, 0) * 0.2126 + at(i, 1) * 0.7152 + at(i, 2) * 0.0722;
   // Skies are light or clearly blue. Warm colors are only one when they are as
-  // light as a sunset, and no redder than the top of the picture is.
+  // light as a sunset, and no redder than the top of the picture is. Below a
+  // blue sky, whatever is a little creamy is a wall and not a cloud.
   let red = 0;
   for (let x = 0; x < w; x++) red += (at(x, 0) - at(x, 2)) / w;
   const blue = (i: number) => at(i, 2) - at(i, 0) > 24 && at(i, 2) - at(i, 1) > 6;
   const warm = (i: number, usual: number, more: number) => (light(i) > 150 ? Math.max(usual, red + more) : usual);
-  const could = (i: number) => (light(i) > 84 || (blue(i) && light(i) > 26)) && at(i, 0) - at(i, 2) < warm(i, 12, 26) && at(i, 1) - at(i, 2) < warm(i, 14, 22);
-  // From the blue to a cloud is a larger step than within either.
-  const cool = (i: number) => light(i) > 110 && at(i, 2) >= at(i, 0) - 2;
-  const near = (a: number, b: number) => Math.max(Math.abs(at(a, 0) - at(b, 0)), Math.abs(at(a, 1) - at(b, 1)), Math.abs(at(a, 2) - at(b, 2))) < (cool(a) && cool(b) ? 34 : 15);
+  const could = (i: number) => (light(i) > 84 || (blue(i) && light(i) > 26)) && at(i, 0) - at(i, 2) < warm(i, red < -15 ? 4 : 12, 26) && at(i, 1) - at(i, 2) < warm(i, 14, 22);
+  // From the blue to a white cloud it's a larger step than within either.
+  const cloud = (i: number) => light(i) > 165 && at(i, 2) >= at(i, 0) - 2;
+  const near = (a: number, b: number) => Math.max(Math.abs(at(a, 0) - at(b, 0)), Math.abs(at(a, 1) - at(b, 1)), Math.abs(at(a, 2) - at(b, 2))) < ((blue(a) && cloud(b)) || (blue(b) && cloud(a)) ? 60 : 15);
   const todo: number[] = [];
   const add = (i: number) => {
     sky[i] = 255;

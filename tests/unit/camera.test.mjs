@@ -31,6 +31,15 @@ test("a wall isn't a sky, nor is a light spot at the top", () => {
   rows[0] = "gggggbgggggg";
   assert.ok(!picture(rows).join("").includes("#"));
 });
+test("pale marble below a blue sky isn't a cloud, however soft its edge is", () => {
+  // Row by row a little creamier, so that no single step is large.
+  const [w, h] = [20, 40];
+  const px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set(y < 9 ? [110, 160, 215, 255] : y < 10 ? [168, 195, 220, 255] : [215, 220 - Math.min(10, y - 10), 225 - Math.min(30, (y - 10) * 2), 255], (y * w + x) * 4);
+  const sky = findSky(px, w, h);
+  assert.equal(sky[12 * w + 5], 255, "the cloud");
+  assert.equal(sky[30 * w + 5], 0, "the wall");
+});
 test("what's below something isn't reached from above", () => {
   // Blue water under a wall.
   assert.deepEqual(picture(["bbbbbb", "ssssss", "bbbbbb"]), ["######", "......", "......"]);
