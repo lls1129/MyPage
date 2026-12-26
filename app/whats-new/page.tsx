@@ -27,6 +27,7 @@ import { listPosts } from "@/lib/supabase/posts";
 import { EditorSandbox, PhotoDemo, PlayMusic, QuickJump } from "./Demos";
 import { TabToggle } from "./TabToggle";
 import { PageHeader } from "../components/PageHeader";
+import { PetDoor } from "../pets/PetDoor";
 import { GameRow } from "../games/GamePage";
 import { GAMES } from "@/lib/games/list";
 import { CrystalBall, Sprout } from "../components/drawings";
@@ -82,6 +83,7 @@ export default async function WhatsNewPage() {
 
   const jumps: [string, string][] = [
     ...(settings.music.shown || isAdmin ? [["#music", "music"] as [string, string]] : []),
+    ["#pet", "a pet"],
     ["#games", "games"],
     ["#blog", "blog"],
     ["#sky", "earth + sky"],
@@ -140,6 +142,19 @@ export default async function WhatsNewPage() {
             </div>
           </section>
         ) : null}
+
+        {/* ---- a virtual pet ----------------------------------------------- */}
+        <section id="pet" className="scroll-mt-6 flex flex-col gap-3">
+          <div>
+            <h2 className="font-script text-pink-800 text-[26px] leading-tight">a pet for everyone</h2>
+            <p className="label text-lavender-600 mt-0.5">pets · a virtual one</p>
+            <p className="text-sm text-ink/80 mt-2 max-w-prose">
+              a cat, a bunny, a puppy, a bear or a fox. it likes to be fed, washed, stroked and dressed up, and it finds little
+              things on its walks. each visitor has their own, and it’s fine when you’re gone for a while.
+            </p>
+          </div>
+          <PetDoor />
+        </section>
 
         {/* ---- games ------------------------------------------------------ */}
         <section id="games" className="scroll-mt-6 flex flex-col gap-3">

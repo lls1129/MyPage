@@ -5,7 +5,7 @@ import { COLUMNS, pace, ROWS, startCat, step, turn, type Cat } from "@/lib/games
 import type { Way } from "@/lib/games/moons";
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
-import { Choice, Count, Ending, Frame, LOUD, QUIET, Told, useAway, useCalm, useKeys, useReady, wayOf } from "../Frame";
+import { allSpots, Choice, Count, Ending, Frame, LOUD, QUIET, Told, useAway, useCalm, useKeys, useReady, wayOf } from "../Frame";
 import { CELL, paint, type Puff } from "./paint";
 
 type Stage = "before" | "playing" | "paused" | "over";
@@ -150,12 +150,16 @@ export function LongCat() {
         }}
         onPointerMove={(e) => {
           // One long stroke can have many turns in it.
-          const f = finger.current;
-          if (f?.id !== e.pointerId) return;
-          const [dx, dy] = [e.clientX - f.x, e.clientY - f.y];
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-          finger.current = { x: e.clientX, y: e.clientY, id: f.id };
-          go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
+          for (const at of allSpots(e)) {
+            const f = finger.current;
+            if (f?.id !== e.pointerId) return;
+            const [dx, dy] = [at.clientX - f.x, at.clientY - f.y];
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) continue;
+            finger.current = { x: at.clientX, y: at.clientY, id: f.id };
+            go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
+            // (Only one of them may start the game.)
+            if (stage === "before") return;
+          }
         }}
         onPointerUp={() => (finger.current = null)}
         onPointerCancel={() => (finger.current = null)}

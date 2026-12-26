@@ -4,6 +4,7 @@ import { listPets, listAllPetsAsAdmin } from "@/lib/supabase/pets";
 import { countDeleted } from "@/lib/supabase/deleted";
 import { getCurrentAdmin } from "@/lib/supabase/server";
 import { PetsGrid } from "./PetsGrid";
+import { PetDoor } from "./PetDoor";
 import { PageHeader } from "../components/PageHeader";
 import { Cat, SleepingCat } from "../components/drawings";
 
@@ -44,6 +45,7 @@ export default async function PetsPage() {
       ) : (
         <PetsGrid pets={pets} isAdmin={isAdmin} deletedCount={deletedCount} nobody={<SleepingCat />} />
       )}
+      <PetDoor className="mt-8" />
     </PageShell>
   );
 }

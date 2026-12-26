@@ -1,7 +1,7 @@
 # my world ✿
 
 A personal website: photos, astronomy, an Earth + Moon explorer, a blog,
-a meal picker, pets, a divination corner and twelve small games. Pastel and soft on the
+a meal picker, pets (and a virtual one), a divination corner and twelve small games. Pastel and soft on the
 outside; Next.js + Supabase on the inside. The design language (palette,
 type, motifs) lives in `../design-brief.md`.
 
@@ -76,6 +76,7 @@ lib/
   supabase/<thing>.ts       typed reads (public + admin variants)
   astronomy/, meals/, …     domain logic, no React
   games/                    the rules of the games, and best results
+  pet/                      the rules of the virtual pet, and where it's kept
   music.ts, song-file.ts    what the player plays; making songs ready for it
   upload-utils.ts           EXIF, HEIC/TIFF → JPEG, place tags
   image-url.ts              resized image URLs (see below)
@@ -127,6 +128,13 @@ Conventions worth keeping:
   `.game-board` makes it as big as fits without scrolling, on any screen.
   `useKeys` and `useSwipes` are for keys and fingers. What somebody reaches
   stays in their own browser (`keepBest`); nothing is sent anywhere.
+- **The virtual pet** (`/pets/yours`): each visitor has their own, kept in
+  their browser (`mw_pet`), so there is no table for it. The rules are in
+  `lib/pet/pet.ts` (without React, tested), what can be eaten, worn and found
+  in `lib/pet/things.ts`. A new thing needs a line there and a drawing in
+  `app/pets/yours/things-drawn.tsx` or `room.tsx`. `readPet` puts right
+  whatever was kept or comes in a link; the link carries the pet after the
+  "#", which no server gets to see.
 - **Music**: the button in the lower left corner (`app/components/music`)
   sits in the root layout, so a song plays on while somebody goes from page
   to page. Nothing ever starts by itself, and the player is only fetched

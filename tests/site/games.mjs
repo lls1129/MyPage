@@ -18,17 +18,8 @@ export default async function (ctx) {
 }
 
 /** From a point to another one: a swipe on a phone, a drag with a mouse. */
-async function drag(p, from, to, phone) {
-  const steps = [0.3, 0.6, 1].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }));
-  if (phone) {
-    await p.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-    for (const s of steps) await p.cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [s] });
-    await p.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } else {
-    await p.mouse("mousePressed", from.x, from.y);
-    for (const s of steps) await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...s, button: "left", buttons: 1 });
-    await p.mouse("mouseReleased", to.x, to.y);
-  }
+async function drag(p, from, to) {
+  await p.stroke([from, ...[0.3, 0.6, 1].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }))]);
 }
 
 async function overview({ site, check, tab, shot }) {
@@ -185,7 +176,7 @@ async function moons({ site, check, tab, shot }) {
   };
   check("a game goes on where it was left", await place([[4, 4, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0], [2, 0, 0, 2]], 40));
   const at = await p.box(board);
-  await drag(p, at, { x: at.x - 90, y: at.y + 10 }, true);
+  await drag(p, at, { x: at.x - 90, y: at.y + 10 });
   check("a swipe pushes them together", await p.until(`(a=>a[0]===5&&a[1]===1&&a[12]===3&&a.filter(Boolean).length===4)(${cells}.split(',').map(Number))`), await p.evaluate(cells));
   check("which gives points", (await p.evaluate(count("points"))) === String(40 + 32 + 8));
   check("the first full moon is celebrated", await p.until(`${board}.innerText.includes('full moon')`));
@@ -260,7 +251,7 @@ async function sweets({ site, check, tab, shot }) {
   await p.until(quiet);
   await sleep(400);
   const middle = (place) => p.evaluate(`(r=>({x:r.x+r.width/2,y:r.y+r.height/2}))(${board}.querySelector('[data-place="${place}"]').getBoundingClientRect())`);
-  const swap = async (from, to) => drag(p, await middle(from), await middle(to), true);
+  const swap = async (from, to) => drag(p, await middle(from), await middle(to));
 
   const first = await p.evaluate(PLATE);
   await swap(...swapOf(first, true));

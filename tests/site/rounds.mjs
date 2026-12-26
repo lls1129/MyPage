@@ -14,6 +14,7 @@ const LIMITS = {
   "/explore": 2, // the pins, then their photos
   "/meals": 1,
   "/pets": 1,
+  "/pets/yours": 1,
   [`/pets/${ids.pets.miso}`]: 1,
   "/bio": 1,
   "/blog": 1,

@@ -161,7 +161,8 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
   }
   // Notices when a press lands on something else than `click` below wanted.
   await cdp("Page.addScriptToEvaluateOnNewDocument", {
-    source: `for (const press of ["mousedown", "mouseup", "touchstart"]) addEventListener(press, ({ target }) => {
+    source: `addEventListener("pointerdown", () => { window.__pressed = (window.__pressed ?? 0) + 1; }, true);
+      for (const press of ["mousedown", "mouseup", "touchstart"]) addEventListener(press, ({ target }) => {
       if (!window.__wanted) return;
       let e = null;
       try { e = window.__wanted(); } catch {}
@@ -229,17 +230,47 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     const r = await box(el);
     await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
   };
+  /** On a very busy computer the browser sometimes drops a whole touch before
+   *  the page gets to see any of it (seen on GitHub on 2026-12-25). That says
+   *  nothing about the site, so it's done again, and told. One that did arrive
+   *  is never repeated, whatever came of it. */
+  const arrives = async (press, what) => {
+    for (let n = 1; ; n++) {
+      await evaluate("(window.__before=window.__pressed??0)");
+      await press();
+      // (A new page knows nothing of it: then it did arrive.)
+      const there = await until("window.__before===undefined||(window.__pressed??0)>window.__before", 1500);
+      if (there || n === 3) return;
+      console.log(`  (the browser dropped a press, so it's done again: ${what.slice(0, 110)})`);
+    }
+  };
+  /** One stroke through all these points, with a finger or the mouse. */
+  const stroke = (points) =>
+    arrives(async () => {
+      const [first, ...rest] = points;
+      if (phone) {
+        await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] });
+        for (const s of rest) await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [s] });
+        await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else {
+        await mouse("mousePressed", first.x, first.y);
+        for (const s of rest) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...s, button: "left", buttons: 1 });
+        await mouse("mouseReleased", points.at(-1).x, points.at(-1).y);
+      }
+    }, "a stroke");
   const click = async (el) => {
     const r = await box(el);
     await evaluate(`(window.__missed=null,window.__wanted=()=>${el},0)`);
-    if (phone) {
-      await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y }] });
-      await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    } else {
-      await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
-      await mouse("mousePressed", r.x, r.y);
-      await mouse("mouseReleased", r.x, r.y);
-    }
+    await arrives(async () => {
+      if (phone) {
+        await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y }] });
+        await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else {
+        await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
+        await mouse("mousePressed", r.x, r.y);
+        await mouse("mouseReleased", r.x, r.y);
+      }
+    }, el);
     await sleep(80);
     const missed = await evaluate("(window.__wanted=null,window.__missed)").catch(() => null /* on its way to another page */);
     if (missed) throw new Error(`the page moved during a click at ${Math.round(r.x)},${Math.round(r.y)} on ${el}: ${missed}`);
@@ -296,7 +327,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     /** Make these addresses (with * for anything) fail to load. */
     block,
     pretend,
-    cdp, evaluate, until, goto, box, mouse, hover, click, key, type, fill, choose, attach, screenshot, standAt, downloadTo,
+    cdp, evaluate, until, goto, box, mouse, hover, click, stroke, key, type, fill, choose, attach, screenshot, standAt, downloadTo,
     problems, requests, dialogs,
     /** What to answer to confirm() from now on. */
     answerDialogs: (yes) => (answer = yes),

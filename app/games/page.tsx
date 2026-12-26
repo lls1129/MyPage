@@ -4,6 +4,7 @@ import { PageShell } from "../components/PageShell";
 import { PageHeader } from "../components/PageHeader";
 import { Playroom } from "../components/drawings";
 import { GAMES } from "@/lib/games/list";
+import { PetDoor } from "../pets/PetDoor";
 import { Best } from "./Best";
 import { PICTURES } from "./pictures";
 
@@ -39,6 +40,7 @@ export default function GamesPage() {
           </li>
         ))}
       </ul>
+      <PetDoor className="mt-5" />
     </PageShell>
   );
 }

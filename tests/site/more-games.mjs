@@ -16,19 +16,6 @@ export default async function (ctx) {
   await ctx.together(quilt, melody, longcat);
 }
 
-/** A stroke through all these points. */
-async function stroke(p, points, phone) {
-  if (phone) {
-    await p.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [points[0]] });
-    for (const s of points.slice(1)) await p.cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [s] });
-    await p.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } else {
-    await p.mouse("mousePressed", points[0].x, points[0].y);
-    for (const s of points.slice(1)) await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...s, button: "left", buttons: 1 });
-    await p.mouse("mouseReleased", points.at(-1).x, points.at(-1).y);
-  }
-}
-
 /* ---- yarn and cats ---- */
 
 const around = (side, i) => [i - side, i + side, ...(i % side ? [i - 1] : []), ...(i % side < side - 1 ? [i + 1] : [])].filter((j) => j >= 0 && j < side * side);
@@ -66,18 +53,36 @@ async function yarn({ site, check, tab, shot }) {
   let ways = untangle(game.side, game.ends);
   check("it can be untangled", !!ways, game.ends);
 
-  await stroke(p, ways[0].slice(0, -1).map((i) => game.spots[i]), true);
+  await p.stroke(ways[0].slice(0, -1).map((i) => game.spots[i]));
   check("a thread that doesn't arrive isn't joined", await p.until(`${count("joined")}==='0 of 5'&&${count("empty")}==='${25 - 10 - ways[0].length + 2}'`), await p.evaluate(count("empty")));
   await p.click(act("undo"));
   check("undo", await p.until(`${count("empty")}==='15'`));
-  for (const way of ways.slice(0, 4)) await stroke(p, way.map((i) => game.spots[i]), true);
+  for (const way of ways.slice(0, 4)) await p.stroke(way.map((i) => game.spots[i]));
   check("four of them are joined", await p.until(`${count("joined")}==='4 of 5'`), await p.evaluate(count("joined")));
   await shot(p, "yarn");
   // The last one with a finger that is quicker than the board: only the corners.
   const last = ways[4];
-  await stroke(p, last.filter((s, i) => i === 0 || i === last.length - 1 || last[i - 1] - s !== s - last[i + 1]).map((i) => game.spots[i]), true);
+  await p.stroke(last.filter((s, i) => i === 0 || i === last.length - 1 || last[i - 1] - s !== s - last[i + 1]).map((i) => game.spots[i]));
   check("all untangled", await p.until(`${ending}?.innerText.includes('all untangled')`), await p.evaluate(count("joined")));
   check("that counts", (await p.evaluate(kept("yarn:5"))) === 1);
+
+  // On a slow phone, and nobody waits for it: it gets to hear of several
+  // positions of the finger at once.
+  await p.click(byText("another one"));
+  await p.until(`!${ending}&&${count("joined")}==='0 of 5'`);
+  game = await look();
+  await p.cdp("Emulation.setCPUThrottlingRate", { rate: 20 });
+  for (const way of untangle(game.side, game.ends)) {
+    const touch = (type, spot) => p.cdp("Input.dispatchTouchEvent", { type, touchPoints: spot === undefined ? [] : [game.spots[spot]] });
+    const sent = [touch("touchStart", way[0])];
+    for (const spot of way.slice(1)) {
+      await sleep(12);
+      sent.push(touch("touchMove", spot));
+    }
+    await Promise.all([...sent, touch("touchEnd")]);
+  }
+  await p.cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
+  check("no thread gets lost on a slow phone", (await p.until(`${ending}?.innerText.includes('all untangled')`)) && (await p.evaluate(kept("yarn:5"))) === 2, await p.evaluate(count("joined")));
 
   // The next one with the keyboard.
   await p.click(byText("another one"));
@@ -101,7 +106,7 @@ async function yarn({ site, check, tab, shot }) {
     for (let i = 1; i < way.length; i++) await p.key(step[way[i] - way[i - 1]]);
     cursor = way.at(-1);
   }
-  check("and one with the keyboard", (await p.until(`${ending}?.innerText.includes('all untangled')`)) && (await p.evaluate(kept("yarn:5"))) === 2, await p.evaluate(count("joined")));
+  check("and one with the keyboard", (await p.until(`${ending}?.innerText.includes('all untangled')`)) && (await p.evaluate(kept("yarn:5"))) === 3, await p.evaluate(count("joined")));
 
   await p.click(byText("7 × 7", "button"));
   await p.until(`${board}.querySelectorAll('[data-ball]').length===7`);
@@ -259,10 +264,10 @@ async function quilt({ site, check, tab, shot }) {
     const size = await p.evaluate(`${board}.querySelector('[data-quilt]').getBoundingClientRect().width/8`);
     if (phone) to.y += size * 1.9;
     const steps = [0.3, 0.6, 1].map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }));
-    await stroke(p, [from, ...steps], phone);
+    await p.stroke([from, ...steps]);
     check(`${who}: a patch is sewn on where it's dropped`, await p.until(`${sewn}===18&&[27,28,35,36].every(i=>${board}.querySelectorAll('[data-quilt]>span')[i].dataset.square==='2')`), await p.evaluate(`[...${board}.querySelectorAll('[data-quilt]>span')].map(e=>e.dataset.square??'.').join('')`));
     const back = await p.evaluate(middle(patch(0)));
-    await stroke(p, [back, { x: back.x + 9, y: back.y - 9 }, { x: back.x + 4, y: back.y + 6 }], phone);
+    await p.stroke([back, { x: back.x + 9, y: back.y - 9 }, { x: back.x + 4, y: back.y + 6 }]);
     await sleep(80);
     check(`${who}: dropped beside it, it comes back`, (await p.evaluate(sewn)) === 18 && (await p.evaluate(`!!${patch(0)}`)));
     if (phone) await shot(p, "quilt");
@@ -270,7 +275,7 @@ async function quilt({ site, check, tab, shot }) {
     await p.click(patch(0));
     await p.evaluate("(scrollTo(0,0),0)");
     const corner = await p.evaluate(place(0, 0));
-    await stroke(p, [corner, corner], phone);
+    await p.stroke([corner, corner]);
     check(`${who}: a full row and a full column go together`, await p.until(`${sewn}===4&&${count("points")}==='${50 + 4 + 1 + 40}'`), [await p.evaluate(sewn), await p.evaluate(count("points"))]);
     if (phone) {
       await p.click(byText("↶ undo"));
@@ -290,7 +295,7 @@ async function quilt({ site, check, tab, shot }) {
     await p.click(patch(0));
     await p.evaluate("(scrollTo(0,0),0)");
     const hole = await p.evaluate(place(1, 0));
-    await stroke(p, [hole, hole], phone);
+    await p.stroke([hole, hole]);
     check(`${who}: it ends when nothing fits`, (await p.until(`${ending}?.innerText.includes('901 points')`)) && (await p.evaluate(kept("quilt"))) === 901, await p.evaluate(`${ending}?.innerText`));
     await p.click(byText("play again"));
     check(`${who}: and begins anew`, await p.until(`${sewn}===0&&!${ending}`));
@@ -367,7 +372,7 @@ async function longcat({ site, check, tab, shot }) {
   await q.click(byText("with a fence"));
   await q.until(`${board}.dataset.stage==='before'`);
   const b = await q.evaluate(`(r=>({x:r.x+r.width/2,y:r.y+r.height*.3}))(${board}.getBoundingClientRect())`);
-  await stroke(q, [b, { x: b.x, y: b.y - 12 }, { x: b.x, y: b.y - 30 }], true);
+  await q.stroke([b, { x: b.x, y: b.y - 12 }, { x: b.x, y: b.y - 30 }]);
   check("a stroke starts it as well, and there's a fence", await q.until(`${ending}?.innerText.includes('bonk')||${ending}?.innerText.includes('longest cat')`, 15000), await q.evaluate(`${board}.dataset.stage`));
   await q.click(byText("play again"));
   check("and once more", await q.until(`${board}.dataset.stage==='playing'`));

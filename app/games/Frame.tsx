@@ -11,9 +11,31 @@ import type { Way } from "@/lib/games/moons";
 import { useSound, wake } from "@/lib/games/sound";
 import { askForMusic } from "@/lib/music";
 
-const ROUND = "lift inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-white text-pink-800 hover:border-pink-200";
+export const ROUND = "lift inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-white text-pink-800 hover:border-pink-200";
 export const QUIET = "lift inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-pink-100 bg-white px-3.5 py-1.5 text-sm font-semibold text-pink-800 hover:border-pink-200 disabled:pointer-events-none disabled:opacity-45";
 export const LOUD = "lift inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-pink-200 bg-pink-200 px-4 py-2 text-sm font-semibold text-white shadow-soft hover:border-pink-400";
+
+/** For music (on a phone, where it has no button of its own) and sounds. */
+export function SoundButtons() {
+  const [sound, toggleSound] = useSound();
+  useEffect(() => {
+    if (!sound) return;
+    const ask = () => void wake();
+    const touches = ["pointerdown", "pointerup", "keydown"] as const;
+    touches.forEach((e) => document.addEventListener(e, ask));
+    return () => touches.forEach((e) => document.removeEventListener(e, ask));
+  }, [sound]);
+  return (
+    <>
+      <button type="button" onClick={() => askForMusic()} aria-label="music" title="music" className={`${ROUND} music-here`}>
+        <Icon name="note" />
+      </button>
+      <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label="sounds" title={sound ? "sounds are on" : "sounds are off"} className={ROUND}>
+        <Icon name={sound ? "sound" : "quiet"} />
+      </button>
+    </>
+  );
+}
 
 /**
  * On a phone all of it stands below each other, with the board as high up as
@@ -32,14 +54,6 @@ export function Frame({ slug, numbers, buttons, choices, help, keys, children }:
   children: React.ReactNode;
 }) {
   const game = gameOf(slug);
-  const [sound, toggleSound] = useSound();
-  useEffect(() => {
-    if (!sound) return;
-    const ask = () => void wake();
-    const touches = ["pointerdown", "pointerup", "keydown"] as const;
-    touches.forEach((e) => document.addEventListener(e, ask));
-    return () => touches.forEach((e) => document.removeEventListener(e, ask));
-  }, [sound]);
   return (
     <section data-game={slug} className="grid grid-cols-1 gap-x-10 gap-y-3 wide:grid-cols-[minmax(0,1fr)_minmax(210px,290px)] wide:grid-rows-[auto_auto_auto_1fr] wide:gap-y-4">
       <header className="flex items-center gap-2.5 wide:col-start-2">
@@ -47,12 +61,7 @@ export function Frame({ slug, numbers, buttons, choices, help, keys, children }:
           ←
         </Link>
         <h1 className="min-w-0 flex-1 font-script text-[32px] leading-none text-pink-600 wide:text-[38px]">{game.name}</h1>
-        <button type="button" onClick={() => askForMusic()} aria-label="music" title="music" className={`${ROUND} music-here`}>
-          <Icon name="note" />
-        </button>
-        <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label="sounds" title={sound ? "sounds are on" : "sounds are off"} className={ROUND}>
-          <Icon name={sound ? "sound" : "quiet"} />
-        </button>
+        <SoundButtons />
       </header>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 wide:col-start-2 wide:flex-col wide:items-start wide:gap-y-4">
         <div className="flex gap-4 wide:gap-6">{numbers}</div>
@@ -107,6 +116,16 @@ export function Choice<T extends string | number>({ label, options, value, onCho
 /** How a game ended, on top of its board. The button is ready to be pressed. */
 export function Ending({ title, children, again = "↻ play again", onAgain, night = false }: { title: React.ReactNode; children?: React.ReactNode; again?: string; onAgain: () => void; night?: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
+  const [petals, setPetals] = useState<{ name: string; petals: number } | null>(null);
+  // Whoever has a virtual pet gets something for it.
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("mw_pet")) return;
+    } catch {
+      return;
+    }
+    import("@/lib/pet/keep").then((m) => setPetals(m.afterRound())).catch(() => {});
+  }, []);
   useEffect(() => {
     // (Not at once: whoever is still pressing a key shouldn't start over by
     // accident. And not while somebody types into the quick jump on top of it.)
@@ -125,6 +144,11 @@ export function Ending({ title, children, again = "↻ play again", onAgain, nig
       <button ref={button} type="button" onClick={onAgain} className={`${LOUD} mt-2`}>
         {again}
       </button>
+      {petals ? (
+        <Link href="/pets/yours" data-petals className={`pop-in text-xs font-semibold underline underline-offset-2 ${night ? "text-cream/85" : "text-pink-600"}`}>
+          {petals.petals} ✿ for {petals.name}
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -211,6 +235,13 @@ export function useKeys(onKey: (key: string, e: KeyboardEvent) => boolean | void
 
 const ARROWS: Record<string, Way> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down" };
 export const wayOf = (key: string): Way | undefined => ARROWS[key.length === 1 ? key.toLowerCase() : key];
+
+/** Every spot a finger went over. A busy phone tells of several at once, and
+ *  the event itself only knows the last of them. */
+export function allSpots(e: React.PointerEvent): { clientX: number; clientY: number }[] {
+  const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
+  return all.length ? all : [e];
+}
 
 /** Swipes on a board, by finger or mouse. A short touch is a tap. */
 export function useSwipes(onSwipe: (way: Way, from: Element) => void, onTap?: (on: Element) => void, far = 22) {

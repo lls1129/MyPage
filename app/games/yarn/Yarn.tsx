@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
 import { beside, covered, grab, isDone, isJoined, lead, leadTo, LEVELS, noThreads, tangle, type Threads, type Yarn as Tangle } from "@/lib/games/yarn";
-import { Act, Choice, Count, Ending, Frame, QUIET, Told, useKeys, useReady, useSoon, wayOf } from "../Frame";
+import { Act, allSpots, Choice, Count, Ending, Frame, QUIET, Told, useKeys, useReady, useSoon, wayOf } from "../Frame";
 import { SIGNS } from "../signs";
 
 const YARNS = [
@@ -76,9 +76,8 @@ export function Yarn() {
   };
 
   /** The spot under a finger; null right between two, where it isn't clear yet. */
-  const spotAt = (e: React.PointerEvent, sure = false) => {
+  const spotAt = (e: { clientX: number; clientY: number }, r: DOMRect, sure = false) => {
     const { side } = now.current!.yarn;
-    const r = e.currentTarget.getBoundingClientRect();
     const inside = (v: number) => Math.min(side - 0.001, Math.max(0, v * side));
     const [x, y] = [inside((e.clientX - r.left) / r.width), inside((e.clientY - r.top) / r.height)];
     const spot = Math.floor(y) * side + Math.floor(x);
@@ -184,13 +183,17 @@ export function Yarn() {
           onPointerDown={(e) => {
             if (e.button || !game) return;
             setCursor(null);
-            if (take(spotAt(e, true)!)) e.currentTarget.setPointerCapture?.(e.pointerId);
+            if (take(spotAt(e, e.currentTarget.getBoundingClientRect(), true)!)) e.currentTarget.setPointerCapture?.(e.pointerId);
           }}
           onPointerMove={(e) => {
-            const g = now.current;
-            if (hand.current === null || !g || !e.buttons) return;
-            const spot = spotAt(e);
-            if (spot !== null) change(leadTo(g.yarn, g.threads, hand.current, spot), hand.current);
+            const r = e.currentTarget.getBoundingClientRect();
+            for (const at of allSpots(e)) {
+              // (With the last thread it's done, and the hand is empty.)
+              const g = now.current;
+              if (hand.current === null || !g || !e.buttons) return;
+              const spot = spotAt(at, r);
+              if (spot !== null) change(leadTo(g.yarn, g.threads, hand.current, spot), hand.current);
+            }
           }}
           onPointerUp={() => hold(null)}
           onPointerCancel={() => hold(null)}
