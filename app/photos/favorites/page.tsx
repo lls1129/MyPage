@@ -6,7 +6,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { HeartJar } from "../../components/drawings";
 
 export const metadata: Metadata = {
-  title: "my favourites · my world",
+  title: "my favorites · my world",
   description: "photos you’ve hearted",
   robots: { index: false },
 };
@@ -20,7 +20,7 @@ export default function FavoritesPage() {
             ← all photos
           </Link>
         }
-        title="my favourites"
+        title="my favorites"
         drawing={<HeartJar />}
       />
       <FavoritesGrid />

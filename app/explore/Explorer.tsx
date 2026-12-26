@@ -671,7 +671,7 @@ export function Explorer({
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-1 text-xs font-semibold text-lavender-600 sm:justify-between">
-        <p className="max-sm:text-center">
+        <p className="text-balance max-sm:text-center">
           drag to turn · <span className="pointer-coarse:hidden">scroll</span>
           <span className="hidden pointer-coarse:inline">pinch</span> to come closer ·{" "}
           {isAdmin ? "tap the ground to drop a pin, then type a note or pick a photo to keep it" : "tap a pin to read its note"}

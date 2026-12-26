@@ -89,6 +89,23 @@ async function onAPhone({ site, check, tab, shot }) {
     await p.key("Escape");
     check(`phone, ${page}: and closes again`, await p.until(`!${PLAYER}.getClientRects().length`));
   }
+  // While somebody reads on, it steps aside.
+  await p.goto(`${site}/bio`);
+  const seen = (el) => `getComputedStyle(${el}).opacity==='1'`;
+  const corner = "document.querySelector('[data-testid=music]')", up = "document.querySelector('[data-testid=back-to-top]')";
+  await p.evaluate("(document.querySelector('main').style.minHeight='4000px',scrollTo(0,0),0)");
+  const down = async (to) => (await p.evaluate(`(scrollTo({top:${to},behavior:'instant'}),0)`), await sleep(120));
+  for (const y of [300, 900, 1400]) await down(y);
+  check("phone: reading on, the button is out of the way", await p.until(`getComputedStyle(${corner}).opacity==='0'&&getComputedStyle(${up}).opacity==='0'`));
+  await down(1300);
+  check("phone: a bit up, and it's back, with the one to the top", await p.until(`${seen(corner)}&&${seen(up)}`));
+  await p.click(BUTTON);
+  await p.until(`${PLAYER}.getClientRects().length`);
+  await down(1500);
+  await sleep(300);
+  check("phone: the open player stays", await p.evaluate(seen(corner)));
+  await p.key("Escape");
+
   // Held sideways there isn't much height.
   const q = await tab({ phone: true, width: 740, height: 340 });
   await q.goto(`${site}/games/melody`);
@@ -147,6 +164,33 @@ async function ownSongs({ site, check, tab, db, backend, shot, headers }) {
   check("a video with sound makes the music wait", await v.until(`${AUDIO}.paused`));
   await v.evaluate("(document.querySelector('#loud').pause(),0)");
   check("and then it goes on", await v.until(`!${AUDIO}.paused`));
+  // From one video straight to the next, whose window is then closed.
+  const film = (id, more = "") => `(()=>{const f=document.createElement('video');f.src=${JSON.stringify(first.url)};f.id='${id}';f.loop=true;${more}document.body.append(f);return f.play().then(()=>0)})()`;
+  await v.evaluate("(()=>{const f=document.querySelector('#loud');f.loop=true;f.currentTime=0;return f.play().then(()=>0)})()");
+  await v.until(`${AUDIO}.paused`);
+  await v.evaluate(film("second"));
+  await v.evaluate("(document.querySelector('#loud').remove(),0)");
+  await sleep(400);
+  check("it also waits for the video after that", await v.evaluate(`${AUDIO}.paused&&!document.querySelector('#second').paused`));
+  await v.evaluate("(document.querySelector('#second').remove(),0)");
+  check("and goes on when that one is closed while it plays", await v.until(`!${AUDIO}.paused`));
+  await v.evaluate(film("silent", "f.muted=true;"));
+  await sleep(300);
+  check("a silent one doesn't disturb it", await v.evaluate(`!${AUDIO}.paused`));
+  await v.evaluate("(document.querySelector('#silent').muted=false,0)");
+  check("until it gets its sound", await v.until(`${AUDIO}.paused`));
+  await v.evaluate("(document.querySelector('#silent').remove(),0)");
+  await v.until(`!${AUDIO}.paused`);
+
+  // No connection for a moment.
+  await v.block("*/music/1/moon-milk.m4a");
+  await v.click(BUTTON);
+  if (!(await v.evaluate(`${PLAYER}.getClientRects().length`))) await v.click(BUTTON);
+  await v.click(song("moon-milk"));
+  check("a song that can't be fetched says so", await v.until(`${PLAYER}.innerText.includes('can’t be played')`), await v.evaluate(`${PLAYER}.innerText`));
+  await v.block();
+  await v.click(press("play"));
+  check("and plays at the next try", await v.until(`!${AUDIO}.paused&&${AUDIO}.currentTime>0.1&&${AUDIO}.dataset.song==='moon-milk'`, 15000), await v.evaluate(`${PLAYER}.innerText`));
 
   // Only the admin.
   const call = p.requests.findLast((r) => r.method === "POST" && Object.keys(r.headers).some((h) => h.toLowerCase() === "next-action"));

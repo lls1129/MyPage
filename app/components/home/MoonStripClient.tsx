@@ -47,7 +47,7 @@ export function MoonStripClient({ initialSnapshot, nowISO, events }: { initialSn
           <p className="mt-1 text-[13px] font-medium leading-relaxed text-cream/75">
             {Math.round(moon.illumination * 100)}% lit
             <br />
-            {[["rises", moon.riseISO], ["sets", moon.setISO]].map(([word, iso]) => (iso ? `${word} ${clockTime(iso, location.timezone)}` : "")).filter(Boolean).join(", ")}
+            {[["rises", moon.riseISO], ["sets", moon.setISO]].map(([word, iso]) => (iso ? `${word} ${clockTime(iso, location.timezone)}`.replaceAll(" ", "\u00a0") : "")).filter(Boolean).join(", ")}
             {next ? (
               <>
                 <br />

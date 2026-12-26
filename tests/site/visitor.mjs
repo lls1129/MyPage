@@ -22,7 +22,7 @@ const onAComputer = async ({ site, tab, check }) => {
   const first = await p.evaluate(PICTURES);
   await p.key("ArrowRight");
   check("arrow key shows the next photo", await p.until(`${PICTURES}!==${JSON.stringify(first)}`));
-  await p.click(byText("favourite", "[role=dialog] button"));
+  await p.click(byText("favorite", "[role=dialog] button"));
   check("♡ keeps a favourite", await p.until("JSON.parse(localStorage.getItem('mw_favs')||'[]').length===1"));
   await p.evaluate("document.activeElement.blur()");
   await p.key(" ");

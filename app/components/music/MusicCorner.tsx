@@ -7,6 +7,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
+import { useStepAside } from "../ui/useStepAside";
 import { MUSIC_EVENT, type Song } from "@/lib/music";
 
 const Player = dynamic(() => import("./Player"), { ssr: false });
@@ -19,6 +20,7 @@ export function MusicCorner({ songs, tunes }: { songs: Song[]; tunes: boolean })
   const [wanted, setWanted] = useState<{ id: string | null } | null>(null);
   const corner = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const aside = useStepAside();
 
   useEffect(() => {
     const ask = (e: Event) => {
@@ -47,7 +49,7 @@ export function MusicCorner({ songs, tunes }: { songs: Song[]; tunes: boolean })
   }, [open]);
 
   return (
-    <div ref={corner} data-testid="music" data-playing={playing || undefined} className={`music-corner fixed left-4 z-[70] sm:left-6 ${playing ? "" : "max-xl:in-[body:has([data-bar])]:hidden"}`}>
+    <div ref={corner} data-testid="music" data-playing={playing || undefined} data-aside={(aside && !open && !playing) || undefined} className={`music-corner step-aside fixed left-4 z-[70] sm:left-6 ${playing ? "" : "max-xl:in-[body:has([data-bar])]:hidden"}`}>
       {here ? <Player songs={songs} tunes={tunes} open={open} wanted={wanted} onPlaying={setPlaying} /> : null}
       <button
         ref={button}

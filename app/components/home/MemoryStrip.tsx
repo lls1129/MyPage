@@ -68,7 +68,7 @@ export async function MemoryStrip() {
       data-testid="memory-strip"
     >
       {/* A print with a strip of tape. */}
-      <span className={"relative mx-auto block max-w-full -rotate-[1.6deg] rounded-[6px] bg-white p-2.5 pb-9 shadow-[0_6px_22px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none " + (wide ? "w-[360px]" : "w-[230px]")}>
+      <span className={"relative mx-auto block max-w-full -rotate-[1.6deg] rounded-[6px] bg-white p-2.5 pb-9 shadow-[0_6px_22px_rgba(153,53,86,0.18)] transition-transform duration-300 group-hover:rotate-0 motion-reduce:transition-none " + (wide ? "w-[360px] lg:w-[320px]" : "w-[230px]")}>
         <Tape />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

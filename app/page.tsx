@@ -1,4 +1,5 @@
 import { PageShell } from "./components/PageShell";
+import { PetDoor } from "./pets/PetDoor";
 import { Hero } from "./components/home/Hero";
 import { UtilityStrip } from "./components/home/UtilityStrip";
 import { HomeGrid } from "./components/home/HomeGrid";
@@ -14,7 +15,10 @@ export default function Home() {
       <Hero />
       <UtilityStrip />
       <HomeGrid />
-      <MemoryStrip />
+      <div className="grid gap-4 lg:grid-cols-3 [&>:not(:only-child):first-child]:lg:col-span-2 [&>:only-child]:lg:col-span-3">
+        <MemoryStrip />
+        <PetDoor tall />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2 [&>:only-child]:lg:col-span-2">
         <MoonStrip />
         <DeepSkyStrip />

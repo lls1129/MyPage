@@ -11,11 +11,11 @@ const Cloud = ({ y = 0, soft = false }: { y?: number; soft?: boolean }) => (
 );
 
 /** A little drawing of the weather, in the colours of the site. */
-export function WeatherIcon({ kind, day, size = 52 }: { kind: Weather; day: boolean; size?: number }) {
+export function WeatherIcon({ kind, day, size = 52, className = "" }: { kind: Weather; day: boolean; size?: number; className?: string }) {
   const small = kind === "partly";
   const light = kind === "clear" || small;
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 48 48" className="shrink-0">
+    <svg aria-hidden width={size} height={size} viewBox="0 0 48 48" className={`shrink-0 ${className}`}>
       {light && day ? (
         <g transform={small ? "translate(9 -3.4) scale(.82)" : undefined}>
           <g stroke="#EF9F27" strokeWidth="2.4" strokeLinecap="round">

@@ -229,18 +229,18 @@ export default async function WhatsNewPage() {
           where="in the menu · every page"
         >
           <p className="text-sm text-ink/80 max-w-prose">
-            pick a colour theme, a handwriting, a text font, the corner shape and a little weather.
+            pick a color theme, a handwriting, a text font, the corner shape and a little weather.
             it changes the whole site at once and is remembered on this device.
           </p>
           <StylePicker isAdmin={isAdmin} variant="wide" />
         </Card>
 
         {/* ---- photos ---------------------------------------------------- */}
-        <Card id="photos" glyph="❀" title="slideshow, favourites, surprise" where="the photo viewer">
+        <Card id="photos" glyph="❀" title="slideshow, favorites, surprise" where="the photo viewer">
           <p className="text-sm text-ink/80 max-w-prose">
             tap a photo to open the viewer, and on a phone <strong>swipe</strong> to the next one. inside
-            it you’ll find <strong>▶ slideshow</strong> (or press space), <strong>♡ favourite</strong> to
-            keep a photo on your own favourites page, and ↓ save and share as before.
+            it you’ll find <strong>▶ slideshow</strong> (or press space), <strong>♡ favorite</strong> to
+            keep a photo on your own favorites page, and ↓ save and share as before.
           </p>
           <PhotoDemo photos={strip} albums={albums} />
         </Card>

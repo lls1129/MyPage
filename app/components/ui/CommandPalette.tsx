@@ -95,7 +95,7 @@ export function CommandPalette({ showNew = false }: { /** temporary "what's new"
     const extra: Cmd[] = [
       {
         id: "favs",
-        label: "my favourite photos",
+        label: "my favorite photos",
         glyph: "♡",
         hint: "photo",
         keywords: "favorites hearts liked saved",

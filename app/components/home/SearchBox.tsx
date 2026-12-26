@@ -1,7 +1,7 @@
 export function SearchBox() {
   return (
     <form
-      className="lift bg-white border border-pink-100 rounded-lg p-5 shadow-soft flex flex-col gap-2"
+      className="lift max-md:col-span-2 bg-white border border-pink-100 rounded-lg p-5 shadow-soft flex flex-col gap-2"
       action="/search"
     >
       <label htmlFor="site-search" className="label text-pink-600">

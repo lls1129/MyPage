@@ -65,7 +65,7 @@ export function PhotoDemo({ photos, albums }: { photos: Photo[]; albums: Album[]
           <Icon name="dice" /> surprise me
         </a>
         <Link href="/photos/favorites" className={SECONDARY} data-testid="tour-favs">
-          <span aria-hidden>♡</span> my favourites · {favs.length}
+          <span aria-hidden>♡</span> my favorites · {favs.length}
         </Link>
       </div>
       {open ? (
@@ -99,7 +99,7 @@ export function QuickJump() {
         open quick jump
       </button>
       <span className="text-xs text-ink/60 ml-1">or try typing</span>
-      {["midnight", "snow", "favourite", "surprise", "meals"].map((word) => (
+      {["midnight", "snow", "favorite", "surprise", "meals"].map((word) => (
         <button
           key={word}
           type="button"

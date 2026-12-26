@@ -626,7 +626,7 @@ export function MealPicker({
       ) : null}
 
       {/* Filter bar */}
-      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-6 grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
+      <section className="rounded-lg bg-white border border-pink-100 shadow-soft p-4 md:p-6 grid grid-cols-2 gap-x-3 gap-y-3.5 sm:gap-x-10 sm:gap-y-5">
         <FilterRow label="mood">
           {MOODS.map((m) => (
             <FilterChip
@@ -649,7 +649,7 @@ export function MealPicker({
           ))}
         </FilterRow>
 
-          <label className="flex flex-col gap-1">
+          <label className="flex min-w-0 flex-col gap-1">
             <span className="label text-pink-600">cuisine</span>
             <select
               value={cuisine}
@@ -663,7 +663,7 @@ export function MealPicker({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex min-w-0 flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="label text-pink-600">ingredient</span>
               {ingredient.trim() ? (
@@ -681,7 +681,7 @@ export function MealPicker({
             />
           </label>
 
-        <div className="flex items-end justify-between gap-3 flex-wrap sm:col-span-2">
+        <div className="col-span-2 flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className="label text-pink-600">pool</span>
             <div className="inline-flex flex-wrap gap-1.5">
@@ -713,20 +713,20 @@ export function MealPicker({
         </div>
 
         {pool === "favorites" && poolCounts.favs === 0 && isAdmin ? (
-          <p className="text-xs text-lavender-600 sm:col-span-2">
+          <p className="text-xs text-lavender-600 col-span-2">
             no favorites yet — switch to <strong>all</strong> and tap
             <strong> ♡ favorite </strong>on meals you want to save.
           </p>
         ) : null}
         {pool === "want-to-try" && poolCounts.wantToTry === 0 && isAdmin ? (
-          <p className="text-xs text-lavender-600 sm:col-span-2">
+          <p className="text-xs text-lavender-600 col-span-2">
             nothing on your list yet — switch to <strong>all</strong> and tap
             <strong> + on my list </strong>on meals you want to make.
           </p>
         ) : null}
 
         {isAdmin ? (
-          <div className="flex flex-col gap-1.5 text-[11px] font-semibold pt-3 border-t border-pink-100 sm:col-span-2">
+          <div className="flex flex-col gap-1.5 text-[11px] font-semibold pt-3 border-t border-pink-100 col-span-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="label text-pink-600">visibility</span>
               <button
@@ -1567,9 +1567,10 @@ function FilterRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5 max-sm:col-span-2">
       <span className="label text-pink-600">{label}</span>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
+      {/* On a phone they're in one row that can be pushed along. */}
+      <div className="one-row flex gap-1.5 sm:flex-wrap">{children}</div>
     </div>
   );
 }
@@ -1589,7 +1590,7 @@ function FilterChip({
       onClick={onClick}
       aria-pressed={active}
       className={
-        "rounded-pill px-3 py-1 text-xs font-semibold border transition-colors " +
+        "shrink-0 rounded-pill px-3 py-1 text-xs font-semibold border transition-colors " +
         (active
           ? "bg-pink-200 text-white border-pink-200 shadow-soft"
           : "bg-pink-50 text-pink-800 border-pink-100 hover:border-pink-200")

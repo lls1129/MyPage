@@ -33,15 +33,15 @@ export function FavoritesGrid() {
   }, [key]);
 
   if (photos === null) {
-    return <p className="text-sm text-ink/60">gathering your favourites…</p>;
+    return <p className="text-sm text-ink/60">gathering your favorites…</p>;
   }
   if (photos.length === 0) {
     return (
       <div className="rounded-lg bg-white border border-pink-100 shadow-soft p-8 text-center flex flex-col items-center gap-3">
         <p className="font-script text-pink-600 text-3xl leading-none">nothing here yet</p>
         <p className="text-sm text-ink/70 max-w-prose">
-          open any photo and tap <span className="font-semibold">♡ favourite</span>{" "}— it’ll wait for you here.
-          favourites live in this browser only.
+          open any photo and tap <span className="font-semibold">♡ favorite</span>{" "}— it’ll wait for you here.
+          favorites live in this browser only.
         </p>
         <Link
           href="/photos"
@@ -85,8 +85,8 @@ export function FavoritesGrid() {
             <button
               type="button"
               onClick={() => toggleFavorite(p.id)}
-              aria-label="remove from favourites"
-              title="remove from favourites"
+              aria-label="remove from favorites"
+              title="remove from favorites"
               className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 text-pink-600 border border-pink-100 shadow-soft text-sm opacity-90 hover:opacity-100"
             >
               ♥

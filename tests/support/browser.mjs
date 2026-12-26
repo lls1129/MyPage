@@ -268,7 +268,7 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
         await mouse("mouseReleased", points.at(-1).x, points.at(-1).y);
       }
     }, "a stroke");
-  const click = async (el) => {
+  const click = async (el, again = false) => {
     const r = await box(el);
     const button = await evaluate(`(window.__missed=null,window.__wanted=()=>${el},window.__clicks=window.__clicked??0,!!(${el}).closest?.("button,a"))`);
     await arrives(async () => {
@@ -283,6 +283,12 @@ export async function openTab(chrome, { width = 1280, height = 800, phone = fals
     if (button && !(await until("window.__clicks===undefined||(window.__clicked??0)>window.__clicks", 700)))
       console.log(`  (a press arrived, but the browser made no click of it: ${el.slice(0, 110)})`);
     const missed = await evaluate("(window.__wanted=null,window.__missed)").catch(() => null /* on its way to another page */);
+    // It stands where it stood, and still the press went elsewhere: that's the
+    // browser and not the page (once in thousands, on 2026-12-25). Not twice.
+    if (missed?.startsWith(`it went to ${Math.round(r.x)},${Math.round(r.y)},`) && !again) {
+      console.log(`  (the browser pressed beside it, so it's done again: ${el.slice(0, 110)})`);
+      return click(el, true);
+    }
     if (missed) throw new Error(`the page moved during a click at ${Math.round(r.x)},${Math.round(r.y)} on ${el}: ${missed}`);
   };
   // Modifiers: 1 alt, 2 ctrl, 4 ⌘, 8 shift. `command`: what the browser

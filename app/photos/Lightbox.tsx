@@ -800,14 +800,14 @@ function FavButton({ id, onNote }: { id: string; onNote: (s: string) => void }) 
     <button
       type="button"
       aria-pressed={on}
-      onClick={() => onNote(toggleFavorite(id) ? "added to your favourites ♡" : "removed from favourites")}
-      title={on ? "remove from favourites" : "add to favourites (saved in this browser)"}
+      onClick={() => onNote(toggleFavorite(id) ? "added to your favorites ♡" : "removed from favorites")}
+      title={on ? "remove from favorites" : "add to favorites (saved in this browser)"}
       className={
         "rounded-pill px-3 py-1.5 text-xs font-semibold border transition-colors " +
         (on ? "bg-pink-400 text-white border-pink-400" : "bg-cream/10 text-cream border-cream/20 hover:bg-cream/20")
       }
     >
-      {on ? "♥ favourite" : "♡ favourite"}
+      {on ? "♥ favorite" : "♡ favorite"}
     </button>
   );
 }

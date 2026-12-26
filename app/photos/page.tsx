@@ -80,7 +80,7 @@ export default async function PhotosPage(props: PageProps<"/photos">) {
           href="/photos/favorites"
           className="lift inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-sm font-semibold bg-white text-pink-800 border border-pink-100 hover:border-pink-200"
         >
-          <span aria-hidden>♡</span> my favourites
+          <span aria-hidden>♡</span> my favorites
         </a>
         </div>
       </PageHeader>

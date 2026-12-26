@@ -189,6 +189,12 @@ body {
 @media (max-width: 79.99rem) {
   body:has([data-bar]) .music-corner { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 }
+/* The round buttons down there lie on the text of a small screen: they step
+   aside while somebody reads on (app/components/ui/useStepAside.ts). */
+.step-aside { transition: translate 0.25s ease, opacity 0.25s ease; }
+@media (max-width: 79.99rem) {
+  .step-aside[data-aside]:not(:focus-within) { translate: 0 1rem; opacity: 0; pointer-events: none; }
+}
 /* In a game on a phone the board needs the room. There the button is at the
    top, beside the one for the sounds. */
 .music-here { display: none; }
@@ -203,6 +209,14 @@ body {
 .pop-up { transform-origin: 0 100%; animation: pop-up 0.2s ease; }
 @media (prefers-reduced-motion: reduce) {
   .record, .pop-up { animation: none; }
+  .step-aside { transition: none; }
+}
+
+/* Choices in one row on a phone, to be pushed along with a finger. The last
+   ones fade, so that one sees there are more. */
+@media (max-width: 639.9px) {
+  .one-row { overflow-x: auto; margin-right: -1rem; padding-right: 1.75rem; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, #000 2.25rem); }
+  .one-row::-webkit-scrollbar { display: none; }
 }
 
 /* Lists to choose from: an arrow of our own instead of each system's. */

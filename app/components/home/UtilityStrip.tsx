@@ -4,7 +4,7 @@ import { SearchBox } from "./SearchBox";
 
 export function UtilityStrip() {
   return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <section className="grid grid-cols-2 gap-4 md:grid-cols-3">
       <Clock />
       <Weather />
       <SearchBox />
