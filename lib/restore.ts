@@ -112,7 +112,14 @@ const KINDS: { table: BackupTable; title: string; one: string; versions?: string
     // Those of a missing post come with it, and what nobody was shown isn't missed.
     only: (r, now) => r.shown === true && (now.blog_posts ?? []).some((p) => p.id === r.post_id),
   },
-  { table: "wishes", title: "wishes", one: "wish", about: (r) => ({ name: [text(r.name), text(r.body)].filter(Boolean).join(": ").slice(0, 70) }), only: (r) => r.shown === true },
+  {
+    table: "wishes",
+    title: "wishes",
+    one: "wish",
+    about: (r) => ({ name: [text(r.name), text(r.body)].filter(Boolean).join(": ").slice(0, 70) }),
+    // One that waited was most likely deleted on purpose, unless all are gone.
+    only: (r, now) => r.shown === true || !now.wishes?.length,
+  },
   { table: "pins", title: "pins", one: "pin", about: (r) => ({ name: text(r.note).trim().split("\n")[0].slice(0, 80) || `a pin on the ${text(r.body) || "earth"}` }) },
   { table: "pets", title: "pets", one: "pet", about: (r) => ({ name: text(r.name), pictures: [r.image_url] }) },
   { table: "meals", title: "meals", one: "meal", about: (r) => ({ name: text(r.name), pictures: [r.image_url] }) },
