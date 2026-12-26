@@ -172,7 +172,7 @@ export function Tea() {
       }
       help={
         <p>
-          tap a cup, then the one it’s poured into. tea only goes onto the same flavour or into an empty cup. once every cup holds a single
+          tap a cup, then the one it’s poured into. tea only goes onto the same flavor or into an empty cup. once every cup holds a single
           flavour, everybody is served. stuck? there’s one more cup in the cupboard.
         </p>
       }

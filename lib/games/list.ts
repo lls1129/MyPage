@@ -3,7 +3,7 @@
 
 export const GAMES = [
   { slug: "pairs", name: "two of a kind", line: "little photos, face down. find the ones that belong together.", mood: "quiet", words: "memory cards match photos" },
-  { slug: "tea", name: "tea shop", line: "all the flavours got mixed up. pour until each cup holds one.", mood: "quiet", words: "bubble milk tea water sort pour colours cups" },
+  { slug: "tea", name: "tea shop", line: "all the flavors got mixed up. pour until each cup holds one.", mood: "quiet", words: "bubble milk tea water sort pour colours cups" },
   { slug: "moons", name: "moonrise", line: "push two equal moons together, and they grow into the next. there are twelve.", mood: "a little thinking", words: "2048 moon merge numbers" },
   { slug: "yarn", name: "yarn and cats", line: "lead each ball of yarn to its cat. no thread may cross, no spot stays empty.", mood: "a little thinking", words: "connect dots lines flow thread wool" },
   { slug: "sweets", name: "sweet swap", line: "three of the same in a row, and they’re eaten.", mood: "cheerful", words: "match three candy treats" },

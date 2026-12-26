@@ -69,7 +69,6 @@ export default function Player({ songs, tunes, open, wanted, onPlaying }: { song
   }, []);
   const step = useCallback((by: number) => play(list[(place + by + list.length) % list.length]), [list, place, play]);
 
-  // Asked for from another place on the page.
   // A game in which one has to listen.
   useEffect(() => {
     const hush = () => audio.current?.pause();
@@ -77,6 +76,7 @@ export default function Player({ songs, tunes, open, wanted, onPlaying }: { song
     return () => window.removeEventListener(HUSH_EVENT, hush);
   }, []);
 
+  // Asked for from another place on the page.
   const answered = useRef<typeof wanted>(null);
   useEffect(() => {
     if (!wanted || answered.current === wanted) return;
@@ -98,25 +98,30 @@ export default function Player({ songs, tunes, open, wanted, onPlaying }: { song
 
   // A video with sound comes first. Afterwards the music goes on.
   useEffect(() => {
-    let because: EventTarget | null = null;
-    const loud = (e: Event) => e.target instanceof HTMLVideoElement && !e.target.muted;
-    const starts = (e: Event) => {
-      const el = audio.current;
-      if (loud(e) && el && !el.paused) {
-        because = e.target;
-        el.pause();
-      }
-    };
+    let because: HTMLVideoElement | null = null;
+    // (Asked at the video itself: when its window is closed, it's no longer
+    // in the page by the time it stops.)
     const stops = (e: Event) => {
-      if (!because || e.target !== because) return;
+      if (e.target !== because) return;
       because = null;
       void audio.current?.play().catch(() => {});
     };
+    const starts = ({ target }: Event) => {
+      const el = audio.current;
+      // Somebody wants both: then nothing has to go on later.
+      if (el && target === el && !el.paused) because = null;
+      if (!el || !(target instanceof HTMLVideoElement) || target.muted || target.paused) return;
+      // (From one video to the next, the music is still waiting.)
+      if (el.paused && !because) return;
+      because = target;
+      target.addEventListener("pause", stops, { once: true });
+      el.pause();
+    };
     document.addEventListener("play", starts, true);
-    document.addEventListener("pause", stops, true);
+    document.addEventListener("volumechange", starts, true);
     return () => {
       document.removeEventListener("play", starts, true);
-      document.removeEventListener("pause", stops, true);
+      document.removeEventListener("volumechange", starts, true);
     };
   }, []);
 
@@ -159,6 +164,8 @@ export default function Player({ songs, tunes, open, wanted, onPlaying }: { song
           setPlaying(false);
           setWaiting(false);
           setProblem(true);
+          // (So that the next try fetches it again.)
+          delete e.currentTarget.dataset.song;
         }}
       />
       <div className="flex items-center gap-3">

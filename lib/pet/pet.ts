@@ -178,7 +178,8 @@ export function caught(pet: Pet, now: number): Done {
 }
 /** A hand on its head. It counts every ten minutes, but it's always nice. */
 export function stroke(pet: Pet, now: number): Pet {
-  if (now - pet.stroked < 10 * MINUTE) return pet;
+  // (Also when a clock has been set back since.)
+  if (Math.abs(now - pet.stroked) < 10 * MINUTE) return pet;
   return loved({ ...pet, stroked: now, fun: clamp(pet.fun + 4) }, 1, now);
 }
 export const lamp = (pet: Pet): Pet => ({ ...pet, asleep: !pet.asleep });
@@ -261,7 +262,7 @@ export function lineOf(what: string, name: string): string {
   const [kind, id] = what.split(":");
   if (kind === "home") return `${name} moved in.`;
   if (kind === "grew") return id === "1" ? `${name} isn’t tiny any more.` : id === "2" ? `${name} is all grown up.` : "";
-  if (kind === "likes") return FOODS.some((f) => f.id === id) ? `it’s official: ${name}’s favourite is ${FOODS.find((f) => f.id === id)!.name}.` : "";
+  if (kind === "likes") return FOODS.some((f) => f.id === id) ? `it’s official: ${name}’s favorite is ${FOODS.find((f) => f.id === id)!.name}.` : "";
   if (kind === "found") return FINDS.some((f) => f.id === id) ? `${name} came home with ${FINDS.find((f) => f.id === id)!.name}.` : "";
   if (kind === "got") return thingOf(id) ? `the first present: ${thingOf(id)!.name}.` : "";
   return "";

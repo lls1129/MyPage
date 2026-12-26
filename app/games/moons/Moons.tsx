@@ -25,6 +25,8 @@ export function Moons() {
   const before = useRef<Sky | null>(null);
   const [undo, setUndo] = useState(false);
   const [party, setParty] = useState<number | null>(null);
+  /** This game had its end before, and was undone since. */
+  const [paid, setPaid] = useState(false);
 
   useEffect(() => {
     const kept = readKept();
@@ -64,10 +66,12 @@ export function Moons() {
     before.current = null;
     setUndo(false);
     setParty(null);
+    setPaid(false);
     setSky(startSky());
   };
   const back = () => {
     if (!before.current) return;
+    if (over) setPaid(true);
     setSky({ ...before.current, moons: before.current.moons.filter((m) => m.now !== "gone").map(({ id, level, at }) => ({ id, level, at })) });
     before.current = null;
     setUndo(false);
@@ -147,7 +151,7 @@ export function Moons() {
           </p>
         ) : null}
         {over && sky ? (
-          <Ending night title="no more room in the sky" onAgain={again}>
+          <Ending round={!paid} night title="no more room in the sky" onAgain={again}>
             you came as far as the {MOONS[top - 1].name}, with {sky.score} points{sky.score >= (bests.moons ?? 0) ? ". your best so far ✿" : "."}
           </Ending>
         ) : null}

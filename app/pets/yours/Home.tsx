@@ -140,7 +140,7 @@ export function Home({ pet }: { pet: Pet }) {
     play("good", 1);
     later(() => {
       if (done.favourite) {
-        say("my very favourite!", "love", 2600);
+        say("my very favorite!", "love", 2600);
         heartsAt(at, FLOOR - 150, 4);
         play("better", 3);
       } else say("yum!", "happy", 1500);
@@ -192,20 +192,21 @@ export function Home({ pet }: { pet: Pet }) {
   /** A finger or a mouse that rubs: `each` time it went a bit further. */
   const rubs = (each: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.button) return;
+      // (Two fingers are far apart: that would count as a lot of rubbing.)
+      if (e.button || !e.isPrimary) return;
       rubbed.current = { ...spot(e), way: 0 };
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
     onPointerMove: (e: React.PointerEvent) => {
       const r = rubbed.current;
-      if (!r) return;
+      if (!r || !e.isPrimary) return;
       const now = spot(e);
       const way = r.way + Math.hypot(now.x - r.x, now.y - r.y);
       rubbed.current = { ...now, way: way % 26 };
       if (way >= 26) each(now.x, now.y);
     },
-    onPointerUp: () => (rubbed.current = null),
-    onPointerCancel: () => (rubbed.current = null),
+    onPointerUp: (e: React.PointerEvent) => void (e.isPrimary && (rubbed.current = null)),
+    onPointerCancel: (e: React.PointerEvent) => void (e.isPrimary && (rubbed.current = null)),
   });
 
   const turn = () => {

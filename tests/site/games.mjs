@@ -125,6 +125,8 @@ function solve(start) {
 
 async function puzzle({ site, check, tab, shot }) {
   const p = await tab();
+  await p.goto(`${site}/games`);
+  await p.evaluate("(()=>{localStorage.setItem('mw_pet',JSON.stringify({name:'mochi',kind:'cat',fur:'honey',mark:'plain',likes:'fish',born:Date.now(),at:Date.now(),petals:40}))})()");
   await p.goto(`${site}/games/puzzle`);
   check("the photo comes, cut up", await p.until(`${board}.getAttribute('aria-busy')==='false'&&${board}.querySelectorAll('[data-piece]').length===8`));
   const places = `(()=>{const at=Array(9).fill(8);for(const e of ${board}.querySelectorAll('[data-piece]')){const [x,y]=e.style.transform.match(/-?\\d+/g).map(Number);at[y/100*3+x/100]=+e.dataset.piece}return at})()`;
@@ -146,10 +148,11 @@ async function puzzle({ site, check, tab, shot }) {
   }
   check("put together, it says so, with the number of moves", await p.until(`${ending}?.innerText.includes('whole again')&&${ending}.innerText.includes('${way.length} moves')`), [way.length, await p.evaluate(`[${count("moves")},${places}.join()]`)]);
   check("and it's kept as the best one", (await p.evaluate(kept("puzzle:3"))) === way.length);
+  check("the pet gets its petals here, too", await p.until(`${ending}.querySelector('[data-petals]')?.textContent==='3 ✿ for mochi'`), await p.evaluate(`${ending}.innerText`));
   await sleep(700);
   await shot(p, "puzzle-done");
   const photo = await p.evaluate(`${board}.dataset.photo`);
-  check("the photo can be opened", (await p.evaluate(`${ending}.querySelector('a').getAttribute('href')`)) === photo && /^\/(photos\?photo=|astronomy\/photo\/)/.test(photo), photo);
+  check("the photo can be opened", (await p.evaluate(`${ending}.querySelector('a:not([data-petals])').getAttribute('href')`)) === photo && /^\/(photos\?photo=|astronomy\/photo\/)/.test(photo), photo);
   await p.click(byText("another one"));
   check("then there's another photo, mixed again", await p.until(`${board}.dataset.photo!==${JSON.stringify(photo)}&&!${ending}&&${count("moves")}==='0'`));
   await p.click(byText("4 × 4"));
@@ -218,6 +221,7 @@ async function stars({ site, check, tab, shot }) {
     if (!(await p.until("/next|and/.test(document.activeElement.textContent)"))) odd.push([shape, "no next"]);
     await p.key("Enter");
     await p.until(i < 10 ? `${count("shape")}==='${i + 1} of 10'` : `!!${ending}`);
+    if (i < 10 && !(await p.evaluate(`document.activeElement.getAttribute('aria-label')?.startsWith('shape ${i + 1} of 10')`))) odd.push([shape, "the focus is lost"]);
   }
   check("ten different constellations, each with its name among four", !odd.length && new Set(seen).size === 10, odd.slice(0, 3));
   check("nine of ten were right", (await p.evaluate(`${ending}.innerText`)).includes("9 of 10") && (await p.evaluate(kept("stars:easy"))) === 9, await p.evaluate(`${ending}.innerText`));
@@ -286,7 +290,10 @@ async function sweets({ site, check, tab, shot }) {
   await p.click(byText("play again"));
   check("then the plate is full again", await p.until(`${count("turns")}==='25'&&${count("points")}==='0'&&!${ending}&&${quiet}`));
 
-  // The same with keys: walk there, pick it up, push it over.
+  // The same with keys: walk there, pick it up, push it over. (The button
+  // that was pressed last doesn't get the space.)
+  await p.click(byText("new game"));
+  await p.until(quiet);
   const fresh = await p.evaluate(PLATE);
   const [to, from] = swapOf(fresh);
   await p.key("ArrowRight"); // the middle one

@@ -9,7 +9,7 @@ import { Icon } from "../components/Icon";
 import { gameOf, type GameSlug } from "@/lib/games/list";
 import type { Way } from "@/lib/games/moons";
 import { useSound, wake } from "@/lib/games/sound";
-import { askForMusic } from "@/lib/music";
+import { askForMusic, MUSIC_EVENT } from "@/lib/music";
 
 export const ROUND = "lift inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-white text-pink-800 hover:border-pink-200";
 export const QUIET = "lift inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-pink-100 bg-white px-3.5 py-1.5 text-sm font-semibold text-pink-800 hover:border-pink-200 disabled:pointer-events-none disabled:opacity-45";
@@ -113,11 +113,9 @@ export function Choice<T extends string | number>({ label, options, value, onCho
   );
 }
 
-/** How a game ended, on top of its board. The button is ready to be pressed. */
-export function Ending({ title, children, again = "↻ play again", onAgain, night = false }: { title: React.ReactNode; children?: React.ReactNode; again?: string; onAgain: () => void; night?: boolean }) {
-  const button = useRef<HTMLButtonElement>(null);
+/** Whoever has a virtual pet gets something for a finished round. */
+export function Petals({ className }: { className: string }) {
   const [petals, setPetals] = useState<{ name: string; petals: number } | null>(null);
-  // Whoever has a virtual pet gets something for it.
   useEffect(() => {
     try {
       if (!localStorage.getItem("mw_pet")) return;
@@ -126,6 +124,17 @@ export function Ending({ title, children, again = "↻ play again", onAgain, nig
     }
     import("@/lib/pet/keep").then((m) => setPetals(m.afterRound())).catch(() => {});
   }, []);
+  return petals ? (
+    <Link href="/pets/yours" data-petals className={`pop-in text-xs font-semibold underline underline-offset-2 ${className}`}>
+      {petals.petals} ✿ for {petals.name}
+    </Link>
+  ) : null;
+}
+
+/** How a game ended, on top of its board. The button is ready to be pressed.
+ *  `round`: false for a break, or an end that had been there before. */
+export function Ending({ title, children, again = "↻ play again", onAgain, night = false, round = true }: { title: React.ReactNode; children?: React.ReactNode; again?: string; onAgain: () => void; night?: boolean; round?: boolean }) {
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // (Not at once: whoever is still pressing a key shouldn't start over by
     // accident. And not while somebody types into the quick jump on top of it.)
@@ -144,11 +153,7 @@ export function Ending({ title, children, again = "↻ play again", onAgain, nig
       <button ref={button} type="button" onClick={onAgain} className={`${LOUD} mt-2`}>
         {again}
       </button>
-      {petals ? (
-        <Link href="/pets/yours" data-petals className={`pop-in text-xs font-semibold underline underline-offset-2 ${night ? "text-cream/85" : "text-pink-600"}`}>
-          {petals.petals} ✿ for {petals.name}
-        </Link>
-      ) : null}
+      {round ? <Petals className={night ? "text-cream/85" : "text-pink-600"} /> : null}
     </div>
   );
 }
@@ -203,9 +208,13 @@ export function useAway(running: boolean, onAway: () => void) {
     const watch = new MutationObserver(away);
     watch.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("visibilitychange", away);
+    // (The music player opens over the board on a phone.)
+    const music = () => latest.current();
+    window.addEventListener(MUSIC_EVENT, music);
     return () => {
       watch.disconnect();
       document.removeEventListener("visibilitychange", away);
+      window.removeEventListener(MUSIC_EVENT, music);
     };
   }, [running]);
 }
@@ -231,6 +240,13 @@ export function useKeys(onKey: (key: string, e: KeyboardEvent) => boolean | void
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
   }, []);
+}
+
+/** Whoever walks over the board with the arrows wants space and enter there
+ *  too, and not on the button that was pressed last. */
+export function toTheBoard() {
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest("[data-game]") && at.matches("button, a")) at.blur();
 }
 
 const ARROWS: Record<string, Way> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down" };

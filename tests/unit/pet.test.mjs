@@ -195,3 +195,8 @@ test("a link takes all of it along, and nonsense never gets in", () => {
 test("every kind, fur and marking has a name of its own", () => {
   for (const list of [KINDS, FURS, MARKS, FOODS, THINGS, FINDS]) assert.equal(new Set(list.map((x) => x.name)).size, list.length);
 });
+
+test("a clock that was set back doesn't stop the strokes from counting", () => {
+  assert.equal(rules.stroke(mochi({ stroked: NOON + 5 * HOUR }), NOON).stroked, NOON);
+  assert.equal(rules.stroke(mochi({ stroked: NOON - 60_000 }), NOON).stroked, NOON - 60_000, "once every ten minutes");
+});

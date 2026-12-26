@@ -155,7 +155,7 @@ export function Melody() {
               }}
               // (A mouse and a finger have been heard already.)
               onClick={(e) => e.detail === 0 && press(i)}
-              className={`absolute flex h-[31%] w-[31%] touch-manipulation items-center justify-center rounded-full border-4 p-[4%] transition-[scale,box-shadow] duration-100 ${singing ? "z-10 scale-110" : ""} ${stage === "sing" ? "cursor-pointer" : "cursor-default"}`}
+              className={`absolute flex h-[31%] w-[31%] items-center justify-center rounded-full border-4 p-[4%] transition-[scale,box-shadow] duration-100 ${singing ? "z-10 scale-110" : ""} ${stage === "sing" ? "cursor-pointer touch-none" : "cursor-default touch-manipulation"}`}
               style={{
                 left: `${50 + Math.cos(angle) * 32.5 - 15.5}%`,
                 top: `${51.5 + Math.sin(angle) * 32.5 - 15.5}%`,
@@ -201,7 +201,7 @@ export function Melody() {
           </div>
         ) : null}
         {stage === "paused" ? (
-          <Ending title="a little rest" again="▶ go on" onAgain={() => setStage("listen")}>
+          <Ending round={false} title="a little rest" again="▶ go on" onAgain={() => setStage("listen")}>
             the cats will sing it again.
           </Ending>
         ) : null}

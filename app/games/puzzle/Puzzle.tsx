@@ -8,7 +8,7 @@ import { beside, isWhole, mixed, slide, whole, type Pieces } from "@/lib/games/p
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
 import type { Way } from "@/lib/games/moons";
-import { Choice, Count, Frame, LOUD, QUIET, Told, useKeys, useReady, useSwipes, wayOf } from "../Frame";
+import { Choice, Count, Frame, LOUD, Petals, QUIET, Told, useKeys, useReady, useSwipes, wayOf } from "../Frame";
 
 const SIZES = [
   [3, "3 × 3"],
@@ -47,7 +47,7 @@ export function Puzzle(given: { photos: GamePhoto[] }) {
     setPieces(mixed(size));
     setMoves(0);
     setPeek(false);
-  }, [size, which, failed]);
+  }, [size, which]);
   useEffect(() => {
     const img = new Image();
     let wanted = true;
@@ -108,6 +108,7 @@ export function Puzzle(given: { photos: GamePhoto[] }) {
 
   const another = () => {
     setWhich((n) => n + 1);
+    setFailed(0); // (perhaps there's a connection again)
     setMoves(0);
   };
   const best = bests[`puzzle:${size}`];
@@ -192,6 +193,7 @@ export function Puzzle(given: { photos: GamePhoto[] }) {
               {moves} moves{record ? ", your best so far" : ""}
               {photo.name ? ` · ${photo.name}` : ""}
             </p>
+            <Petals className="text-pink-600" />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {photo.href ? (

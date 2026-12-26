@@ -30,7 +30,7 @@ export default async function (ctx) {
 async function adopting({ site, check, tab, shot }) {
   const p = await tab(PHONE);
   await p.goto(`${site}/pets`);
-  check("the pets page leads to it", await p.until("document.querySelector('[data-pet-door]')?.innerText.includes('a little one of your own')"));
+  check("the pets page leads to it", await p.until("document.querySelector('[data-pet-door]')?.innerText.includes('a pet of your own')"));
   await p.click("document.querySelector('[data-pet-door]')");
   check("one can choose", await p.until("location.pathname==='/pets/yours'&&!!document.querySelector('form')"));
   await p.click(byText("bunny"));
@@ -70,7 +70,7 @@ async function caring({ site, check, tab, shot }) {
   await p.click("document.querySelector('[data-food=rice]')");
   check("a rice ball fills it", await p.until(`${need("tummy")}>=60`), await p.evaluate(need("tummy")));
   await p.click("document.querySelector('[data-food=fish]')");
-  check("fish is what it likes best", await p.until(`${says}.includes('favourite')`), await p.evaluate(says));
+  check("fish is what it likes best", await p.until(`${says}.includes('favorite')`), await p.evaluate(says));
   check("that costs three petals", (await p.evaluate(petals)) === 37);
   check("and is marked from now on", await p.until("document.querySelector('[data-food=fish]').innerText.includes('♥')"));
   await p.evaluate(`document.querySelector('[data-food=fish]').scrollIntoView({block:'end'})`);
@@ -84,6 +84,15 @@ async function caring({ site, check, tab, shot }) {
   await p.until(`${onIt}.getAttribute('aria-label')==='wash mochi'`);
   await sleep(700); // (it climbs in)
   const tub = await p.box(onIt);
+  // Two fingers, far apart, that hardly move.
+  const touch = (type, ...at) => p.cdp("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x: tub.x + x, y: tub.y + y, id })) });
+  const dirty = await p.evaluate(need("fresh"));
+  await touch("touchStart", [-60, 0]);
+  await touch("touchStart", [-60, 0], [60, 0]);
+  for (let i = 1; i < 14; i++) await touch("touchMove", [-60, i % 3], [60, i % 3]);
+  await touch("touchEnd");
+  await sleep(100);
+  check("two fingers that rest aren't a bath", (await p.evaluate(need("fresh"))) <= dirty + 6, [dirty, await p.evaluate(need("fresh"))]);
   for (let n = 0; n < 6 && (await p.evaluate(need("fresh"))) < 100; n++)
     await p.stroke(Array.from({ length: 16 }, (_, i) => ({ x: tub.x + (i % 2 ? 40 : -40), y: tub.y - 50 + i * 6 })));
   check("rubbing makes it clean", await p.until(`${need("fresh")}===100&&${says}.includes('squeaky clean')`), await p.evaluate(need("fresh")));

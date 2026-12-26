@@ -12,7 +12,10 @@ type Bests = Record<string, number>;
 let raw: string | null = null;
 let bests: Bests = {};
 const NONE: Bests = {};
+/** Where nothing can be kept, they're remembered until the page is closed. */
+let forgetful: Bests | null = null;
 function snapshot(): Bests {
+  if (forgetful) return forgetful;
   let now: string | null = null;
   try {
     now = localStorage.getItem(KEY);
@@ -47,10 +50,11 @@ export const useBests = () => useSyncExternalStore(subscribe, snapshot, () => NO
 export function keepBest(what: string, value: number, less: "is better" | "is worse" = "is worse"): boolean {
   const before = snapshot()[what];
   if (before !== undefined && (less === "is better" ? value >= before : value <= before)) return false;
+  const now = { ...snapshot(), [what]: value };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...snapshot(), [what]: value }));
+    localStorage.setItem(KEY, JSON.stringify(now));
   } catch {
-    // Nothing can be kept here. It's the best one all the same.
+    forgetful = now;
   }
   window.dispatchEvent(new Event(EVENT));
   return true;

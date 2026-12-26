@@ -103,7 +103,8 @@ export function Starfall() {
         }
         e.preventDefault();
       } else if ((e.key === " " || e.key === "p" ? stage === "playing" || stage === "paused" : e.key === "Escape" && stage === "playing") && !(e.key === " " && (e.target as Element).closest?.("button, a"))) {
-        setStage(stage === "playing" ? "paused" : "playing");
+        // (Held down, it would go on and off and on.)
+        if (!e.repeat) setStage(stage === "playing" ? "paused" : "playing");
         e.preventDefault();
       }
     };
@@ -128,7 +129,8 @@ export function Starfall() {
 
   // The cat goes where the finger or the mouse is.
   const follow = (e: React.PointerEvent) => {
-    if (stage !== "playing") return;
+    // (A second finger on the board doesn’t count.)
+    if (stage !== "playing" || !e.isPrimary) return;
     const r = canvas.current!.getBoundingClientRect();
     wish.current = { to: ((e.clientX - r.left) / r.width) * WIDTH, walk: 0 };
   };
@@ -186,7 +188,7 @@ export function Starfall() {
           </div>
         ) : null}
         {stage === "paused" ? (
-          <Ending night title="a little break" again="▶ go on" onAgain={() => setStage("playing")}>
+          <Ending round={false} night title="a little break" again="▶ go on" onAgain={() => setStage("playing")}>
             the stars wait.
           </Ending>
         ) : null}

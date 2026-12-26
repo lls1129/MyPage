@@ -36,13 +36,14 @@ function lookOf(img: HTMLImageElement): Look {
   };
 }
 
+const PATIENCE = 9000;
 const load = (src: string) =>
   new Promise<HTMLImageElement | null>((done) => {
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = () => done(null);
     img.src = src;
-    setTimeout(() => done(null), 9000);
+    setTimeout(() => done(null), PATIENCE);
   });
 
 export type CardPhoto = { src: string; name: string };
@@ -54,6 +55,7 @@ export async function differentPhotos(photos: GamePhoto[], count: number, width:
   for (let from = 0; from < photos.length && found.length < count; ) {
     const some = photos.slice(from, from + Math.max(4, count - found.length));
     from += some.length;
+    const began = Date.now();
     const loaded = await Promise.all(some.map(async (p) => ({ photo: p, img: await load(optimizedSrc(p.src, width)) })));
     for (const { photo, img } of loaded) {
       if (!img || found.length === count) continue;
@@ -64,6 +66,8 @@ export async function differentPhotos(photos: GamePhoto[], count: number, width:
         // A picture that can't be looked at isn't used.
       }
     }
+    // Hardly any connection: better to begin with drawings than to wait on.
+    if (Date.now() - began > PATIENCE - 500) break;
   }
   return found.map(({ src, name }) => ({ src, name }));
 }

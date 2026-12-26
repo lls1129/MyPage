@@ -26,7 +26,7 @@ export function Kitchen({ pet, onFeed }: { pet: Pet; onFeed: (id: Food) => void 
             </svg>
             <span>
               {f.name}
-              {known && pet.likes === f.id ? <span aria-label=", the favourite"> ♥</span> : null}
+              {known && pet.likes === f.id ? <span aria-label=", the favorite"> ♥</span> : null}
             </span>
             <span className="mt-auto font-medium text-ink/65">{f.price ? `${f.price} ✿` : "free"}</span>
           </button>

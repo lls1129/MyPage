@@ -75,20 +75,24 @@ export function Naps() {
       keepBest(`naps:${size.slug}`, TREATS - awake.size);
     } else play(cats.length ? "oh" : next.size - open.size > 3 ? "good" : "tap", 2);
   };
-  const mark = (at: number) => {
-    if (over || open.has(at) || woken.has(at) || !room) return;
+  /** Puts a "z z" there or takes it away, if there's anything to mark. */
+  const mark = (at: number): boolean => {
+    if (over || open.has(at) || woken.has(at) || !room) return false;
     setTip(null);
     const next = new Set(marks);
     if (!next.delete(at)) next.add(at);
     setGame({ ...game, marks: next });
     play("tap");
+    return true;
   };
   const hint = () => {
     if (over) return;
     if (!room) return setTip(Math.floor(all / 2));
     const safe = [...think(room, open).safe].filter((i) => !open.has(i));
-    // A mark that's in the wrong place is worth more than another safe spot.
-    setTip([...marks].find((i) => !room.cats.has(i)) ?? safe[0] ?? null);
+    // A mark in the wrong place comes first: it's taken away, and one can look.
+    const wrong = [...marks].find((i) => !room.cats.has(i));
+    if (wrong !== undefined) mark(wrong);
+    setTip(wrong ?? safe[0] ?? null);
   };
 
   const spot = (e: { target: EventTarget | null }) => {
@@ -103,7 +107,7 @@ export function Naps() {
     const at = spot(e);
     if (at === null) {
       // From anywhere else on the page the arrows lead onto the board.
-      if (!wayOf(key) || (e.target as Element).closest?.("button, a")) return false;
+      if (!wayOf(key)) return false;
       grid.current?.querySelector<HTMLElement>(`[data-cushion="${cursor}"]`)?.focus();
       return true;
     }
@@ -181,8 +185,9 @@ export function Naps() {
               x: e.clientX,
               y: e.clientY,
               timer: setTimeout(() => {
+                // (Where nothing can be marked, it's a slow tap.)
+                if (!mark(at)) return;
                 pressed.current = true;
-                mark(at);
                 navigator.vibrate?.(12);
               }, 380),
             };

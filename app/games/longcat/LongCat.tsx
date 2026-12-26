@@ -101,7 +101,8 @@ export function LongCat() {
       return stage !== "over";
     }
     const onButton = key === " " && (e.target as Element).closest?.("button, a");
-    if (((key === " " && !onButton) || key === "p") && (stage === "playing" || stage === "paused")) setStage(stage === "playing" ? "paused" : "playing");
+    // (Held down, it would go on and off and on.)
+    if (((key === " " && !onButton) || key === "p") && (stage === "playing" || stage === "paused")) e.repeat || setStage(stage === "playing" ? "paused" : "playing");
     else if (key === "Escape" && stage === "playing") setStage("paused");
     else return false;
     return true;
@@ -179,7 +180,7 @@ export function LongCat() {
           </div>
         ) : null}
         {stage === "paused" ? (
-          <Ending title="a little nap" again="▶ go on" onAgain={() => setStage("playing")}>
+          <Ending round={false} title="a little nap" again="▶ go on" onAgain={() => setStage("playing")}>
             the fish wait.
           </Ending>
         ) : null}

@@ -15,7 +15,10 @@ const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 15
 
 let context: AudioContext | null = null;
 
+/** Where nothing can be kept, it's remembered until the page is closed. */
+let forgetful: boolean | null = null;
 function isOn() {
+  if (forgetful !== null) return forgetful;
   try {
     return localStorage.getItem(KEY) === "on";
   } catch {
@@ -77,7 +80,7 @@ export function useSound(): [boolean, () => void] {
       try {
         localStorage.setItem(KEY, on ? "off" : "on");
       } catch {
-        return;
+        forgetful = !on;
       }
       window.dispatchEvent(new Event(EVENT));
       void wake().then(() => play("good", 2));

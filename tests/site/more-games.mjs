@@ -57,6 +57,19 @@ async function yarn({ site, check, tab, shot }) {
   check("a thread that doesn't arrive isn't joined", await p.until(`${count("joined")}==='0 of 5'&&${count("empty")}==='${25 - 10 - ways[0].length + 2}'`), await p.evaluate(count("empty")));
   await p.click(act("undo"));
   check("undo", await p.until(`${count("empty")}==='15'`));
+  // One finger leads the first thread, and another one touches the next ball.
+  {
+    const [mine, other] = [ways[0].map((i) => game.spots[i]), game.spots[ways[1][0]]];
+    const touch = (type, ...at) => p.cdp("Input.dispatchTouchEvent", { type, touchPoints: at.map((s, id) => ({ x: s.x, y: s.y, id })) });
+    await touch("touchStart", mine[0]);
+    await touch("touchMove", mine[1]);
+    await touch("touchStart", mine[1], other);
+    for (const s of mine.slice(2)) await touch("touchMove", s, other);
+    await touch("touchEnd");
+    check("a second finger doesn't take the thread away", await p.until(`${count("joined")}==='1 of 5'`), await p.evaluate(count("joined")));
+    await p.click(act("undo"));
+    await p.until(`${count("empty")}==='15'`);
+  }
   for (const way of ways.slice(0, 4)) await p.stroke(way.map((i) => game.spots[i]));
   check("four of them are joined", await p.until(`${count("joined")}==='4 of 5'`), await p.evaluate(count("joined")));
   await shot(p, "yarn");
@@ -191,6 +204,19 @@ async function naps({ site, check, tab, shot }) {
   await p.click(byText("z z mark"));
   await p.click(cushion(shut));
   check("the mark goes again", await eventually(async () => !(await all("marked")).length));
+  await p.click(byText("z z mark"));
+  // Marked where nobody sleeps: a hint puts that right.
+  const free = (await p.evaluate(`(()=>{const shut=new Set([...${board}.querySelectorAll('[data-state=shut]')].map(e=>+e.dataset.cushion)),side=7,near=(i)=>[-1,0,1].flatMap(y=>[-1,0,1].map(x=>[i%side+x,Math.floor(i/side)+y])).filter(([x,y])=>x>=0&&y>=0&&x<side&&y<side).map(([x,y])=>y*side+x).filter(j=>j!==i);
+    return [...shut].filter(i=>!near(i).some(j=>!shut.has(j)))})()`)).slice(0, 12);
+  await p.click(byText("z z mark"));
+  for (const i of free) await p.click(cushion(i));
+  await p.click(byText("z z mark"));
+  const many = (await all("marked")).length;
+  await p.click(byText("hint"));
+  // (Seven cats can't be under all of those.)
+  if (many > 7) check("a mark in the wrong place is taken away by a hint", (await p.until(`${board}.querySelector('.ring-3')?.dataset.state==='shut'`)) && (await all("marked")).length === many - 1, [many, await all("marked")]);
+  await p.click(byText("z z mark"));
+  for (const i of await all("marked")) await p.click(cushion(i));
   await p.click(byText("z z mark"));
   await shot(p, "naps");
   let n = 0;
@@ -344,6 +370,7 @@ const PILOT = `(()=>{const el=${board}.querySelector('canvas');new MutationObser
   window.last_=/Up|Down/.test(key)?'y':'x';document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))}).observe(el,{attributes:true,attributeFilter:['data-head']})})()`;
 
 async function longcat({ site, check, tab, shot }) {
+  await breaks({ site, check, tab });
   const p = await tab({ width: 1280, height: 800 });
   await p.goto(`${site}/games/longcat`);
   await p.until(`${board}.dataset.stage==='before'`);
@@ -368,4 +395,26 @@ async function longcat({ site, check, tab, shot }) {
   await q.click(byText("play again"));
   check("and once more", await q.until(`${board}.dataset.stage==='playing'`));
   check("no errors with the cat", !p.problems.length && !q.problems.length, [...p.problems, ...q.problems].slice(0, 3));
+}
+
+/** A break isn't the end of a round. */
+async function breaks({ site, check, tab }) {
+  const p = await tab({ width: 1280, height: 800 });
+  await p.goto(`${site}/games`);
+  await p.evaluate("(()=>{localStorage.setItem('mw_pet',JSON.stringify({name:'mochi',kind:'cat',fur:'honey',mark:'plain',likes:'fish',born:Date.now(),at:Date.now(),petals:40}))})()");
+  await p.goto(`${site}/games/longcat`);
+  await p.click(byText("▶ start"));
+  await p.until(`${board}.dataset.stage==='playing'`);
+  await p.key("p");
+  await p.until(`${board}.dataset.stage==='paused'`);
+  await sleep(500);
+  check("a break brings no petals", await p.evaluate(`!!${ending}&&!document.querySelector('[data-petals]')&&JSON.parse(localStorage.getItem('mw_pet')).petals===40`));
+  await p.evaluate("(()=>{for(let i=0;i<3;i++)document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'p',repeat:true,bubbles:true,cancelable:true}))})()");
+  await sleep(100);
+  check("a key that's held down doesn't go back and forth", await p.evaluate(`${board}.dataset.stage==='paused'`));
+  await p.key("p");
+  await p.until(`${board}.dataset.stage==='playing'`);
+  await p.evaluate("(()=>{window.dispatchEvent(new CustomEvent('mw-music',{detail:null}))})()");
+  check("the music player on top of it makes a break, too", await p.until(`${board}.dataset.stage==='paused'`));
+  check("no errors with breaks", !p.problems.length, p.problems.slice(0, 3));
 }

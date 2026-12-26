@@ -6,7 +6,7 @@ import { play } from "@/lib/games/sound";
 import type { Way } from "@/lib/games/moons";
 import { areNeighbours, bite, COLUMNS, freshPlate, GOALS, hint, ROWS, runs, starsFor, stirred, swapped, TURNS, type Plate } from "@/lib/games/sweets";
 import { SweetPicture, SWEETS } from "../art";
-import { Count, Ending, Frame, QUIET, Stars, Told, useCalm, useKeys, useReady, useSwipes, wayOf } from "../Frame";
+import { Count, Ending, Frame, QUIET, Stars, Told, toTheBoard, useCalm, useKeys, useReady, useSwipes, wayOf } from "../Frame";
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** The neighbour on that side, if there is one. */
@@ -148,6 +148,7 @@ export function Sweets() {
     const way = wayOf(key);
     if (over || !plate) return false;
     if (way) {
+      toTheBoard();
       const at = cursor ?? Math.floor((COLUMNS * ROWS) / 2);
       const to = cursor === null ? at : towards(at, way);
       if (to === null) return true;
@@ -199,7 +200,7 @@ export function Sweets() {
           <p className="mt-2.5 min-h-5 text-xs font-semibold text-pink-800">{over ? null : said || (stars < 3 ? `the next star is at ${goal}` : "three stars ✿")}</p>
         </div>
       }
-      help={<p>swap two neighbours so that three or more of the same are in a row. four in a row, or two rows that cross, leave a sparkling one: with it goes its whole row and column. {TURNS} turns, as many points as you like.</p>}
+      help={<p>swap two neighbors so that three or more of the same are in a row. four in a row, or two rows that cross, leave a sparkling one: with it goes its whole row and column. {TURNS} turns, as many points as you like.</p>}
       keys="with a keyboard: arrow keys to walk, space to pick one up, then an arrow key to swap it."
     >
       <div {...swipes} data-board data-busy={busy || undefined} className="game-board relative aspect-square touch-none select-none rounded-lg border-2 border-pink-100 bg-white p-1.5 shadow-soft">

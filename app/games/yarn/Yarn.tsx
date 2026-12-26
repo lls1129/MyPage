@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
 import { beside, covered, grab, isDone, isJoined, lead, leadTo, LEVELS, noThreads, tangle, type Threads, type Yarn as Tangle } from "@/lib/games/yarn";
-import { Act, allSpots, Choice, Count, Ending, Frame, QUIET, Told, useKeys, useReady, useSoon, wayOf } from "../Frame";
+import { Act, allSpots, Choice, Count, Ending, Frame, QUIET, Told, toTheBoard, useKeys, useReady, useSoon, wayOf } from "../Frame";
 import { SIGNS } from "../signs";
 
 const YARNS = [
@@ -113,6 +113,7 @@ export function Yarn() {
     const { side } = g.yarn;
     const way = wayOf(key);
     if (way) {
+      toTheBoard();
       const at = cursor ?? g.yarn.ends[0][0];
       const to = at + { left: -1, right: 1, up: -side, down: side }[way];
       if (cursor === null) setCursor(at);
@@ -165,7 +166,7 @@ export function Yarn() {
       choices={<Choice label="how big" options={LEVELS.map((l, i) => [i, `${l.side} × ${l.side}`] as const)} value={level} onChoose={start} />}
       help={
         <p>
-          lead each ball of yarn to the cat of its colour. threads can’t cross, a new one cuts the old one, and in the end no spot may be empty.
+          lead each ball of yarn to the cat of its color. threads can’t cross, a new one cuts the old one, and in the end no spot may be empty.
           there’s always a way.
         </p>
       }
@@ -181,11 +182,13 @@ export function Yarn() {
           strokeLinejoin="round"
           fill="none"
           onPointerDown={(e) => {
-            if (e.button || !game) return;
+            // (One finger leads the thread; a second one doesn’t count.)
+            if (e.button || !game || !e.isPrimary) return;
             setCursor(null);
             if (take(spotAt(e, e.currentTarget.getBoundingClientRect(), true)!)) e.currentTarget.setPointerCapture?.(e.pointerId);
           }}
           onPointerMove={(e) => {
+            if (!e.isPrimary) return;
             const r = e.currentTarget.getBoundingClientRect();
             for (const at of allSpots(e)) {
               // (With the last thread it's done, and the hand is empty.)
@@ -195,8 +198,8 @@ export function Yarn() {
               if (spot !== null) change(leadTo(g.yarn, g.threads, hand.current, spot), hand.current);
             }
           }}
-          onPointerUp={() => hold(null)}
-          onPointerCancel={() => hold(null)}
+          onPointerUp={(e) => e.isPrimary && hold(null)}
+          onPointerCancel={(e) => e.isPrimary && hold(null)}
         >
           {Array.from({ length: side * side }, (_, i) => {
             const c = game?.threads.findIndex((t) => t.includes(i)) ?? -1;

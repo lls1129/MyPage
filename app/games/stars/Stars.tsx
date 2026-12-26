@@ -49,6 +49,7 @@ export function StarShapes() {
   const [chosen, setChosen] = useState<ShapeId | null>(null);
   const [record, setRecord] = useState(false);
   const next = useRef<HTMLButtonElement>(null);
+  const names = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setList(questions(level === "easy" ? FAMOUS : ALL));
@@ -72,6 +73,8 @@ export function StarShapes() {
     if (!chosen) return;
     setChosen(null);
     setAt(at + 1);
+    // The button that was pressed goes away. From here one gets to the names.
+    names.current?.focus({ preventScroll: true });
     if (at + 1 === ROUND) {
       setRecord(keepBest(`stars:${level}`, right) && right > 0);
       play("win");
@@ -130,7 +133,7 @@ export function StarShapes() {
         ) : null}
       </div>
       <div className="mt-3 w-full max-w-[640px]">
-        <div className={`grid grid-cols-2 gap-2 ${over ? "invisible" : ""}`}>
+        <div ref={names} tabIndex={-1} role="group" aria-label={`shape ${Math.min(at + 1, ROUND)} of ${ROUND}, which one is it?`} className={`grid grid-cols-2 gap-2 outline-none ${over ? "invisible" : ""}`}>
           {(q?.names ?? ["", "", "", ""]).map((id, i) => {
             const state = !chosen || !id ? "" : id === q!.shape ? "right" : id === chosen ? "wrong" : "other";
             return (

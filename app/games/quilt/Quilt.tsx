@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { fits, fitsSomewhere, isStuck, placesOf, readWork, sew, SHAPES, SIDE, startWork, type Patch, type Work } from "@/lib/games/quilt";
 import { keepBest, useBests } from "@/lib/games/scores";
 import { play } from "@/lib/games/sound";
-import { Count, Ending, Frame, QUIET, Told, useKeys, useReady, useSoon, wayOf } from "../Frame";
+import { Count, Ending, Frame, QUIET, Told, toTheBoard, useKeys, useReady, useSoon, wayOf } from "../Frame";
 
 const KEPT = "mw_game_quilt"; // a quilt lies here until one goes on with it
 
@@ -53,6 +53,8 @@ export function Quilt() {
   const bests = useBests();
   const [work, setWork] = useState<Work | null>(null);
   const [before, setBefore] = useState<Work | null>(null);
+  /** This quilt had its end before, and was undone since. */
+  const [paid, setPaid] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
   const [gone, setGone] = useState<{ cells: [at: number, fabric: number][]; won: number; lines: number; turn: number } | null>(null);
   const [cell, setCell] = useState(0);
@@ -98,6 +100,7 @@ export function Quilt() {
     setBefore(null);
     setHeld(null);
     setGone(null);
+    setPaid(false);
     setWork(startWork());
   };
 
@@ -171,11 +174,12 @@ export function Quilt() {
       take(Number(key) - 1);
       return true;
     }
+    if (wayOf(key)) toTheBoard();
     const patch = patchOf(held);
     if (!held || !patch) {
       // Without one in hand, the arrows and space take the first one.
       const first = work.patches.findIndex(Boolean);
-      if ((!wayOf(key) && key !== " ") || (e.target as Element).closest?.("button, a")) return false;
+      if (!wayOf(key) && (key !== " " || (e.target as Element).closest?.("button, a"))) return false;
       take(first);
       return true;
     }
@@ -220,6 +224,7 @@ export function Quilt() {
             disabled={!before}
             onClick={() => {
               if (before) setWork(before);
+              if (ended) setPaid(true);
               setBefore(null);
               setHeld(null);
               setGone(null);
@@ -302,7 +307,7 @@ export function Quilt() {
           {patch && cell ? <PatchPicture patch={patch} cell={cell} /> : null}
         </div>
         {ended && work ? (
-          <Ending title={work.points >= (bests.quilt ?? 0) ? "your finest quilt ✿" : "nothing fits any more"} onAgain={again}>
+          <Ending round={!paid} title={work.points >= (bests.quilt ?? 0) ? "your finest quilt ✿" : "nothing fits any more"} onAgain={again}>
             {work.points} points{work.points < (bests.quilt ?? 0) ? `. your best is ${bests.quilt}` : ""}.
           </Ending>
         ) : null}
